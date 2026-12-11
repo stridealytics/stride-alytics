@@ -257,7 +257,7 @@ Streamlit displays:
 
 # 13. Automation Logic (GitHub Actions)
 
-Runs daily at 8:30 AM ET:
+Runs on weekdays during the options session, scheduled for 15:30 UTC (10:30 AM EST / 11:30 AM EDT):
 
 1. Pull fresh data  
 2. Compute scores  

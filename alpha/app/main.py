@@ -169,6 +169,13 @@ def run_system(allow_sample: bool | None = None) -> None:
     # 1. Load raw data — Supabase first, then CSV, then (opt-in only) sample data
     source, df = _load_data(allow_sample)
     print(f"Loaded {len(df)} rows from {source}")
+    # Yahoo can refuse every option request while prices still load. Storing that day would
+    # publish rows with no liquidity data, so stop here and leave the previous day in place.
+    if source == "live" and ("Option Volume" not in df.columns or df["Option Volume"].isna().all()):
+        raise NoDataError(
+            f"Yahoo returned no option data for any of {len(df)} tickers; nothing was written. "
+            "Re-run the workflow later."
+        )
 
     # 2. Score options
     print("\nScoring options...")

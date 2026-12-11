@@ -215,14 +215,7 @@ Every `date` column is TEXT holding `YYYY-MM-DD`. Run `app/supabase_schema.sql` 
 
 ## GitHub Actions
 
-A scheduled workflow runs Mon–Fri at 12:30 UTC (≈ 8:30 AM ET):
-
-```yaml
-# .github/workflows/alpha-daily-run.yml
-on:
-  schedule:
-    - cron: "30 12 * * 1-5"   # UTC: 8:30 AM EDT / 7:30 AM EST
-```
+Supabase `pg_cron` starts `.github/workflows/alpha-daily-run.yml` Mon–Fri at 15:30 UTC (10:30 AM EST / 11:30 AM EDT), inside the options session (9:30–16:00 ET). The workflow has no GitHub `schedule:` because those runs started many hours late. Setup, token and checks: `database/scripts/schedule_alpha_run.sql`.
 
 It runs `uv run python app/main.py` (not plain `python`, which would not see the project's dependencies) and passes secrets as environment variables.
 
