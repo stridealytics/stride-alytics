@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { Badge, Button, Card, Input, PageHeader, SampleDataBadge, Select } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import { useOptionChain } from "../hooks/queries";
 import type { ChainSide } from "../types";
 import { classNames } from "../utils";
@@ -72,7 +73,7 @@ export function OptionChainPage() {
         </p>
       ) : (
         <Card
-          title={`${data.symbol} · spot ${data.spot.toFixed(2)}`}
+          title={<>{`${data.symbol} · spot ${data.spot.toFixed(2)}`}<CompanyName symbol={data.symbol} /></>}
           subtitle={`Expiry ${data.expiry} (${data.dte} days)`}
           actions={<SampleDataBadge source={data.source} />}
           bodyClassName="p-0"

@@ -1,6 +1,7 @@
 import { useRunScreener } from "../../hooks/queries";
 import { useScreenerStore } from "../../store";
 import { Badge, Card, SampleDataBadge, Table } from "../ui";
+import { CompanyName } from "../ui/CompanyName";
 import { fmtIv, fmtNum, fmtUsd } from "../../utils";
 import type { ScreenerRow } from "../../types";
 
@@ -50,7 +51,7 @@ export function ResultsTable() {
 
   return (
     <Card
-      title={spot ? `${filters.symbol} (spot $${spot.toFixed(2)})` : "Results"}
+      title={spot ? <>{`${filters.symbol} (spot $${spot.toFixed(2)})`}<CompanyName symbol={filters.symbol} /></> : "Results"}
       subtitle={results.length ? `${results.length} contracts` : "Run a search to see results"}
       actions={
         <div className="flex items-center gap-2">

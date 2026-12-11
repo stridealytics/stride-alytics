@@ -5,6 +5,7 @@ import { fmtUsd } from "../../utils";
 import type { PositionAlert, SuggestedAction } from "../../types";
 import { SEVERITY_BORDER } from "../../utils/severity";
 import { Badge, Button, SeverityBadge } from "../ui";
+import { CompanyName } from "../ui/CompanyName";
 
 const ACTION_LABEL: Record<SuggestedAction, string> = {
   hold: "Hold",
@@ -36,6 +37,7 @@ export function AlertCard({ alert }: { alert: PositionAlert }) {
           <h3 className="text-base font-semibold text-gray-900">
             {alert.symbol} <SeverityBadge severity={alert.severity} />
           </h3>
+          <CompanyName symbol={alert.symbol} />
           <p className="text-sm text-gray-500">{describe(alert)}</p>
         </div>
         <div className="text-right text-sm">

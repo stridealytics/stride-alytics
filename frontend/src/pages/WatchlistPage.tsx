@@ -4,6 +4,7 @@ import { Download, Trash2 } from "lucide-react";
 
 import { downloadFile } from "../api/download";
 import { Button, Card, Input, PageHeader, SampleDataBadge, Table } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import {
   useAddSymbol,
   useCreateWatchlist,
@@ -155,7 +156,7 @@ export function WatchlistPage() {
                 rowKey={(r) => r.symbol}
                 empty="This watchlist is empty. Add a symbol above."
                 columns={[
-                  { key: "symbol", header: "Symbol", render: (r) => <span className="font-semibold">{r.symbol}</span> },
+                  { key: "symbol", header: "Symbol", render: (r) => <><span className="font-semibold">{r.symbol}</span><CompanyName symbol={r.symbol} /></> },
                   {
                     key: "price",
                     header: "Price",

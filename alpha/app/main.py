@@ -149,6 +149,13 @@ def _after_load(df: pd.DataFrame) -> None:
             filled = universe.fill_sectors({t: s for t, s in sectors.items() if isinstance(s, str)})
             if filled:
                 print(f"Stored the sector for {filled} new ticker(s).")
+        if "Company Name" in df.columns:
+            names = dict(zip(df["Ticker"].astype(str).str.upper(), df["Company Name"]))
+            named = universe.fill_company_names(
+                {t: n for t, n in names.items() if isinstance(n, str)}
+            )
+            if named:
+                print(f"Stored the company name for {named} ticker(s).")
         if universe.active_tickers() and safety.mark_loaded():
             print("[INFO] Initial load complete: bulk deletes are now blocked.")
     except Exception as e:  # noqa: BLE001

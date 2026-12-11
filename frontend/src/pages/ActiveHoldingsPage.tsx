@@ -1,6 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 
 import { Badge, Card, PageHeader, SeverityBadge, Table } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import { useExitAlerts } from "../hooks/queries";
 import { fmtUsd } from "../utils";
 import type { PositionAlert, SuggestedAction } from "../types";
@@ -53,7 +54,7 @@ export function ActiveHoldingsPage() {
           rowKey={(r) => r.trade_id}
           empty="No open positions. Add a trade on the Portfolio page."
           columns={[
-            { key: "symbol", header: "Symbol", render: (r) => <span className="font-semibold text-blue-600">{r.symbol}</span> },
+            { key: "symbol", header: "Symbol", render: (r) => <><span className="font-semibold text-blue-600">{r.symbol}</span><CompanyName symbol={r.symbol} /></> },
             { key: "contract", header: "Position", render: (r) => `${r.direction} ${r.quantity} × ${contract(r)}` },
             {
               key: "alert",
