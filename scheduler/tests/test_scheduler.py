@@ -18,6 +18,7 @@ def test_every_script_imports_with_scheduler_dependencies_only():
         "generate_regime",
         "health_check",
         "prune_data",
+        "record_iv",
     ):
         importlib.import_module(name)
     # the backend modules the scheduler reuses must import too
@@ -138,3 +139,26 @@ def test_health_check_expects_the_previous_weekday():
     assert health_check.expected_latest_day(date(2026, 11, 24)) == date(2026, 11, 23)  # Tue -> Mon
     assert health_check.expected_latest_day(date(2026, 11, 23)) == date(2026, 11, 20)  # Mon -> Fri
     assert health_check.expected_latest_day(date(2026, 11, 22)) == date(2026, 11, 20)  # Sun -> Fri
+
+
+def test_iv_recording_skips_tickers_without_a_quote():
+    import record_iv
+    from app.services.analysis_data import AtmIv
+
+    class Bars:
+        closes = [100.0]
+        last_date = date(2026, 12, 11)
+
+    class Data:
+        def history(self, ticker):
+            if ticker == "BAD":
+                raise RuntimeError("no data")
+            return Bars()
+
+        def atm_iv(self, ticker, price):
+            return AtmIv(0.25, 27) if ticker == "AAA" else None
+
+    assert record_iv.normalize(["brk.b", "BRK-B", " aaa "]) == ["AAA", "BRK-B"]
+    assert record_iv.collect(["AAA", "BAD", "CCC"], Data(), pause=0) == [
+        {"ticker": "AAA", "as_of": "2026-12-11", "atm_iv": 0.25, "dte": 27}
+    ]

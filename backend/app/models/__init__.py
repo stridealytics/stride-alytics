@@ -1,6 +1,7 @@
 """SQLAlchemy ORM models — import everything from here."""
 
 from app.models.alerts import AlertAck, WeeklyPick
+from app.models.iv_history import IvHistory
 from app.models.logs import AuditLog, ImmutableRecordError, SignalLog
 from app.models.market_regime import MarketRegime
 from app.models.option import Option
@@ -28,5 +29,6 @@ __all__ = [
     "WeeklyPick",
     "TickerInfo",
     "Scenario",
+    "IvHistory",
     "ImmutableRecordError",
 ]

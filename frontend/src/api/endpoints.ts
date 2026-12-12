@@ -3,6 +3,7 @@
 import client from "./client";
 import type { TickerPayload } from "../types/market";
 import type {
+  TickerAnalysis,
   AckRecord,
   AckRequest,
   Calibration,
@@ -208,6 +209,15 @@ export const analyticsApi = {
       .then((r) => r.data.data),
   calibration: () =>
     client.get<Envelope<Calibration>>("/analytics/ev-calibration").then((r) => r.data.data),
+};
+
+// --- Ticker analysis ---
+
+export const analysisApi = {
+  get: (symbol: string) =>
+    client
+      .get<Envelope<TickerAnalysis>>(`/analysis/${encodeURIComponent(symbol)}`)
+      .then((r) => r.data.data),
 };
 
 // --- Logs (append-only, read-only from the UI) ---

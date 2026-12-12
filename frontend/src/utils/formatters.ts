@@ -22,5 +22,9 @@ export const fmtIv = (v: number | null | undefined) => fmtPct(v, 1);
 export const fmtDate = (iso: string | null | undefined) =>
   !iso ? "—" : new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 
+/** "Dec 11". For dates without a time zone: formatted as UTC to keep the same calendar day. */
+export const fmtDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
 export const classNames = (...c: (string | false | null | undefined)[]) =>
   c.filter(Boolean).join(" ");

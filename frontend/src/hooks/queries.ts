@@ -19,10 +19,12 @@ import {
   symbolsApi,
   tradesApi,
   watchlistApi,
+  analysisApi,
   analyticsApi,
 } from "../api/endpoints";
 import { withApiErrorLogging } from "../api/errors";
 import type {
+  TickerAnalysis,
   ScenarioParams,
   SavedScenario,
   ScenarioResult,
@@ -281,6 +283,19 @@ export const useSizing = () =>
 
 export const useBands = () =>
   useQuery<BandUsage[]>({ queryKey: ["portfolio", "bands"], queryFn: () => portfolioApi.bands() });
+
+export const useTickerAnalysis = (symbol: string) =>
+  useQuery<TickerAnalysis>({
+    queryKey: ["analysis", symbol],
+    queryFn: () => analysisApi.get(symbol),
+    enabled: !!symbol,
+    staleTime: 60_000,
+    // A bad or unknown symbol will not get better by asking again.
+    retry: (failures, error) => {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      return status !== 404 && status !== 422 && failures < 1;
+    },
+  });
 
 export const useCompanyNames = () =>
   useQuery<Record<string, string>>({

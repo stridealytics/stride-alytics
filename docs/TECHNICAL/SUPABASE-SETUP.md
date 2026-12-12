@@ -90,6 +90,7 @@ node scripts/load-secrets.mjs local
    - `013_alpha_rls_and_numeric_widen.sql` (apply `alpha/app/supabase_schema.sql` first if you use alpha)
    - `014_alpha_delete_guard.sql` (same: needs alpha's tables; it skips any that are missing)
    - `015_security_hardening.sql`
+   - `018_iv_history.sql` (daily implied volatility for IV Rank)
 3. Run each one in sequence. Skip `*_down.sql` files.
 
 If you apply them by hand, record each one afterwards so the scripts and CI know it is done (see Option C):

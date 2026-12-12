@@ -27,6 +27,13 @@ from app.domain.alerts import MarketInput  # noqa: E402
 from app.domain.gate import SymbolData  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services import regime_service  # noqa: E402
+from app.services.analysis_data import (  # noqa: E402
+    AtmIv,
+    Bars,
+    EventDates,
+    Profile,
+    get_analysis_data_provider,
+)
 from app.services.position_data import get_position_data_provider  # noqa: E402
 from app.services.returns_data import get_returns_provider  # noqa: E402
 from app.services.sector_data import get_sector_provider  # noqa: E402
@@ -251,3 +258,59 @@ def returns_data():
     app.dependency_overrides[get_returns_provider] = lambda: fake
     yield fake
     app.dependency_overrides.pop(get_returns_provider, None)
+
+
+def make_bars(closes: list[float], **extra) -> Bars:
+    """Daily bars with a 1-point range around each close."""
+    return Bars(
+        highs=[c + 1 for c in closes],
+        lows=[c - 1 for c in closes],
+        closes=closes,
+        last_date=date.today() - timedelta(days=1),
+        **extra,
+    )
+
+
+class FakeAnalysisData:
+    """Stands in for the yfinance provider. A symbol not in ``bars`` is unknown."""
+
+    def __init__(self) -> None:
+        rising = [100 + i * 0.5 for i in range(300)]
+        self.bars: dict[str, Bars] = {
+            s: make_bars(rising) for s in ("AAPL", "BRK-B", "SPY", "QQQ", "XLK")
+        }
+        self.profiles: dict[str, Profile] = {
+            "AAPL": Profile("EQUITY", "Apple Inc.", "Technology", 3e12),
+            "BRK-B": Profile("EQUITY", "Berkshire Hathaway Inc.", "Financial Services", 1e12),
+            "SPY": Profile("ETF", "SPDR S&P 500 ETF Trust"),
+        }
+        self.events: EventDates | None = EventDates(
+            next_earnings=date.today() + timedelta(days=45),
+            ex_dividend=date.today() + timedelta(days=20),
+        )
+        self.iv: AtmIv | None = AtmIv(0.30, 30)
+        self.calls: list[tuple[str, str]] = []
+
+    def atm_iv(self, symbol: str, price: float) -> AtmIv | None:
+        self.calls.append(("iv", symbol))
+        return self.iv
+
+    def history(self, symbol: str) -> Bars | None:
+        self.calls.append(("history", symbol))
+        return self.bars.get(symbol)
+
+    def profile(self, symbol: str) -> Profile | None:
+        self.calls.append(("profile", symbol))
+        return self.profiles.get(symbol)
+
+    def dates(self, symbol: str) -> EventDates | None:
+        self.calls.append(("dates", symbol))
+        return self.events
+
+
+@pytest.fixture(autouse=True)
+def analysis_data():
+    fake = FakeAnalysisData()
+    app.dependency_overrides[get_analysis_data_provider] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_analysis_data_provider, None)

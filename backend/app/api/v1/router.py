@@ -14,6 +14,7 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     alerts,
+    analysis,
     analytics,
     auth,
     dashboard,
@@ -57,6 +58,7 @@ router.include_router(scenarios.router, prefix="/scenarios", tags=["scenarios"])
 router.include_router(strategy_matrix.router, prefix="/strategy-matrix", tags=["strategy"])
 router.include_router(options.router, prefix="/options", tags=["options"])
 router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
+router.include_router(analysis.router, prefix="/analysis", tags=["analysis"])
 
 
 @router.get("/health", tags=["health"])
