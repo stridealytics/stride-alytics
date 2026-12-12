@@ -63,6 +63,18 @@ describe("Weekly Picks page", () => {
     expect(screen.getAllByText("Expected value")).toHaveLength(3);
   });
 
+  it("says why a pick has no contract instead of showing blank levels", async () => {
+    vi.mocked(picksApi.list).mockResolvedValue({
+      success: true,
+      data: [pick({ side: "put", strike: null, expiry: null, entry_price: 285.39, target_price: null, stop_loss: null, contract_note: "No expiry 45 to 60 days out." })],
+      week_of: "2026-06-01",
+    } as never);
+    renderWithRouter(<PicksPage />);
+    expect(await screen.findByText(/No expiry 45 to 60 days out/)).toBeInTheDocument();
+    expect(screen.getByText("Share price")).toBeInTheDocument();
+    expect(screen.queryByText("Stop")).not.toBeInTheDocument();
+  });
+
   it("explains when there are no picks", async () => {
     vi.mocked(picksApi.list).mockResolvedValue({ success: true, data: [], week_of: null } as never);
     renderWithRouter(<PicksPage />);

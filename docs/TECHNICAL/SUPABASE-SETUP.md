@@ -91,6 +91,7 @@ node scripts/load-secrets.mjs local
    - `014_alpha_delete_guard.sql` (same: needs alpha's tables; it skips any that are missing)
    - `015_security_hardening.sql`
    - `018_iv_history.sql` (daily implied volatility for IV Rank)
+   - `019_pick_contracts.sql` (contract, delta and share price for weekly picks; apply before deploying the backend that reads them)
 3. Run each one in sequence. Skip `*_down.sql` files.
 
 If you apply them by hand, record each one afterwards so the scripts and CI know it is done (see Option C):

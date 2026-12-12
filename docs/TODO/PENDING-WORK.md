@@ -159,20 +159,27 @@ Delete an item when it is done and validated (see [README](README.md)). Last upd
 - Alert thresholds (7/3 days, delta 0.30/0.50/0.70, profit 50%/80%, stop-loss multiples, regime floor 25) are listed in `../BUSINESS/05-IMPLEMENTATION-STATUS.md` ("Phase 3 assumptions"). Confirm or change each, then decide whether they should move into Settings (same question as item 21).
 - Roll and Hedge are suggestions only: nothing is placed, and no roll candidate is computed (smart rolling is Planned).
 - Alerts are computed when you open a page (60-second price cache), not pushed. Email or Slack alerts for exits would need the scheduler.
-- Weekly Picks need `weekly_picks` rows from `scheduler/scripts/generate_picks.py`; until it runs the page is empty. That script only publishes alpha's latest `weekly_watchlist` (alpha is the single source of pick rules). It sets no strike, expiry, target or stop, so picks have no EV and sort last, by confidence, until a source for those exists. It fails when alpha's list is empty or older than `PICKS_MAX_LIST_AGE_DAYS` (default 5).
+- Weekly Picks need `weekly_picks` rows from `scheduler/scripts/generate_picks.py`; until it runs the page is empty. That script only publishes alpha's latest `weekly_watchlist` (alpha is the single source of pick rules). Short put and short call picks get a strike, expiry, credit, target and stop from alpha (`pick_contract.py`, migration 019); debit, neutral and share picks have none, so they have no EV and sort last, by confidence. It fails when alpha's list is empty or older than `PICKS_MAX_LIST_AGE_DAYS` (default 5).
 - Done when: the thresholds are confirmed and the P&L figure is checked (Validation V16).
 
 ### 24. Confirm Phase 4 behaviour (limits, matrix, EV)
 - **Limits are my defaults** (see `../BUSINESS/05-IMPLEMENTATION-STATUS.md`, "Phase 4 assumptions"): total capital at risk 50% of equity (blocks new entries), sector 25% and net delta 100% of equity (reported only). Confirm or change each, then decide whether they belong in Settings (same question as items 21 and 23).
   - [ ] Total risk limit 50% (blocks)  - [ ] Sector limit 25%  - [ ] Net delta limit 100%
   - [ ] The strategy suitability table (`backend/app/domain/strategy_matrix.py`) matches how you want to trade each strategy per regime.
-  - [ ] EV uses a pick's confidence as the probability of profit; confirm that the weekly job's confidence means that.
+  - [ ] EV uses `1 - |delta|` as the probability of profit for picks with a contract, else the pick's confidence; confirm both.
 - **Margin % is not real margin.** It is capital at risk / equity. A broker feed would be needed for true margin.
 - **Check correlation (BR-013) and entry EV (migration 012) on real data.** The gate now blocks a trade whose daily returns are more than 0.85 correlated with an open position (a Settings threshold; missing history blocks, fail-safe). Entry EV is stored on new short options that have a credit, risk amount and live delta; older trades have none, so the calibration report fills in slowly. See VALIDATION V20.
 - **Strategy cells link to the Screener**, not to a strategy detail page (FR-1140 / BR-093). Build the page or accept the link.
 - **Sectors and chains come from yfinance** (unofficial, may be rate limited or return nothing after hours); both labels say when data is missing or synthetic. Check a few symbols.
 - **Bundle size:** the production build is one JS file over 500 kB (recharts). Code-split the chart pages with `React.lazy` if load time matters.
 - Done when: the thresholds are confirmed and the pages have been checked with real positions (Validation V17).
+
+### 25. Weekly pick contracts
+- [ ] Apply `019_pick_contracts.sql` to production before deploying the backend that reads it. Run it in the Supabase SQL Editor: the Database Migrate workflow has no access token or production project secrets, so it skips the migration and still passes.
+- [ ] On a weekday, count how many picks get a contract. The 45–60 day window can hold only weekly expiries with open interest under 500, leaving picks blank; widening it is a rule change.
+- [ ] A short call has no defined maximum loss. Decide whether bear picks should be call spreads instead.
+- [ ] Share picks have no target or stop rule.
+- [ ] The pre-commit hook's clean step deletes `frontend/node_modules/.vite`, which blanks pages on a running `.\dev` until it is restarted. Decide whether to keep that cache.
 
 ## P3
 

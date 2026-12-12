@@ -8,8 +8,9 @@ the app can never show a pick that alpha's rules would reject. It computes nothi
 market-data call is a best-effort company-name lookup (yfinance) for display; a failed lookup leaves
 the name empty and never blocks publishing.
 
-Alpha does not choose strikes, expiries or targets, so those columns are left empty rather than
-invented. The run fails (non-zero exit, so the workflow alerts) when alpha's list is missing, empty
+Alpha chooses the short contract (``alpha/app/screener/pick_contract.py``). A pick with one gets its
+strike, expiry and credit, plus exit levels: buy back at 50% of the credit, stop at a loss of 100%
+of the credit. Without one those columns are left empty rather than invented. The run fails (non-zero exit, so the workflow alerts) when alpha's list is missing, empty
 or stale, instead of publishing an empty or outdated week.
 """
 
@@ -30,6 +31,8 @@ SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY", "")
 PICKS_LIMIT = int(os.getenv("PICKS_LIMIT", "6"))
 # Sunday publishes Friday's list (2 days old); allow a long weekend or a missed day on top.
 MAX_LIST_AGE_DAYS = int(os.getenv("PICKS_MAX_LIST_AGE_DAYS", "5"))
+TARGET_OF_CREDIT = 0.5  # buy back at half the credit
+STOP_OF_CREDIT = 2.0  # buy back at twice the credit: a loss of 100% of it
 MAX_OPTION_SCORE = 9  # number of scoring rules in alpha/app/screener/compute_option_score.py
 
 
@@ -86,6 +89,34 @@ def lookup_company_names(symbols: list[str]) -> dict[str, str]:
     return names
 
 
+def contract_fields(row: dict, side: str) -> dict:
+    """The pick columns that come from alpha's chosen contract.
+
+    Empty when the watchlist has no contract columns (migration 019 not applied), so publishing
+    keeps working against the older table.
+    """
+    if "contract_note" not in row:
+        return {}
+    price = round(_number(row["price"]), 2)
+    fields = {
+        "underlying_price": price,
+        "delta": None,
+        "contract_note": row.get("contract_note"),
+    }
+    strike, credit = _number(row.get("contract_strike")), _number(row.get("contract_credit"))
+    if side == "stock" or strike is None or not credit or not row.get("contract_expiry"):
+        return fields
+    return {
+        **fields,
+        "delta": _number(row.get("contract_delta")),
+        "strike": strike,
+        "expiry": str(row["contract_expiry"])[:10],
+        "entry_price": credit,
+        "target_price": round(credit * TARGET_OF_CREDIT, 4),
+        "stop_loss": round(credit * STOP_OF_CREDIT, 4),
+    }
+
+
 def build_picks(
     rows: list[dict],
     week_of: str,
@@ -107,11 +138,12 @@ def build_picks(
     for row in usable[:limit]:
         score = _number(row.get("option_score")) or 0
         symbol = str(row["ticker"]).upper()
+        side = side_for(row.get("strategy"))
         picks.append(
             {
                 "symbol": symbol,
                 "company_name": names.get(symbol),
-                "side": side_for(row.get("strategy")),
+                "side": side,
                 "strike": None,
                 "expiry": None,
                 "entry_price": round(_number(row["price"]), 2),
@@ -120,6 +152,7 @@ def build_picks(
                 "rationale": build_rationale(row),
                 "confidence": round(min(1.0, max(0.0, score / MAX_OPTION_SCORE)), 2),
                 "week_of": week_of,
+                **contract_fields(row, side),
             }
         )
     return picks

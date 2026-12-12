@@ -45,6 +45,10 @@ class WeeklyPick(Base):
     entry_price: Mapped[float] = mapped_column(DECIMAL(10, 4), nullable=False)
     target_price: Mapped[float | None] = mapped_column(DECIMAL(10, 4), nullable=True)
     stop_loss: Mapped[float | None] = mapped_column(DECIMAL(10, 4), nullable=True)
+    # Migration 019: share price, the contract's delta, and why a pick has no contract.
+    underlying_price: Mapped[float | None] = mapped_column(DECIMAL(10, 4), nullable=True)
+    delta: Mapped[float | None] = mapped_column(DECIMAL(5, 4), nullable=True)
+    contract_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     rationale: Mapped[str] = mapped_column(Text, nullable=False)
     confidence: Mapped[float] = mapped_column(DECIMAL(3, 2), nullable=False)
     week_of: Mapped[date] = mapped_column(Date, nullable=False)

@@ -94,6 +94,12 @@ create table if not exists weekly_watchlist (
     inserted_at timestamp default now()
 );
 
+alter table weekly_watchlist add column if not exists contract_expiry text;
+alter table weekly_watchlist add column if not exists contract_strike numeric;
+alter table weekly_watchlist add column if not exists contract_credit numeric;
+alter table weekly_watchlist add column if not exists contract_delta numeric;
+alter table weekly_watchlist add column if not exists contract_note text;
+
 create index if not exists idx_weekly_watchlist_ticker on weekly_watchlist(ticker);
 create index if not exists idx_weekly_watchlist_date on weekly_watchlist(date);
 

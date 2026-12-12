@@ -138,6 +138,8 @@ jobs:
 
 ### Generate Weekly Picks
 
+Current workflow: `.github/workflows/weekly.yml`. `generate_picks.py` copies alpha's latest `weekly_watchlist`, including the chosen contract, and sets the target at 50% of the credit and the stop at twice the credit. Symbols already published for the week are not rewritten. The sample below is the original design.
+
 ```yaml
 # .github/workflows/generate-weekly-picks.yml
 name: Generate Weekly Picks

@@ -52,7 +52,7 @@ def entry_ev(
 
 
 def pick_ev(pick: dict[str, Any]) -> float | None:
-    """EV per contract of a weekly pick, using its confidence as PoP.
+    """EV per contract of a weekly pick. PoP comes from the contract's delta, else its confidence.
 
     Gain = target - entry, loss = entry - stop (per share, long side), times the multiplier.
     A short-side pick (stop above entry) is handled by taking absolute distances.
@@ -61,9 +61,10 @@ def pick_ev(pick: dict[str, Any]) -> float | None:
     if entry is None or target is None or stop is None:
         return None
     mult = 1 if pick.get("side") == "stock" else CONTRACT_MULTIPLIER
-    return expected_value(
-        pick.get("confidence"), abs(target - entry) * mult, abs(entry - stop) * mult
-    )
+    pop = pop_from_delta(pick.get("delta"))
+    if pop is None:
+        pop = pick.get("confidence")
+    return expected_value(pop, abs(target - entry) * mult, abs(entry - stop) * mult)
 
 
 def rank_picks(picks: list[dict[str, Any]]) -> list[dict[str, Any]]:
