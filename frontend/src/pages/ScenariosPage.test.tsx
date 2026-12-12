@@ -132,6 +132,10 @@ describe("Scenarios page", () => {
     await waitFor(() =>
       expect(analyticsApi.runScenario).toHaveBeenCalledWith({ spot_pct: -20, iv_shift: 0.2, days_forward: 0 }),
     );
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await userEvent.click(screen.getByRole("button", { name: "Delete Crash" }));
+    expect(confirm).toHaveBeenCalledWith('Delete scenario "Crash"?');
+    confirm.mockReturnValue(true);
     await userEvent.click(screen.getByRole("button", { name: "Delete Crash" }));
     await waitFor(() => expect(analyticsApi.deleteScenario).toHaveBeenCalledWith("s1"));
   });

@@ -11,6 +11,23 @@ const NUM = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
 export const fmtUsd = (v: number | null | undefined) =>
   v === null || v === undefined ? "—" : USD.format(v);
 
+/** P&L: "+" on a gain, "-" on a loss, no sign on zero. */
+export const fmtSignedUsd = (v: number | null | undefined) =>
+  v === null || v === undefined ? "—" : `${v > 0 ? "+" : ""}${USD.format(v)}`;
+
+/** Text colour for a P&L. Zero and unknown stay neutral. */
+export const pnlClass = (v: number | null | undefined) => (!v ? "text-gray-900" : v > 0 ? "text-green-700" : "text-red-700");
+
+const COMPACT_USD = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** "$4.9T", "$84B". */
+export const fmtCompactUsd = (v: number) => COMPACT_USD.format(v);
+
 export const fmtNum = (v: number | null | undefined, digits = 4) =>
   v === null || v === undefined ? "—" : NUM.format(Number(v.toFixed(digits)));
 

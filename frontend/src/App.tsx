@@ -14,8 +14,6 @@ import { SignupPage } from "./pages/SignupPage";
 const page = (load: () => Promise<Record<string, unknown>>, name: string) =>
   lazy(async () => ({ default: (await load())[name] as React.ComponentType }));
 
-const ActiveHoldingsPage = page(() => import("./pages/ActiveHoldingsPage"), "ActiveHoldingsPage");
-const ActiveTradesPage = page(() => import("./pages/ActiveTradesPage"), "ActiveTradesPage");
 const AnalyzePage = page(() => import("./pages/AnalyzePage"), "AnalyzePage");
 const DashboardPage = page(() => import("./pages/DashboardPage"), "DashboardPage");
 const ExitAlertsPage = page(() => import("./pages/ExitAlertsPage"), "ExitAlertsPage");
@@ -101,11 +99,11 @@ export default function App() {
               <Route path="portfolio" element={<PortfolioPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="exit-alerts" element={<ExitAlertsPage />} />
-              <Route path="active-holdings" element={<ActiveHoldingsPage />} />
+              <Route path="active-holdings" element={<Navigate to="/portfolio" replace />} />
               <Route path="strategy-matrix" element={<StrategyMatrixPage />} />
               <Route path="watchlist" element={<WatchlistPage />} />
               <Route path="option-chain" element={<OptionChainPage />} />
-              <Route path="active-trades" element={<ActiveTradesPage />} />
+              <Route path="active-trades" element={<Navigate to="/portfolio" replace />} />
               <Route path="analyze" element={<AnalyzePage />} />
               <Route path="analyze/:symbol" element={<AnalyzePage />} />
               <Route path="sizing" element={<SizingPage />} />

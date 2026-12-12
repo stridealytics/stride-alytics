@@ -34,7 +34,7 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
   const [riskAmount, setRiskAmount] = useState("");
   const [notes, setNotes] = useState("");
 
-  const add = useAddTrade(portfolioId);
+  const add = useAddTrade();
   const gateCheck = useGateCheck();
   const sizing = useSizing();
 

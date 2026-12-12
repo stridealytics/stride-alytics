@@ -1,14 +1,23 @@
 import { Card, Input, Select, Button } from "../ui";
+import { useScreenerLimits } from "../../hooks/queries";
 import { useScreenerStore } from "../../store";
 import type { OptionType } from "../../types";
 
-export function FilterPanel() {
+export function FilterPanel({ onRun, running }: { onRun: () => void; running: boolean }) {
   const filters = useScreenerStore((s) => s.filters);
   const setFilters = useScreenerStore((s) => s.setFilters);
   const resetFilters = useScreenerStore((s) => s.resetFilters);
+  const max = useScreenerLimits().data?.data.max_results_per_call;
 
   return (
-    <Card title="Filters" subtitle="Narrow the options chain" bodyClassName="space-y-4">
+    <Card title="Filters" subtitle="Narrow the options chain">
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onRun();
+        }}
+      >
       <Input
         label="Symbol"
         name="symbol"
@@ -102,13 +111,17 @@ export function FilterPanel() {
         type="number"
         value={filters.limit}
         onChange={(e) => setFilters({ limit: Number(e.target.value) })}
-        hint="Free: 50 max · Pro: 10,000 max"
+        hint={max ? `Up to ${max.toLocaleString()}` : undefined}
       />
-      <div className="flex gap-2">
+      <div className="sticky bottom-0 -mx-5 flex gap-2 bg-white px-5 py-3">
+        <Button type="submit" loading={running} className="flex-1">
+          Run search
+        </Button>
         <Button type="button" variant="secondary" onClick={resetFilters} className="flex-1">
           Reset
         </Button>
       </div>
+      </form>
     </Card>
   );
 }
