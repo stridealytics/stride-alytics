@@ -2,6 +2,7 @@ name: Market Close Jobs
 
 # One job (one dependency install) instead of three separate cron workflows, to save Actions
 # minutes. Order matters: fetch the chains, then compute Greeks from them, then the regime.
+# IV history is last and independent of the others.
 # The US close is 21:00 UTC in winter (16:00 EST) and 20:00 UTC in summer (16:00 EDT); cron is not
 # DST-aware, so 22:00 UTC leaves a margin after the close in both seasons.
 on:
@@ -52,6 +53,10 @@ jobs:
       - name: Generate market regime
         if: always()
         run: uv run python scripts/generate_regime.py
+
+      - name: Record implied volatility
+        if: always()
+        run: uv run python scripts/record_iv.py
 
       - name: Notify Slack on failure
         if: failure()

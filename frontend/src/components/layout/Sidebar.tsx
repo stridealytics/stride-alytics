@@ -14,6 +14,7 @@ import {
   List,
   LogOut,
   Ruler,
+  Search,
   Settings,
   Sparkles,
   Thermometer,
@@ -39,6 +40,7 @@ const HOME: NavItem = { to: "/", label: "Home", icon: Home, end: true };
 const PRIMARY: NavItem[] = [
   { to: "/exit-alerts", label: "Exit Alerts", icon: AlertTriangle },
   { to: "/picks", label: "Weekly Picks", icon: Sparkles },
+  { to: "/analyze", label: "Analyze Ticker", icon: Search },
   { to: "/active-holdings", label: "Active Holdings", icon: Briefcase },
   { to: "/strategy-matrix", label: "Strategy Matrix", icon: LayoutDashboard },
 ];

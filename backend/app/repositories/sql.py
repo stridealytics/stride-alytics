@@ -16,8 +16,9 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+import structlog
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
@@ -26,6 +27,8 @@ from app import models as m
 from app.domain.regime_score import RegimeScore
 from app.domain.thresholds import resolve as resolve_thresholds
 from app.services.portfolio import Portfolio, Trade, calculate_pnl
+
+logger = structlog.get_logger(__name__)
 
 
 class InvalidInputError(ValueError):
@@ -744,6 +747,25 @@ class Repo:
             )
         ).all()
         return [self._regime_dict(r) for r in rows]
+
+    # ------------------------------------------------------------ IV history
+
+    async def iv_history(self, ticker: str, since: date) -> list[float]:
+        """Daily at-the-money IV since ``since``; empty if it cannot be read.
+
+        The savepoint keeps the session usable when migration 018 is not applied yet.
+        """
+        try:
+            async with self.s.begin_nested():
+                values = await self.s.scalars(
+                    select(m.IvHistory.atm_iv).where(
+                        m.IvHistory.ticker == ticker, m.IvHistory.as_of >= since
+                    )
+                )
+                return [float(v) for v in values]
+        except OperationalError, ProgrammingError:
+            logger.warning("iv_history.unavailable", exc_info=True)
+            return []
 
     # ------------------------------------------------------ open positions / capital
 

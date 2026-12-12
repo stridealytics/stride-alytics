@@ -32,6 +32,7 @@ export function ActiveTradesPage() {
       >
         <Table<TradeOut>
           loading={q.isLoading}
+          error={q.isError && "Trades are unavailable."}
           rows={trades}
           rowKey={(t) => t.trade_id}
           empty="No open trades."

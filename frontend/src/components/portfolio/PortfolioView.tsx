@@ -17,7 +17,7 @@ import { NewTradeCard } from "./NewTradeCard";
 import type { TradeOut } from "../../types";
 
 export function PortfolioView() {
-  const { data: portfoliosData } = usePortfolios();
+  const { data: portfoliosData, isError: portfoliosFailed } = usePortfolios();
   const portfolios = portfoliosData?.data ?? [];
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const activeId = selectedId ?? portfolios[0]?.id;
@@ -27,6 +27,11 @@ export function PortfolioView() {
   return (
     <div className="space-y-4">
       <GateBanner />
+      {(portfoliosFailed || summary.isError) && (
+        <p role="alert" className="text-sm text-red-600">
+          Could not load your portfolio data. Try refreshing.
+        </p>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <PortfoliosList
           portfolios={portfolios.map((p) => ({ id: p.id, name: p.name }))}
@@ -57,7 +62,7 @@ export function PortfolioView() {
       {activeId && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <NewTradeCard portfolioId={activeId} />
-          <TradesList trades={trades.data ?? []} portfolioId={activeId} />
+          <TradesList trades={trades.data ?? []} failed={trades.isError} portfolioId={activeId} />
         </div>
       )}
     </div>
@@ -136,7 +141,7 @@ function NewPortfolioCard() {
   );
 }
 
-function TradesList({ trades, portfolioId }: { trades: TradeOut[]; portfolioId: string }) {
+function TradesList({ trades, failed, portfolioId }: { trades: TradeOut[]; failed: boolean; portfolioId: string }) {
   const close = useCloseTrade(portfolioId);
   const [closingId, setClosingId] = useState<string | null>(null);
   const [exitPrice, setExitPrice] = useState("");
@@ -246,6 +251,7 @@ function TradesList({ trades, portfolioId }: { trades: TradeOut[]; portfolioId: 
           },
         ]}
         rows={trades}
+        error={failed && "Could not load trades. Try refreshing."}
         rowKey={(t) => t.trade_id}
         empty="No trades yet — add the first one →"
       />

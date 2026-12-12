@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Clock, Menu, Search, RefreshCw, Bell, Settings, Download } from "lucide-react";
+import { Clock, Menu, RefreshCw, Bell, Settings, Download } from "lucide-react";
 import toast from "react-hot-toast";
 import { classNames } from "../../utils";
 import { downloadFile } from "../../api/download";
 import { tickerService } from "../../api/services/ticker.service";
 import type { TickerData } from "../../types/market";
+import { TickerSearch } from "../search/TickerSearch";
 import styles from "./Header.module.css";
 
 const TICKERS = ["SPY", "QQQ", "DIA", "VIX"];
@@ -126,10 +127,12 @@ export function Header({ onMenu }: { onMenu: () => void }) {
 
       <div className={styles.headerRight}>
         {/* Search */}
-        <div className={styles.headerSearch}>
-          <Search className={styles.searchIcon} />
-          <input placeholder="Search Active Ticker" type="text" />
-        </div>
+        <TickerSearch
+          label="Search ticker"
+          placeholder="Search Active Ticker"
+          wrapperClassName={styles.headerSearch}
+          iconClassName={styles.searchIcon}
+        />
 
         {/* Action Icons */}
         <div className={styles.headerActions}>
@@ -140,11 +143,18 @@ export function Header({ onMenu }: { onMenu: () => void }) {
           >
             <RefreshCw />
           </button>
-          <button className={styles.headerIconBtn} title="System Notifications">
+          <button
+            className={styles.headerIconBtn}
+            title="System Notifications"
+            onClick={() => toast("Notifications are under construction. See Exit Alerts for position warnings.")}
+          >
             <Bell />
-            <span className={styles.notifDot}></span>
           </button>
-          <button className={styles.headerIconBtn} title="Reset Workspace">
+          <button
+            className={styles.headerIconBtn}
+            title="Reset Workspace"
+            onClick={() => toast("Reset Workspace is under construction.")}
+          >
             <Settings />
           </button>
         </div>

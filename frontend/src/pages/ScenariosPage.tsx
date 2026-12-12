@@ -165,6 +165,7 @@ export function ScenariosPage() {
         </form>
         <Table<SavedScenario>
           loading={saved.isLoading}
+          error={saved.isError && "Could not load saved scenarios."}
           rows={saved.data ?? []}
           rowKey={(r) => r.id}
           empty="No saved scenarios yet."

@@ -39,18 +39,18 @@ const clear: MasterGate = {
 describe("GateBanner", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("shows CLEAR TO TRADE with the regime, split and equity", async () => {
+  it("shows clear to trade with the regime, split and equity", async () => {
     vi.mocked(gateApi.master).mockResolvedValue(clear);
     renderWithClient(<GateBanner />);
-    expect(await screen.findByText("CLEAR TO TRADE")).toBeInTheDocument();
+    expect(await screen.findByText("Clear to trade")).toBeInTheDocument();
     expect(screen.getByText(/NORMAL \(62.5\)/)).toBeInTheDocument();
     expect(screen.getByText(/Base\/Growth 60\/40/)).toBeInTheDocument();
     expect(screen.getByText(/\$98,500/)).toBeInTheDocument();
-    expect(screen.getByText(/Not evaluated yet: BR-011, BR-013/)).toBeInTheDocument();
+    expect(screen.getByText(/Not evaluated yet: BR-011/)).toBeInTheDocument();
     expect(screen.queryByText(/enforcement is OFF/)).not.toBeInTheDocument();
   });
 
-  it("shows BLOCKED with every reason, and says when a reason is unverified data", async () => {
+  it("shows blocked with every reason, and says when a reason is unverified data", async () => {
     vi.mocked(gateApi.master).mockResolvedValue({
       ...clear,
       clear: false,
@@ -62,9 +62,9 @@ describe("GateBanner", () => {
       ],
     });
     renderWithClient(<GateBanner />);
-    expect(await screen.findByText("BLOCKED")).toBeInTheDocument();
+    expect(await screen.findByText(/New trades are paused/)).toBeInTheDocument();
     expect(screen.getByText(/The broader market is down\./)).toBeInTheDocument();
-    expect(screen.getByText(/Data unavailable: regime\./)).toBeInTheDocument();
+    expect(screen.getAllByText(/Data unavailable: regime\./).length).toBeGreaterThan(0);
     expect(screen.getByText("(could not verify)")).toBeInTheDocument();
     expect(screen.getByText(/Growth layer locked/)).toBeInTheDocument();
   });
@@ -73,9 +73,47 @@ describe("GateBanner", () => {
     vi.mocked(gateApi.master).mockRejectedValue(new Error("network down"));
     renderWithClient(<GateBanner />);
     // The query retries once (with a short delay) before giving up, so allow for that.
-    expect(await screen.findByText("BLOCKED", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText(/gate is unavailable/, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText(/treated as blocked/)).toBeInTheDocument();
-    expect(screen.queryByText("CLEAR TO TRADE")).not.toBeInTheDocument();
+    expect(screen.queryByText("Clear to trade")).not.toBeInTheDocument();
+  });
+
+  it("explains a downtrend with the SPY numbers and what clears it", async () => {
+    vi.mocked(gateApi.master).mockResolvedValue({
+      ...clear,
+      clear: false,
+      status: "BLOCKED",
+      reasons: [{ rule_id: "BR-010", message: "The broader market is down.", kind: "block" }],
+      regime: { ...regime, spy_price: 705.29, spy_ma200: 733.24, spy_date: "2026-12-11" },
+    });
+    renderWithClient(<GateBanner />);
+    expect(await screen.findByText(/market is in a downtrend/)).toBeInTheDocument();
+    expect(screen.getByText("3.8% below")).toBeInTheDocument();
+    expect(screen.getByText(/as of Dec 11/)).toBeInTheDocument();
+    expect(screen.getByText(/Clears when:/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("warns, without blocking, when SPY is just above its average", async () => {
+    vi.mocked(gateApi.master).mockResolvedValue({
+      ...clear,
+      regime: { ...regime, spy_price: 744, spy_ma200: 733.24 },
+    });
+    renderWithClient(<GateBanner />);
+    expect(await screen.findByText(/Trading allowed: the market is weakening/)).toBeInTheDocument();
+    expect(screen.getByText("1.5% above")).toBeInTheDocument();
+  });
+
+  it("does not claim trades are stopped when enforcement is off", async () => {
+    vi.mocked(gateApi.master).mockResolvedValue({
+      ...clear,
+      clear: false,
+      enforce_gate: false,
+      reasons: [{ rule_id: "BR-010", message: "The broader market is down.", kind: "block" }],
+    });
+    renderWithClient(<GateBanner />);
+    expect(await screen.findByText(/will not stop a trade/)).toBeInTheDocument();
+    expect(screen.queryByText(/New trades are paused/)).not.toBeInTheDocument();
   });
 
   it("warns when enforcement is switched off in Settings", async () => {

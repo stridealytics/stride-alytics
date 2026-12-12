@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "../../api/errors";
 import { useRunScreener } from "../../hooks/queries";
 import { useScreenerStore } from "../../store";
 import { Badge, Card, SampleDataBadge, Table } from "../ui";
@@ -44,6 +45,8 @@ export function ResultsTable() {
     try {
       const data = await mutation.mutateAsync(filters);
       setResults(data.results, data.spot, data.source);
+    } catch {
+      // Shown below from mutation.isError.
     } finally {
       setLoading(false);
     }
@@ -71,6 +74,7 @@ export function ResultsTable() {
         rows={results}
         rowKey={(r) => `${r.symbol}-${r.strike}-${r.expiry}-${r.option_type}`}
         loading={loading}
+        error={mutation.isError && extractErrorMessage(mutation.error, "The screener request failed")}
         empty="No contracts match the current filters."
       />
     </Card>

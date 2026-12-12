@@ -23,7 +23,7 @@ interface Row {
 }
 
 export function WatchlistPage() {
-  const { data: watchlists = [], isLoading } = useWatchlists();
+  const { data: watchlists = [], isLoading, isError } = useWatchlists();
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const selected = watchlists.find((w) => w.id === selectedId) ?? watchlists[0];
 
@@ -53,6 +53,10 @@ export function WatchlistPage() {
         <Card title="Watchlists" className="lg:col-span-1">
           {isLoading ? (
             <p className="text-sm text-gray-500">Loading…</p>
+          ) : isError ? (
+            <p role="alert" className="text-sm text-red-600 mb-3">
+              Could not load your watchlists. Try refreshing.
+            </p>
           ) : watchlists.length === 0 ? (
             <p className="text-sm text-gray-500 mb-3">No watchlists yet. Create one below.</p>
           ) : (

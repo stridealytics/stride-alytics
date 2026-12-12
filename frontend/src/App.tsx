@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster as HotToaster } from "react-hot-toast";
 
 import { AppLayout } from "./components/layout";
+import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { useAuthStore } from "./store";
 import { LoginPage } from "./pages/LoginPage";
 import { SignupPage } from "./pages/SignupPage";
@@ -15,10 +16,12 @@ const page = (load: () => Promise<Record<string, unknown>>, name: string) =>
 
 const ActiveHoldingsPage = page(() => import("./pages/ActiveHoldingsPage"), "ActiveHoldingsPage");
 const ActiveTradesPage = page(() => import("./pages/ActiveTradesPage"), "ActiveTradesPage");
+const AnalyzePage = page(() => import("./pages/AnalyzePage"), "AnalyzePage");
 const DashboardPage = page(() => import("./pages/DashboardPage"), "DashboardPage");
 const ExitAlertsPage = page(() => import("./pages/ExitAlertsPage"), "ExitAlertsPage");
 const GreeksPage = page(() => import("./pages/GreeksPage"), "GreeksPage");
 const HeatDashboardPage = page(() => import("./pages/HeatDashboardPage"), "HeatDashboardPage");
+const NotFoundPage = page(() => import("./pages/NotFoundPage"), "NotFoundPage");
 const OptionChainPage = page(() => import("./pages/OptionChainPage"), "OptionChainPage");
 const PicksPage = page(() => import("./pages/PicksPage"), "PicksPage");
 const PortfolioPage = page(() => import("./pages/PortfolioPage"), "PortfolioPage");
@@ -38,6 +41,8 @@ const queryClient = new QueryClient({
       gcTime: 30 * 60 * 1000,
       retry: 1,
       refetchOnWindowFocus: false,
+      // Opening a page, including with Back or Forward, fetches again. Saved data shows meanwhile.
+      refetchOnMount: "always",
     },
   },
 });
@@ -75,6 +80,7 @@ export default function App() {
       <BrowserRouter>
         <AuthBootstrap>
           <HotToaster position="top-right" />
+          <ErrorBoundary>
           <Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading…</div>}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
@@ -100,15 +106,17 @@ export default function App() {
               <Route path="watchlist" element={<WatchlistPage />} />
               <Route path="option-chain" element={<OptionChainPage />} />
               <Route path="active-trades" element={<ActiveTradesPage />} />
+              <Route path="analyze" element={<AnalyzePage />} />
+              <Route path="analyze/:symbol" element={<AnalyzePage />} />
               <Route path="sizing" element={<SizingPage />} />
               <Route path="scenarios" element={<ScenariosPage />} />
               <Route path="heat-dashboard" element={<HeatDashboardPage />} />
               <Route path="signal-log" element={<SignalLogPage />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Route>
-
-            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </Suspense>
+          </ErrorBoundary>
         </AuthBootstrap>
       </BrowserRouter>
     </QueryClientProvider>
