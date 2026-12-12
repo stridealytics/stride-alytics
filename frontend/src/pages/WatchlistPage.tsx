@@ -70,7 +70,7 @@ export function WatchlistPage() {
                       selected?.id === w.id ? "bg-indigo-50 text-indigo-700" : "hover:bg-gray-50"
                     }`}
                   >
-                    {w.name} <span className="text-gray-400">({w.symbols.length})</span>
+                    {w.name} <span className="text-gray-500">({w.symbols.length})</span>
                   </button>
                   <button
                     type="button"

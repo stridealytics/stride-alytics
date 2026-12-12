@@ -142,14 +142,21 @@ export const useTrades = (portfolioId?: string) =>
     enabled: !!portfolioId,
   });
 
-export const useAddTrade = (portfolioId?: string) => {
+const TRADE_VIEWS = ["trades", "portfolio", "gate", "logs", "dashboard", "alerts", "risk"];
+
+export const useAllTrades = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["trades", "all"],
+    queryFn: () => tradesApi.listAll({ sort: "entry_date", limit: 200 }),
+    enabled,
+  });
+
+export const useAddTrade = () => {
   const qc = useQueryClient();
   return useMutation<TradeOut, Error, TradeCreate>({
     mutationFn: (body) => tradesApi.create(body),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["trades", portfolioId] });
-      qc.invalidateQueries({ queryKey: ["portfolio"] });
-      for (const key of ["gate", "logs", "dashboard", "alerts"]) qc.invalidateQueries({ queryKey: [key] });
+      for (const key of TRADE_VIEWS) qc.invalidateQueries({ queryKey: [key] });
     },
     onError: (err: unknown) => {
       withApiErrorLogging("trades.create", "Could not add trade")(err);
@@ -157,13 +164,12 @@ export const useAddTrade = (portfolioId?: string) => {
   });
 };
 
-export const useCloseTrade = (portfolioId?: string) => {
+export const useCloseTrade = () => {
   const qc = useQueryClient();
   return useMutation<TradeOut, Error, { tradeId: string; body: TradeClose }>({
     mutationFn: ({ tradeId, body }) => tradesApi.close(tradeId, body),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["trades", portfolioId] });
-      qc.invalidateQueries({ queryKey: ["portfolio"] });
+      for (const key of TRADE_VIEWS) qc.invalidateQueries({ queryKey: [key] });
     },
     onError: withApiErrorToast("trades.close", "Could not close trade"),
   });

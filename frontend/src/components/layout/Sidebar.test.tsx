@@ -25,7 +25,7 @@ describe("Sidebar", () => {
 
   it("shows Home and the four primary sections", async () => {
     render();
-    for (const name of ["Home", "Exit Alerts", "Weekly Picks", "Active Holdings", "Strategy Matrix"]) {
+    for (const name of ["Home", "Exit Alerts", "Weekly Picks", "Portfolio", "Strategy Matrix"]) {
       expect(await screen.findByRole("link", { name })).toBeInTheDocument();
     }
   });

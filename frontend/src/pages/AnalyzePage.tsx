@@ -15,7 +15,7 @@ import { TickerSearch } from "../components/search/TickerSearch";
 import { Button } from "../components/ui";
 import { useTickerAnalysis } from "../hooks/queries";
 import type { TickerAnalysis } from "../types";
-import { fmtDay } from "../utils";
+import { fmtCompactUsd, fmtDay } from "../utils";
 import { toSymbol } from "../utils/symbolSearch";
 
 function Quote({ a }: { a: TickerAnalysis }) {
@@ -26,7 +26,7 @@ function Quote({ a }: { a: TickerAnalysis }) {
         <h1 className="text-2xl font-bold">
           {a.symbol}{" "}
           <span className="text-sm font-normal text-slate-600">
-            {[a.company_name, sector, cap && `$${(cap / 1e9).toFixed(1)}B`].filter(Boolean).join(" · ")}
+            {[a.company_name, sector, cap && fmtCompactUsd(cap)].filter(Boolean).join(" · ")}
           </span>
         </h1>
         <p>

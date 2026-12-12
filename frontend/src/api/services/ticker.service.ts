@@ -23,8 +23,8 @@ export const tickerService = {
   pollingId: null as ReturnType<typeof setInterval> | null,
   symbols: DEFAULT_TICKERS,
   pollIntervalMs: POLL_INTERVAL_MS,
-  /** "fallback" when the last response held static placeholder values. */
-  lastSource: "live" as "live" | "fallback",
+  /** "fallback": static placeholder values. "stale": the last request failed, so prices are old or missing. */
+  lastSource: "live" as "live" | "fallback" | "stale",
 
   configure(opts: TickerServiceOptions = {}) {
     if (opts.symbols) this.symbols = opts.symbols;
@@ -58,6 +58,7 @@ export const tickerService = {
       return results;
     } catch (error) {
       console.warn("⚠️ Ticker fetch failed, using fallback:", error);
+      this.lastSource = "stale";
       const cached = this.symbols
         .map((sym) => this.previousData[sym])
         .filter((d): d is TickerData => d !== undefined);

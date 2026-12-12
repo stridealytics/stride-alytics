@@ -186,7 +186,10 @@ export function ScenariosPage() {
                   <Button size="sm" variant="secondary" onClick={() => load(r.params)}>
                     Run
                   </Button>
-                  <Button size="sm" variant="ghost" aria-label={`Delete ${r.name}`} onClick={() => remove.mutate(r.id)}>
+                  <Button size="sm" variant="ghost" aria-label={`Delete ${r.name}`} onClick={() => {
+                      if (window.confirm(`Delete scenario "${r.name}"?`)) remove.mutate(r.id);
+                    }}
+                  >
                     Delete
                   </Button>
                 </span>
