@@ -71,6 +71,26 @@ def test_picks_are_alphas_list_not_a_second_rule_set():
     assert all(p["week_of"] == "2026-11-23" for p in picks)
 
 
+def test_picks_carry_the_chosen_contract_and_exit_levels():
+    import generate_picks as gp
+
+    row = {
+        "ticker": "AAPL", "price": 285.39, "option_score": 8,
+        "strategy": "Short Put / Bull Put Spread", "contract_note": None,
+        "contract_strike": 260, "contract_expiry": "2027-01-15",
+        "contract_credit": 2.4, "contract_delta": -0.14,
+    }
+    missing = {**row, "ticker": "MSFT", "contract_strike": None, "contract_credit": None,
+               "contract_note": "No expiry 45 to 60 days out."}
+    with_one, without = gp.build_picks([row, missing], "2026-11-23")
+    assert (with_one["strike"], with_one["expiry"]) == (260, "2027-01-15")
+    assert (with_one["entry_price"], with_one["target_price"], with_one["stop_loss"]) == (2.4, 1.2, 4.8)
+    assert with_one["underlying_price"] == 285.39 and with_one["delta"] == -0.14
+    assert without["entry_price"] == 285.39 and without["target_price"] is None
+    assert without["contract_note"] == "No expiry 45 to 60 days out."
+    assert set(with_one) == set(without)  # one bulk insert needs the same keys on every row
+
+
 def test_picks_carry_the_company_name_when_known():
     import generate_picks as gp
 

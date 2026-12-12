@@ -1,0 +1,130 @@
+"""Choose the single short option contract shown on a weekly pick (Base layer).
+
+Delta 0.10 to 0.18 and 45 to 60 days to expiry (business rules §4.1), bid/ask spread at most 10%
+(BR-017) and open interest at least 500 (BR-018). Credit is the mid price. When no contract passes,
+the pick keeps its blank values and ``contract_note`` says why; nothing is estimated.
+
+Yahoo publishes no delta, so it is computed with Black-Scholes from the contract's implied
+volatility (dividends ignored).
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from datetime import date
+
+import pandas as pd
+import yfinance as yf
+
+DTE_MIN, DTE_MAX = 45, 60
+DELTA_MIN, DELTA_MAX = 0.10, 0.18
+SPREAD_MAX_PCT = 10.0  # BR-017
+OPEN_INTEREST_MIN = 500  # BR-018
+RISK_FREE_RATE = 0.05
+MIN_IV = 0.01  # Yahoo reports about 0 for a contract with no quote
+
+FIELDS = (
+    "contract_expiry",
+    "contract_strike",
+    "contract_credit",
+    "contract_delta",
+    "contract_note",
+)
+
+
+def short_side(strategy: str | None) -> str | None:
+    """'put' or 'call' for a premium-selling tag, else None.
+
+    Debit tags ("Bull Call Debit Spread") buy premium, so selling a contract for them would be the
+    opposite trade.
+    """
+    text = (strategy or "").lower()
+    if "debit" in text:
+        return None
+    if re.search(r"\bshort put\b|\bbull put\b", text):
+        return "put"
+    if re.search(r"\bbear call\b", text):
+        return "call"
+    return None
+
+
+def bs_delta(spot: float, strike: float, days: int, iv: float, side: str) -> float:
+    years = days / 365
+    d1 = (math.log(spot / strike) + (RISK_FREE_RATE + iv * iv / 2) * years) / (
+        iv * math.sqrt(years)
+    )
+    call = (1 + math.erf(d1 / math.sqrt(2))) / 2
+    return call if side == "call" else call - 1
+
+
+def _blank(note: str) -> dict:
+    return {**dict.fromkeys(FIELDS), "contract_note": note}
+
+
+def candidates(chain: pd.DataFrame, spot: float, expiry: str, days: int, side: str) -> list[dict]:
+    """Contracts of one expiry that pass the delta, spread and open-interest limits."""
+    found = []
+    columns = ["strike", "bid", "ask", "openInterest", "impliedVolatility"]
+    if chain is None or not set(columns) <= set(chain.columns):
+        return found
+    numbers = chain[columns].apply(pd.to_numeric, errors="coerce").dropna()
+    for strike, bid, ask, interest, iv in numbers.itertuples(index=False):
+        if strike <= 0 or bid <= 0 or ask < bid or iv <= MIN_IV:
+            continue
+        mid = (bid + ask) / 2
+        if (ask - bid) / mid * 100 > SPREAD_MAX_PCT or interest < OPEN_INTEREST_MIN:
+            continue
+        delta = bs_delta(spot, strike, days, iv, side)
+        if DELTA_MIN <= abs(delta) <= DELTA_MAX:
+            found.append(
+                {
+                    "contract_expiry": expiry,
+                    "contract_strike": float(strike),
+                    "contract_credit": round(float(mid), 2),
+                    "contract_delta": round(float(delta), 4),
+                    "contract_note": None,
+                }
+            )
+    return found
+
+
+def choose(ticker: str, spot: float, strategy: str | None, today: date | None = None) -> dict:
+    """The contract closest to the middle of the delta range, or blank fields with the reason."""
+    side = short_side(strategy)
+    if side is None:
+        return _blank("This strategy is not a single short put or call.")
+    today = today or date.today()
+    try:
+        source = yf.Ticker(ticker)
+        dated = [(e, (date.fromisoformat(e) - today).days) for e in source.options]
+        window = [(e, d) for e, d in dated if DTE_MIN <= d <= DTE_MAX]
+        if not window:
+            return _blank(f"No expiry {DTE_MIN} to {DTE_MAX} days out.")
+        found = []
+        for expiry, days in window:
+            chain = source.option_chain(expiry)
+            table = chain.puts if side == "put" else chain.calls
+            found += candidates(table, spot, expiry, days, side)
+    except Exception as exc:  # noqa: BLE001 - yfinance is unofficial: leave the pick blank
+        print(f"[INFO] no contract for {ticker}: {exc}")
+        return _blank("The option chain could not be read.")
+    if not found:
+        return _blank(
+            f"No {side} with delta {DELTA_MIN:.2f} to {DELTA_MAX:.2f}, a spread of "
+            f"{SPREAD_MAX_PCT:g}% or less and open interest of {OPEN_INTEREST_MIN} or more."
+        )
+    middle = (DELTA_MIN + DELTA_MAX) / 2
+    return min(found, key=lambda c: abs(abs(c["contract_delta"]) - middle))
+
+
+def select_contracts(weekly: pd.DataFrame, today: date | None = None) -> dict[str, dict]:
+    """``{ticker: contract fields}`` for every row of the weekly watchlist."""
+    contracts = {}
+    for row in weekly.to_dict(orient="records"):
+        spot = pd.to_numeric(row.get("Price"), errors="coerce")
+        if pd.isna(spot) or spot <= 0:
+            continue
+        ticker = str(row["Ticker"])
+        contracts[ticker] = choose(ticker, float(spot), row.get("Strategy Tag"), today)
+    return contracts

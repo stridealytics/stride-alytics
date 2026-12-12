@@ -23,6 +23,22 @@ The **Frontend Layer** is the primary user interface for StrideAlytics, built wi
 
 ---
 
+## Current behaviour
+
+The code samples in this document are the original design. Where they differ, this section is current.
+
+| Area | Behaviour |
+|------|-----------|
+| Portfolio | `/portfolio` is one tabbed page (`components/portfolio/PortfolioView.tsx`) holding open positions and trade history; the tab and portfolio are kept in the URL. `/active-holdings` and `/active-trades` redirect to it |
+| Page failures | A render or lazy-load error shows `ErrorBoundary` inside the layout; an unknown route shows `NotFoundPage`. Failed data loads show a message (including `Table`'s `error` prop) or a toast |
+| Navigation and data | `refetchOnMount: "always"`, so Back and Forward load fresh data. Company names and screener limits are cached |
+| Trade changes | `useAddTrade()` and `useCloseTrade()` refresh every view that shows trades |
+| Numbers | Signed money, compact money and P&L colour come from `utils/formatters.ts` (`fmtSignedUsd`, `fmtCompactUsd`, `pnlClass`) |
+| Safety prompts | Deleting a saved scenario asks for confirmation |
+| Weekly Picks | A pick with a contract shows credit, buy-back target, stop, expected value, delta and share price. Without one it shows the share price and the reason |
+
+---
+
 ## 1. Technology Stack
 
 | Tool | Purpose | Version |

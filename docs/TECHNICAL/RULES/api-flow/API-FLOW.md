@@ -230,7 +230,7 @@ All under `/api/v1` unless noted. "Auth" = Bearer token required.
 | `GET /analytics/ev-calibration` | yes | Win rate and average P&L of closed trades by layer |
 | `GET /alerts/exits` | yes | Exit alerts for open positions (`min_severity` watch/warning/critical): severity, suggested action (hold/roll/close/hedge), reasons with rule ids, DTE, delta, theta, P&L, `unacknowledged_critical`. Prices come from the live data provider; a position without a price gets a Warning, never a silent pass |
 | `POST /alerts/ack`, `GET /alerts/acks` | yes | Acknowledge an **active** warning/critical alert (`trade_id`, `code`, optional `note`; 404 if it is not firing); history of acknowledgements |
-| `GET /picks`, `GET /picks/{id}` | yes | Weekly picks from the scheduler's `weekly_picks` table, best expected value (`ev`) first (`week_of` filter) |
+| `GET /picks`, `GET /picks/{id}` | yes | Weekly picks from the scheduler's `weekly_picks` table, best expected value (`ev`) first (`week_of` filter). `entry_price` is the option credit when `strike` is set, else the share price; `underlying_price`, `delta` and `contract_note` come from migration 019 |
 | `GET /dashboard/summary` | yes | Home hub: portfolio value, P&L, options buying power, utilisation, top alerts, holdings, top picks, regime and layer split |
 | `GET /logs/audit.csv` | yes | CSV of the audit trail for a period (`start`, `end`, `entity`, `action`), newest first, up to 10,000 rows; `before` and `after` are JSON |
 | `GET /logs/signals`, `GET /logs/audit` | yes | Read-only, filterable (`start`, `end`, `symbol`, `rule_id`, `decision`, `entity`, `action`), paginated. No write methods exist (405) |

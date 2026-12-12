@@ -67,7 +67,7 @@ The copy replaces all local edits and holds real data, so keep it out of the rep
 | `password authentication failed` | Check the database password in the URL |
 | `Rows not moved to the dev login` | Run again with `--user <id>`, using an ID it lists |
 | A page is empty | Check that production has rows for it |
-| Errors after a schema change | Delete `local.db`, then copy again |
+| Errors after a schema change | New nullable columns are added at startup; for other changes delete `local.db`, then copy again |
 | Port 3000 or 8000 in use | Stop the other copy of the app |
 
 This covers the web app, not the alpha pipeline or its Streamlit dashboard. SQLite does not test

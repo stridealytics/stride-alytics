@@ -27,7 +27,8 @@ from app.screener.compute_option_score import compute_option_score
 from app.screener.apply_filters import apply_daily_filters
 from app.screener.weekly_watchlist import weekly_watchlist, compute_strategy_for_all
 from app.screener.band_pipeline import compute_bands
-from app.database.insert_daily import sync_day
+from app.screener.pick_contract import select_contracts
+from app.database.insert_daily import save_contracts, sync_day
 from app.database.safety import dry_run
 from app.sheets.push_to_sheets import push_to_sheet
 
@@ -162,6 +163,19 @@ def _after_load(df: pd.DataFrame) -> None:
         print(f"[WARNING] Could not update the universe bookkeeping ({e}). Is the schema applied?")
 
 
+def _add_contracts(weekly: pd.DataFrame) -> None:
+    """Choose each pick's contract. Failures are warnings; the day's data is already written."""
+    try:
+        contracts = select_contracts(weekly)
+        chosen = sum(c["contract_strike"] is not None for c in contracts.values())
+        print(f"Chose a contract for {chosen} of {len(contracts)} watchlist ticker(s).")
+        if not dry_run():
+            save_contracts(contracts)
+    except Exception as e:  # noqa: BLE001
+        print(f"[WARNING] Could not store the pick contracts ({e}). Is migration 019 applied?")
+        send_alert(f"Alpha: pick contracts not stored: {e}")
+
+
 def run_system(allow_sample: bool | None = None) -> None:
     """Run the full daily option screening pipeline. Raises on failure."""
     if allow_sample is None:
@@ -216,6 +230,9 @@ def run_system(allow_sample: bool | None = None) -> None:
     report = sync_day(df_bands, weekly)
     print(f"Supabase updated: {report}")
     _after_load(df_bands)
+    # Live runs only: stored or CSV prices are too old to pick a strike from.
+    if source == "live" and not weekly.empty:
+        _add_contracts(weekly)
 
     # 8. Push to Google Sheets (only if configured). Failures alert but don't fail the run.
     if dry_run():

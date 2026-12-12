@@ -112,6 +112,7 @@ StrideAlytics centers around executable business rules that enforce safe stock a
 
 ## 7.5 Active Holdings Page — Trade Alert Integration
 
+- In the web app this page is the open-positions tab of `/portfolio`.
 - The Active Holdings & Trade Alerts page displays all active positions enriched with per-position alert data from BR-095–BR-098.
 - Alert severity is visually indicated with color-coded badges and border highlights.
 - Suggested action buttons (Roll, Close, Hedge) are rendered inline per position for one-click workflow.

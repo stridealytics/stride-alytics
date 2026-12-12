@@ -277,6 +277,20 @@ def sync_day(df_bands: pd.DataFrame, weekly: pd.DataFrame, day: str | None = Non
     return report
 
 
+def save_contracts(contracts: dict[str, dict], day: str | None = None) -> None:
+    """Store each ticker's chosen contract on the day's ``weekly_watchlist`` row (migration 019).
+
+    Kept apart from ``sync_day`` so a database without the columns cannot fail the daily write.
+    Every field is written, empty ones included, so a re-run clears a contract that no longer passes.
+    """
+    day = day or today_str()
+    client = get_supabase_client()
+    for ticker, fields in contracts.items():
+        client.table("weekly_watchlist").update(fields).eq("ticker", ticker).like(
+            "date", f"{day}%"
+        ).execute()
+
+
 def insert_daily_metrics(df: pd.DataFrame) -> None:
     """Insert row-level daily metrics into Supabase."""
     rows = _rows(df, DAILY_METRICS_COLUMNS)

@@ -119,7 +119,7 @@ uv run ruff check . && uv run black --check .
 - Scenarios: run "Market -10%" on a short put. The change is a loss, "Two weeks pass" is a gain, and a zero shock shows no change. Compare one position with your broker's risk tool. A position with no price is listed as "Not priced", not in the total. Save a scenario, reload, run it from the saved list, delete it.
 - Strategy Matrix: the current regime column is highlighted and matches the Regime page; with a blocked gate (for example a falling market) every cell in that column is Blocked; the layer and band filters grey out cells.
 - Option Chain: load AAPL and one other symbol; strikes, IV and delta look right against your broker; a delta of -0.25 shows about 75% PoP for the put. After hours, check bid/ask. A synthetic chain shows "Sample data — not live".
-- Weekly Picks are ordered by expected value; a pick without target or stop shows a dash.
+- Weekly Picks are ordered by expected value; a pick without a contract shows the share price and the reason instead of target and stop.
 - Regime page: the history chart has one point per day with 40 and 70 lines (needs at least two stored days).
 - Charts have text alternatives (screen reader: "Regime score over N days, latest ...").
 

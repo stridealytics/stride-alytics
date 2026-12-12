@@ -81,10 +81,15 @@ export interface WeeklyPick {
   entry_price: number;
   target_price: number | null;
   stop_loss: number | null;
+  /** Share price when the contract was chosen; entry_price is then the option credit. */
+  underlying_price?: number | null;
+  delta?: number | null;
+  /** Why no contract could be chosen. */
+  contract_note?: string | null;
   rationale: string;
   confidence: number;
   week_of: string;
-  /** Expected value per contract in dollars, from confidence and target/stop; null if missing. */
+  /** Expected value per contract in dollars, from delta (else confidence) and target/stop; null if missing. */
   ev?: number | null;
 }
 
