@@ -11,6 +11,7 @@ The copy holds your real trades: keep it out of the repository.
 from __future__ import annotations
 
 import argparse
+import getpass
 import os
 import sys
 import tempfile
@@ -67,9 +68,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--target", type=Path, default=DEFAULT_TARGET)
     parser.add_argument("--limit", type=int, default=5000, help="most rows copied per table")
+    parser.add_argument("--ask", action="store_true", help="prompt for the source URL (hidden)")
     args = parser.parse_args()
 
-    source_url = os.environ.get("SOURCE_DB_URL") or settings.DATABASE_URL
+    if args.ask:
+        source_url = getpass.getpass("Source database URL (input is hidden): ").strip()
+        if not source_url.startswith(("postgresql://", "postgresql+psycopg://")):
+            sys.exit("That is not a postgresql:// address. Nothing was copied.")
+    else:
+        source_url = os.environ.get("SOURCE_DB_URL") or settings.DATABASE_URL
     if not source_url:
         sys.exit("Set SOURCE_DB_URL, or DATABASE_URL in the backend settings.")
     if source_url.endswith(args.target.as_posix()):

@@ -35,6 +35,24 @@ Or set up each layer manually (sections below).
 
 ---
 
+## One command: run or test everything offline
+
+```powershell
+uv run --project backend python scripts/dev_local.py          # backend :8000 + frontend :3000
+uv run --project backend python scripts/dev_local.py --test   # every test suite
+```
+
+This ignores the Supabase, email and alert settings in your `.env` files. Data is kept in
+`~/.stridealytics/local.db`; delete that file after a schema change. To test against a copy of
+your real data, stop the servers and run:
+
+```powershell
+cd backend
+uv run python scripts/copy_to_local.py --ask --target "$HOME/.stridealytics/local.db"
+```
+
+---
+
 ## 2. Backend (FastAPI — port 8000)
 
 ### 2a. Install dependencies
