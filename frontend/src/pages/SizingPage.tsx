@@ -154,6 +154,7 @@ export function SizingPage() {
           <Card title="Capital band usage" subtitle="Capital at risk in open trades vs each band's cap.">
             <Table<BandUsage>
               loading={bands.isLoading}
+              error={bands.isError && "Could not load band usage."}
               rows={bands.data ?? []}
               rowKey={(r) => r.band}
               columns={[

@@ -143,11 +143,18 @@ export function Header({ onMenu }: { onMenu: () => void }) {
           >
             <RefreshCw />
           </button>
-          <button className={styles.headerIconBtn} title="System Notifications">
+          <button
+            className={styles.headerIconBtn}
+            title="System Notifications"
+            onClick={() => toast("Notifications are under construction. See Exit Alerts for position warnings.")}
+          >
             <Bell />
-            <span className={styles.notifDot}></span>
           </button>
-          <button className={styles.headerIconBtn} title="Reset Workspace">
+          <button
+            className={styles.headerIconBtn}
+            title="Reset Workspace"
+            onClick={() => toast("Reset Workspace is under construction.")}
+          >
             <Settings />
           </button>
         </div>

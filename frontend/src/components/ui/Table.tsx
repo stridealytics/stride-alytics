@@ -14,12 +14,17 @@ interface TableProps<T> {
   rowKey: (row: T) => string;
   empty?: React.ReactNode;
   loading?: boolean;
+  /** Shown instead of the rows or the empty text when the request failed. */
+  error?: React.ReactNode;
   className?: string;
 }
 
-export function Table<T>({ columns, rows, rowKey, empty, loading, className }: TableProps<T>) {
+export function Table<T>({ columns, rows, rowKey, empty, loading, error, className }: TableProps<T>) {
   if (loading) {
     return <div className="p-4 text-center text-sm text-gray-500">Loading…</div>;
+  }
+  if (error) {
+    return <div role="alert" className="p-4 text-center text-sm text-red-600">{error}</div>;
   }
   if (rows.length === 0) {
     return <div className="p-4 text-center text-sm text-gray-500">{empty ?? "No data"}</div>;

@@ -75,6 +75,7 @@ export function ExitAlertsPage() {
       <Card title="Acknowledgement history" subtitle="An acknowledgement is resolved when the alert clears or the position closes.">
         <Table<AckRecord>
           loading={history.isLoading}
+          error={history.isError && "Could not load the acknowledgement history."}
           rows={history.data?.data ?? []}
           rowKey={(r) => r.id}
           empty="Nothing acknowledged yet."

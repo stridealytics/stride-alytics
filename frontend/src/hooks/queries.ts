@@ -1,6 +1,7 @@
 /** React Query hooks wrapping the typed API client. */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
 
 import {
   alertsApi,
@@ -22,7 +23,7 @@ import {
   analysisApi,
   analyticsApi,
 } from "../api/endpoints";
-import { withApiErrorLogging } from "../api/errors";
+import { extractErrorMessage, withApiErrorLogging } from "../api/errors";
 import type {
   TickerAnalysis,
   ScenarioParams,
@@ -55,6 +56,12 @@ import type {
   Watchlist,
 } from "../types";
 
+/** Log and show a failure for actions whose page has no inline error message. */
+const withApiErrorToast = (context: string, fallback: string) => (err: unknown) => {
+  withApiErrorLogging(context, fallback)(err);
+  toast.error(`${fallback}: ${extractErrorMessage(err)}`);
+};
+
 // --- Auth ---
 
 export const useMe = () =>
@@ -80,6 +87,7 @@ export const useScreenerLimits = () =>
   useQuery({
     queryKey: ["screener", "limits"],
     queryFn: () => screenerApi.limits(),
+    refetchOnMount: true, // rarely changes
     staleTime: 60 * 60 * 1000,
   });
 
@@ -88,7 +96,7 @@ export const useScreenerLimits = () =>
 export const useCalculateGreeks = () =>
   useMutation({
     mutationFn: (inputs: GreeksInputs) => greeksApi.calculate(inputs),
-    onError: withApiErrorLogging("greeks.calculate", "Greeks calculation failed"),
+    onError: withApiErrorToast("greeks.calculate", "Greeks calculation failed"),
   });
 
 // --- Regime ---
@@ -114,7 +122,7 @@ export const useCreatePortfolio = () => {
   return useMutation<PortfolioSummary, Error, PortfolioCreate>({
     mutationFn: (body) => portfolioApi.create(body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["portfolios"] }),
-    onError: withApiErrorLogging("portfolio.create", "Could not create portfolio"),
+    onError: withApiErrorToast("portfolio.create", "Could not create portfolio"),
   });
 };
 
@@ -157,7 +165,7 @@ export const useCloseTrade = (portfolioId?: string) => {
       qc.invalidateQueries({ queryKey: ["trades", portfolioId] });
       qc.invalidateQueries({ queryKey: ["portfolio"] });
     },
-    onError: withApiErrorLogging("trades.close", "Could not close trade"),
+    onError: withApiErrorToast("trades.close", "Could not close trade"),
   });
 };
 
@@ -171,7 +179,7 @@ export const useCreateWatchlist = () => {
   return useMutation<Watchlist, Error, { name: string; symbols?: string[] }>({
     mutationFn: ({ name, symbols }) => watchlistApi.create(name, symbols),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["watchlists"] }),
-    onError: withApiErrorLogging("watchlist.create", "Could not create watchlist"),
+    onError: withApiErrorToast("watchlist.create", "Could not create watchlist"),
   });
 };
 
@@ -180,7 +188,7 @@ export const useDeleteWatchlist = () => {
   return useMutation<void, Error, string>({
     mutationFn: (id) => watchlistApi.remove(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["watchlists"] }),
-    onError: withApiErrorLogging("watchlist.delete", "Could not delete watchlist"),
+    onError: withApiErrorToast("watchlist.delete", "Could not delete watchlist"),
   });
 };
 
@@ -189,7 +197,7 @@ export const useAddSymbol = () => {
   return useMutation<Watchlist, Error, { id: string; symbol: string }>({
     mutationFn: ({ id, symbol }) => watchlistApi.addSymbol(id, symbol),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["watchlists"] }),
-    onError: withApiErrorLogging("watchlist.add_symbol", "Could not add symbol"),
+    onError: withApiErrorToast("watchlist.add_symbol", "Could not add symbol"),
   });
 };
 
@@ -198,7 +206,7 @@ export const useRemoveSymbol = () => {
   return useMutation<Watchlist, Error, { id: string; symbol: string }>({
     mutationFn: ({ id, symbol }) => watchlistApi.removeSymbol(id, symbol),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["watchlists"] }),
-    onError: withApiErrorLogging("watchlist.remove_symbol", "Could not remove symbol"),
+    onError: withApiErrorToast("watchlist.remove_symbol", "Could not remove symbol"),
   });
 };
 
@@ -226,7 +234,7 @@ export const useUpdateSettings = () => {
       qc.invalidateQueries({ queryKey: ["settings", "thresholds"] });
       qc.invalidateQueries({ queryKey: ["logs"] });
     },
-    onError: withApiErrorLogging("settings.update", "Could not save settings"),
+    onError: withApiErrorToast("settings.update", "Could not save settings"),
   });
 };
 
@@ -301,6 +309,7 @@ export const useCompanyNames = () =>
   useQuery<Record<string, string>>({
     queryKey: ["company-names"],
     queryFn: () => symbolsApi.names(),
+    refetchOnMount: true, // rarely changes
     staleTime: 60 * 60_000,
   });
 
@@ -319,7 +328,7 @@ export const useSetSymbolFlag = () => {
       qc.invalidateQueries({ queryKey: ["gate"] });
       qc.invalidateQueries({ queryKey: ["logs"] });
     },
-    onError: withApiErrorLogging("symbols.flag", "Could not update the flag"),
+    onError: withApiErrorToast("symbols.flag", "Could not update the flag"),
   });
 };
 
@@ -410,7 +419,7 @@ export const useDeleteScenario = () => {
   return useMutation<void, Error, string>({
     mutationFn: (id) => analyticsApi.deleteScenario(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["scenarios"] }),
-    onError: withApiErrorLogging("scenario.delete", "Could not delete the scenario"),
+    onError: withApiErrorToast("scenario.delete", "Could not delete the scenario"),
   });
 };
 

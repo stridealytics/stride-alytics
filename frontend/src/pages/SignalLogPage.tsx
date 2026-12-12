@@ -104,6 +104,7 @@ export function SignalLogPage() {
         >
           <Table<SignalLogEntry>
             loading={signals.isLoading}
+            error={signals.isError && "Could not load the signal log. Try refreshing."}
             rows={signals.data?.data ?? []}
             rowKey={(r) => r.id}
             empty="No signals recorded yet. Blocked and allowed trade entries will appear here."
@@ -158,6 +159,7 @@ export function SignalLogPage() {
         >
           <Table<AuditLogEntry>
             loading={audit.isLoading}
+            error={audit.isError && "Could not load the audit trail. Try refreshing."}
             rows={audit.data?.data ?? []}
             rowKey={(r) => r.id}
             empty="No changes recorded yet."

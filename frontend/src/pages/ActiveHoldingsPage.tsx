@@ -50,6 +50,7 @@ export function ActiveHoldingsPage() {
       >
         <Table<PositionAlert>
           loading={q.isLoading}
+          error={q.isError && "Positions are unavailable."}
           rows={rows}
           rowKey={(r) => r.trade_id}
           empty="No open positions. Add a trade on the Portfolio page."
