@@ -37,19 +37,42 @@ Or set up each layer manually (sections below).
 
 ## One command: run or test everything offline
 
-```powershell
-uv run --project backend python scripts/dev_local.py          # backend :8000 + frontend :3000
-uv run --project backend python scripts/dev_local.py --test   # every test suite
-```
-
-This ignores the Supabase, email and alert settings in your `.env` files. Data is kept in
-`~/.stridealytics/local.db`; delete that file after a schema change. To test against a copy of
-your real data, stop the servers and run:
+From the repository root:
 
 ```powershell
-cd backend
-uv run python scripts/copy_to_local.py --ask --target "$HOME/.stridealytics/local.db"
+.\dev              # backend http://localhost:8000 (API docs at /docs) + app http://localhost:3000
+.\dev --test       # every test suite
+.\dev --copy-prod  # replace local data with a fresh production copy
 ```
+
+On macOS or Linux use `uv run --project backend python scripts/dev_local.py` in place of `.\dev`.
+Stop with Ctrl+C. Local mode signs you in as a dev user and ignores the Supabase, email and alert
+settings in your `.env` files, so nothing you do in the app reaches production.
+
+### Production data
+
+Data is kept in `~/.stridealytics/local.db` and stays between runs. To refresh it:
+
+1. In Supabase, open **Connect**, copy the **Transaction pooler** URL (port `6543`) and fill in the
+   database password. No URL encoding is needed.
+2. Run `.\dev --copy-prod` in your own terminal. Right-click to paste at the hidden prompt, then
+   press Enter.
+3. Refresh the browser. Production is only read, in a read-only transaction.
+
+The copy replaces all local edits and holds real data, so keep it out of the repository.
+
+| Symptom | What to do |
+|---|---|
+| `server closed the connection unexpectedly` on port `5432` | Use the Transaction pooler (`6543`) |
+| `password authentication failed` | Check the database password in the URL |
+| `Rows not moved to the dev login` | Run again with `--user <id>`, using an ID it lists |
+| A page is empty | Check that production has rows for it |
+| Errors after a schema change | Delete `local.db`, then copy again |
+| Port 3000 or 8000 in use | Stop the other copy of the app |
+
+This covers the web app, not the alpha pipeline or its Streamlit dashboard. SQLite does not test
+migrations or row-level security; for a local Postgres copy (needs Docker) see
+`database/scripts/replicate_prod_local.ps1`.
 
 ---
 

@@ -35,6 +35,8 @@ For backend work, also follow the relevant `docs/TECHNICAL/RULES/backend/` and `
 
 ## Commands
 
+**Run the web app locally** (repo root): `.\dev`, `.\dev --test`, `.\dev --copy-prod` (user runs this one: hidden prompt for the database URL). When asked about local setup or production data locally, read [LOCAL-DEV-SETUP.md](LOCAL-DEV-SETUP.md) ("One command").
+
 Python modules use Python 3.12 (backend/scheduler) or 3.11+ (alpha) with uv.
 
 **alpha** (run from `alpha/`):
@@ -68,7 +70,7 @@ Setup: `scripts/setup-dev.sh` or `scripts/setup-dev.ps1`.
 - Read docs and matching `.github/instructions/` before technical or business changes; use the layer-specific rules.
 - Keep backend endpoints, services, and schemas separate; use the centralized API URL construction patterns.
 - `.husky/pre-commit` runs checks for changed modules. Backend/alpha black may modify files and abort; review, stage, and rerun the commit.
-- Alpha pre-commit runs ruff, black, and pytest (not mypy). CI has non-blocking steps; a green run does not prove all tests passed.
+- The pre-commit hook does not run tests (use `.\dev --test`; CI runs them too). CI has non-blocking steps; a green run does not prove all tests passed.
 - For diagrams, follow `.github/instructions/mermaid.instructions.md`; validate and preview `.mmd` files before presenting them. Warn before Mermaid Repair because it uses credits.
 - `.claude/SKILLS.md` routes project-specific agents and skills. Verify thresholds and rules against current code/docs.
 

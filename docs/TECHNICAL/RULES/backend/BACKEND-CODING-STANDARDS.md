@@ -119,10 +119,10 @@ wrappers for discoverability:
 | pytest (forward args) | `uv run test [-k ...]` | `bash scripts/test.sh` | `.\scripts\test.ps1` |
 | black (pass `--write` to apply) | `uv run format [--write]` | `bash scripts/format.sh` | `.\scripts\format.ps1` |
 
-The pre-commit hook runs the same chain (clean caches → ruff →
-black --check → mypy → import smoke → pytest) so an editor that says
-"OK" matches CI exactly. Any of these commands exit non‑zero if a
-step fails — never suppress a verify failure with `--no-verify`.
+The pre-commit hook runs clean caches → ruff → black --check → mypy →
+import smoke. It does not run pytest, to keep commits fast; CI does, so run
+`uv run test` before merging risky changes. Any of these commands exit non-zero
+if a step fails; never suppress a verify failure with `--no-verify`.
 
 `backend/.vscode/tasks.json` exposes the same commands as
 Ctrl+Shift+B tasks; the default task is **Verify**.

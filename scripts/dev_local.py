@@ -2,6 +2,7 @@
 
     uv run --project backend python scripts/dev_local.py          # backend :8000 + frontend :3000
     uv run --project backend python scripts/dev_local.py --test   # every test suite
+    uv run --project backend python scripts/dev_local.py --copy-prod  # prod data -> local
 
 Real environment variables override the .env files, so the files are left untouched.
 """
@@ -83,18 +84,36 @@ def stop(process: subprocess.Popen[bytes]) -> None:
     if process.poll() is not None:
         return
     if os.name == "nt":  # also stop the reloader and node child processes
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True
+        )
     else:
         process.terminate()
 
 
+def copy_prod() -> int:
+    """Replace the local database with production rows. Production is only read."""
+    DB_FILE.parent.mkdir(exist_ok=True)
+    copy = command("uv", "run", "python", "scripts/copy_to_local.py", "--ask")
+    # High enough for the whole options table; a --limit typed by hand still wins.
+    copy += ["--target", str(DB_FILE), "--limit", "100000", *sys.argv[2:]]
+    return subprocess.run(copy, cwd=ROOT / "backend", env=local_env()).returncode
+
+
 def serve() -> int:
     DB_FILE.parent.mkdir(exist_ok=True)
+    if not (ROOT / "frontend" / "node_modules").exists():
+        if subprocess.run(command("npm", "ci"), cwd=ROOT / "frontend").returncode:
+            sys.exit("Installing the frontend packages failed.")
     env = local_env()
     env["DATABASE_URL"] = f"sqlite+aiosqlite:///{DB_FILE.as_posix()}"
-    backend = command("uv", "run", "uvicorn", "app.main:app", "--reload", "--port", "8000")
+    backend = command(
+        "uv", "run", "uvicorn", "app.main:app", "--reload", "--port", "8000"
+    )
     frontend = command("npm", "run", "dev")
-    print(f"Database: {DB_FILE}\nApp: http://localhost:3000   API docs: http://localhost:8000/docs")
+    print(
+        f"Database: {DB_FILE}\nApp: http://localhost:3000   API docs: http://localhost:8000/docs"
+    )
     processes = [
         subprocess.Popen(backend, cwd=ROOT / "backend", env=env),
         subprocess.Popen(frontend, cwd=ROOT / "frontend", env=env),
@@ -111,4 +130,5 @@ def serve() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(run_tests() if "--test" in sys.argv[1:] else serve())
+    modes = {"--test": run_tests, "--copy-prod": copy_prod}
+    sys.exit(modes.get(next(iter(sys.argv[1:]), ""), serve)())
