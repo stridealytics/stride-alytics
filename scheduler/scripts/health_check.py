@@ -19,7 +19,7 @@ load_dotenv()
 def expected_latest_day(today: date) -> date:
     """The most recent weekday before ``today``: alpha must have loaded at least that day.
 
-    The daily run is Mon-Fri at 12:30 UTC. Checking against the previous weekday (not today) means
+    The daily run is Mon-Fri at 15:30 UTC. Checking against the previous weekday (not today) means
     a check at 06:00 UTC, before that day's run, does not raise a false alarm.
     """
     day = today - timedelta(days=1)

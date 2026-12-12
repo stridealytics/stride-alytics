@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { downloadFile } from "../api/download";
 
 import { Badge, Button, Card, Input, PageHeader, Select, Table } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import { useAuditLog, useSignalLog } from "../hooks/queries";
 import type { AuditLogEntry, SignalLogEntry } from "../types";
 
@@ -108,7 +109,7 @@ export function SignalLogPage() {
             empty="No signals recorded yet. Blocked and allowed trade entries will appear here."
             columns={[
               { key: "when", header: "When", render: (r) => when(r.occurred_at) },
-              { key: "symbol", header: "Symbol", render: (r) => r.symbol ?? "—" },
+              { key: "symbol", header: "Symbol", render: (r) => <>{r.symbol ?? "—"}<CompanyName symbol={r.symbol} /></> },
               { key: "rule", header: "Rule", render: (r) => r.rule_id ?? "—" },
               {
                 key: "decision",

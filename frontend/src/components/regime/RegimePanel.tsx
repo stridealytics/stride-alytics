@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Card, Input, Badge, Button, SampleDataBadge } from "../ui";
+import { CompanyName } from "../ui/CompanyName";
 import { useRegime } from "../../hooks/queries";
 import { fmtPct } from "../../utils";
 import type { Regime } from "../../types";
@@ -68,7 +69,7 @@ export function RegimePanel() {
             </div>
             <div>
               <dt className="text-gray-500">Symbol</dt>
-              <dd className="font-medium">{q.data.symbol}</dd>
+              <dd className="font-medium">{q.data.symbol}<CompanyName symbol={q.data.symbol} /></dd>
             </div>
           </dl>
         </div>

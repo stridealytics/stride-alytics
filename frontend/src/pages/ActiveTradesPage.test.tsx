@@ -6,6 +6,7 @@ import { ActiveTradesPage } from "./ActiveTradesPage";
 
 vi.mock("../api/endpoints", () => ({
   tradesApi: { listAll: vi.fn() },
+  symbolsApi: { names: vi.fn().mockResolvedValue({ AAPL: "Apple Inc." }) },
 }));
 
 import { tradesApi } from "../api/endpoints";
@@ -32,7 +33,7 @@ const trade = (over = {}) => ({
 const page = (data: unknown[]) => ({ success: true, data, total: data.length }) as never;
 
 describe("Active Trades page", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks()); // clears calls only; the names mock keeps its value
 
   it("asks for open trades only and totals the capital at risk", async () => {
     vi.mocked(tradesApi.listAll).mockResolvedValue(
@@ -52,6 +53,7 @@ describe("Active Trades page", () => {
     );
     renderWithRouter(<ActiveTradesPage />);
     const aapl = (await screen.findByText("AAPL")).closest("tr")!;
+    expect(await within(aapl).findByText("Apple Inc.")).toBeInTheDocument();
     for (const text of ["put", "short", "$2.00", "190", "2026-07-17", "base", "A", "$1,000.00"]) {
       expect(within(aapl).getByText(text)).toBeInTheDocument();
     }

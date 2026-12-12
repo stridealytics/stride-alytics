@@ -2,6 +2,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { downloadFile } from "../../api/download";
 import { Card, Input, Button, Table, Textarea, Badge } from "../ui";
+import { CompanyName } from "../ui/CompanyName";
 import {
   usePortfolios,
   useCreatePortfolio,
@@ -173,7 +174,7 @@ function TradesList({ trades, portfolioId }: { trades: TradeOut[]; portfolioId: 
     >
       <Table
         columns={[
-          { key: "symbol", header: "Symbol" },
+          { key: "symbol", header: "Symbol", render: (t) => <>{t.symbol}<CompanyName symbol={t.symbol} /></> },
           {
             key: "type",
             header: "Type",

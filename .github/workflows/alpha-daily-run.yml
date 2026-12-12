@@ -1,8 +1,8 @@
 name: Daily Option System Run
 
 on:
-  schedule:
-    - cron: "30 12 * * 1-5"  # 12:30 UTC = 8:30 AM EDT / 7:30 AM EST (cron is UTC, not DST-aware)
+  # No `schedule:` here: GitHub started scheduled runs many hours late. Supabase pg_cron starts
+  # this workflow Mon-Fri 15:30 UTC (database/scripts/schedule_alpha_run.sql).
   workflow_dispatch:
 
 jobs:

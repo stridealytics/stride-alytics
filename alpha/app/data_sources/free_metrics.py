@@ -164,6 +164,7 @@ def build_row(ticker: str, info: dict, hist: pd.DataFrame, options: dict, calend
         "Debt/Equity": _num(info.get("debtToEquity")),
         "Quality Score (1-5)": None,
         "Sector": info.get("sector") or None,
+        "Company Name": info.get("longName") or info.get("shortName") or None,
         "Market Cap": _num(info.get("marketCap")),
         "Float Shares": _num(info.get("floatShares")),
         "Beta": _num(info.get("beta")),

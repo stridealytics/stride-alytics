@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { ScenarioCurve } from "../components/charts";
 import { Badge, Button, Card, Input, PageHeader, Table } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import { useDeleteScenario, useRunScenario, useSaveScenario, useScenarios } from "../hooks/queries";
 import type { SavedScenario, ScenarioParams, ScenarioPosition } from "../types";
 import { fmtUsd } from "../utils";
@@ -117,7 +118,7 @@ export function ScenariosPage() {
                 rows={result.positions}
                 rowKey={(r) => r.trade_id}
                 columns={[
-                  { key: "sym", header: "Position", render: (r) => `${r.symbol} ${r.direction} ${r.trade_type}` },
+                  { key: "sym", header: "Position", render: (r) => <>{`${r.symbol} ${r.direction} ${r.trade_type}`}<CompanyName symbol={r.symbol} /></> },
                   { key: "cur", header: "P&L now", align: "right", render: (r) => money(r.current_pnl) },
                   { key: "scn", header: "P&L in scenario", align: "right", render: (r) => money(r.scenario_pnl) },
                   {

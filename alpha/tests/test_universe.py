@@ -108,6 +108,8 @@ def test_a_sector_is_filled_once_and_never_overwritten() -> None:
     universe.sync_universe(["A", "B"], client=db)
     assert universe.fill_sectors({"A": "Tech", "B": "Energy", "Z": "Other"}, db) == 2
     assert universe.fill_sectors({"A": "Changed"}, db) == 0
+    assert universe.fill_company_names({"A": "Acme Inc.", "Z": "Other"}, db) == 1
+    assert universe.fill_company_names({"A": "Renamed"}, db) == 0
     assert {r["ticker"]: r["sector"] for r in db.tables["ticker_universe"]} == {
         "A": "Tech",
         "B": "Energy",

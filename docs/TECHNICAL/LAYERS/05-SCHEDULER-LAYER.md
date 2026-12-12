@@ -34,7 +34,7 @@ The **Scheduler Layer** automates recurring tasks like data collection, analysis
 
 ```
 .github/workflows/
-├── alpha-daily-run.yml               # Alpha pipeline, Mon–Fri 12:30 UTC
+├── alpha-daily-run.yml               # Alpha pipeline, Mon–Fri 15:30 UTC (started by Supabase pg_cron)
 ├── fetch-market-data.yml       # Market data collection, Mon–Fri 20:00 UTC
 ├── calculate-greeks.yml        # Greeks calculation, Mon–Fri 21:00 UTC
 ├── generate-weekly-picks.yml   # Weekly picks, Sunday 23:00 UTC

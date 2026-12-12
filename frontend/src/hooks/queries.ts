@@ -282,6 +282,13 @@ export const useSizing = () =>
 export const useBands = () =>
   useQuery<BandUsage[]>({ queryKey: ["portfolio", "bands"], queryFn: () => portfolioApi.bands() });
 
+export const useCompanyNames = () =>
+  useQuery<Record<string, string>>({
+    queryKey: ["company-names"],
+    queryFn: () => symbolsApi.names(),
+    staleTime: 60 * 60_000,
+  });
+
 export const useSymbolFlags = () =>
   useQuery<Record<string, SymbolFlag>>({
     queryKey: ["symbol-flags"],

@@ -147,12 +147,22 @@ def active_tickers(client=None) -> list[str]:
     return sorted(t for t, r in stored.items() if r.get("status") != "removed")
 
 
-def fill_sectors(sectors: dict[str, str], client=None) -> int:
-    """Set the sector once for tickers that have none yet; stored sectors are never overwritten."""
+def _fill_once(column: str, values: dict[str, str], client=None) -> int:
+    """Set ``column`` for tickers that have none yet; stored values are never overwritten."""
     client = client or _client()
     stored = fetch_universe(client)
-    todo = {t: s for t, s in sectors.items() if s and t in stored and not stored[t].get("sector")}
-    for t, s in todo.items():
+    todo = {t: v for t, v in values.items() if v and t in stored and not stored[t].get(column)}
+    for t, v in todo.items():
         # stored spelling: `stored` is keyed upper-case but .eq() is case-sensitive
-        client.table(TABLE).update({"sector": s}).eq("ticker", stored[t]["ticker"]).execute()
+        client.table(TABLE).update({column: v}).eq("ticker", stored[t]["ticker"]).execute()
     return len(todo)
+
+
+def fill_sectors(sectors: dict[str, str], client=None) -> int:
+    """Set the sector once for tickers that have none yet."""
+    return _fill_once("sector", sectors, client)
+
+
+def fill_company_names(names: dict[str, str], client=None) -> int:
+    """Set the company name once for tickers that have none yet."""
+    return _fill_once("company_name", names, client)

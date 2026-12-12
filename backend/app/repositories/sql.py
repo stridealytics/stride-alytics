@@ -928,6 +928,17 @@ class Repo:
         ).all()
         return [_to_trade(r) for r in rows]
 
+    async def get_company_names(self) -> dict[str, str]:
+        """``{SYMBOL: company name}``. Names on past picks cover symbols outside the universe."""
+        names: dict[str, str] = {}
+        for symbol_col, name_col in (
+            (m.WeeklyPick.symbol, m.WeeklyPick.company_name),
+            (m.TickerInfo.ticker, m.TickerInfo.company_name),  # last, so it wins
+        ):
+            rows = await self.s.execute(select(symbol_col, name_col).where(name_col.is_not(None)))
+            names.update({str(symbol).upper(): str(name) for symbol, name in rows.all()})
+        return names
+
     async def list_picks(
         self, *, week_of: date | None = None, limit: int = 20
     ) -> tuple[list[dict[str, Any]], str | None]:

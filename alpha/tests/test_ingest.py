@@ -309,3 +309,15 @@ def test_live_mode_refuses_a_stale_csv_but_local_mode_only_warns(monkeypatch, tm
 
     monkeypatch.delenv("INGEST_LIVE")  # local CSV workflow: unchanged, warns only
     assert main._load_data(False)[0] == "csv"
+
+
+def test_run_stops_when_live_data_has_no_option_data_at_all(monkeypatch) -> None:
+    import pytest
+
+    from app import main
+    from app.preflight import Preflight
+
+    monkeypatch.setattr(main, "check_environment", lambda **_: Preflight())
+    monkeypatch.setattr(main, "_load_data", lambda _: ("live", pd.DataFrame({"Ticker": ["AAA"]})))
+    with pytest.raises(main.NoDataError, match="no option data"):
+        main.run_system(allow_sample=False)

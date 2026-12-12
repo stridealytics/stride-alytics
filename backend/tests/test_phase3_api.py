@@ -324,6 +324,13 @@ def test_latest_week_by_confidence_and_by_week(client: TestClient) -> None:
     assert client.get("/api/v1/picks?limit=0", headers=ALICE).status_code == 422
 
 
+def test_company_names_come_from_the_universe_and_past_picks(client: TestClient) -> None:
+    assert client.get("/api/v1/symbols/names", headers=ALICE).json()["data"] == {}
+    _seed_picks()
+    body = client.get("/api/v1/symbols/names", headers=ALICE).json()
+    assert body["data"] == {"MSFT": "Microsoft Corporation"}  # unnamed symbols are absent
+
+
 def test_a_single_pick_and_a_missing_one(client: TestClient) -> None:
     _seed_picks()
     first = client.get("/api/v1/picks", headers=ALICE).json()["data"][0]

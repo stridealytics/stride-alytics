@@ -152,6 +152,7 @@ export const sizingApi = {
 };
 
 export const symbolsApi = {
+  names: () => client.get<Envelope<Record<string, string>>>("/symbols/names").then((r) => r.data.data),
   flags: () =>
     client.get<Envelope<Record<string, SymbolFlag>>>("/symbols/flags").then((r) => r.data.data),
   setFlag: (symbol: string, news_flag: boolean, note?: string | null) =>

@@ -149,6 +149,13 @@ def _after_load(df: pd.DataFrame) -> None:
             filled = universe.fill_sectors({t: s for t, s in sectors.items() if isinstance(s, str)})
             if filled:
                 print(f"Stored the sector for {filled} new ticker(s).")
+        if "Company Name" in df.columns:
+            names = dict(zip(df["Ticker"].astype(str).str.upper(), df["Company Name"]))
+            named = universe.fill_company_names(
+                {t: n for t, n in names.items() if isinstance(n, str)}
+            )
+            if named:
+                print(f"Stored the company name for {named} ticker(s).")
         if universe.active_tickers() and safety.mark_loaded():
             print("[INFO] Initial load complete: bulk deletes are now blocked.")
     except Exception as e:  # noqa: BLE001
@@ -169,6 +176,13 @@ def run_system(allow_sample: bool | None = None) -> None:
     # 1. Load raw data — Supabase first, then CSV, then (opt-in only) sample data
     source, df = _load_data(allow_sample)
     print(f"Loaded {len(df)} rows from {source}")
+    # Yahoo can refuse every option request while prices still load. Storing that day would
+    # publish rows with no liquidity data, so stop here and leave the previous day in place.
+    if source == "live" and ("Option Volume" not in df.columns or df["Option Volume"].isna().all()):
+        raise NoDataError(
+            f"Yahoo returned no option data for any of {len(df)} tickers; nothing was written. "
+            "Re-run the workflow later."
+        )
 
     # 2. Score options
     print("\nScoring options...")

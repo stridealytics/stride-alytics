@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { Badge, Card, PageHeader, Table } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import { useOpenTrades } from "../hooks/queries";
 import { fmtUsd } from "../utils";
 import type { TradeOut } from "../types";
@@ -35,7 +36,7 @@ export function ActiveTradesPage() {
           rowKey={(t) => t.trade_id}
           empty="No open trades."
           columns={[
-            { key: "symbol", header: "Symbol", render: (t) => <span className="font-semibold">{t.symbol}</span> },
+            { key: "symbol", header: "Symbol", render: (t) => <><span className="font-semibold">{t.symbol}</span><CompanyName symbol={t.symbol} /></> },
             { key: "type", header: "Type", render: (t) => <Badge tone={t.trade_type === "call" ? "indigo" : t.trade_type === "put" ? "purple" : "gray"}>{t.trade_type}</Badge> },
             { key: "dir", header: "Dir", render: (t) => t.direction },
             { key: "qty", header: "Qty", align: "right", render: (t) => t.quantity },

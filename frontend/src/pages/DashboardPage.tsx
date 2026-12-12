@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 import { GateBanner } from "../components/gate";
 import { Badge, Card, PageHeader, SeverityBadge } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import { useDashboardSummary } from "../hooks/queries";
 import { fmtUsd } from "../utils";
 import type { RegimeState, Severity } from "../types";
@@ -97,6 +98,7 @@ export function DashboardPage() {
                       <SeverityBadge severity={a.severity} />
                       <span>
                         <strong>{a.symbol}</strong> — {a.reasons[0]?.message}
+                        <CompanyName symbol={a.symbol} />
                       </span>
                     </li>
                   ))}
@@ -141,6 +143,7 @@ export function DashboardPage() {
                     <li key={h.trade_id} className="flex items-center justify-between gap-2">
                       <span>
                         <strong>{h.symbol}</strong> {h.trade_type === "stock" ? "stock" : `${h.trade_type} ${h.strategy_detail.strike ?? ""}`}
+                        <CompanyName symbol={h.symbol} />
                       </span>
                       <span className="flex items-center gap-2">
                         <span className={(h.pnl ?? 0) >= 0 ? "text-green-700" : "text-red-700"}>
