@@ -3,6 +3,7 @@
 import client from "./client";
 import type { TickerPayload } from "../types/market";
 import type {
+  TickerAnalysis,
   AckRecord,
   AckRequest,
   Calibration,
@@ -38,6 +39,7 @@ import type {
   ScreenerFilters,
   ScreenerResponse,
   SettingsUpdate,
+  ThresholdInfo,
   SignalLogEntry,
   SignupRequest,
   TokenResponse,
@@ -131,6 +133,8 @@ export const settingsApi = {
   get: () => client.get<Envelope<UserSettings>>("/settings").then((r) => r.data.data),
   update: (body: SettingsUpdate) =>
     client.put<Envelope<UserSettings>>("/settings", body).then((r) => r.data.data),
+  thresholdInfo: () =>
+    client.get<Envelope<ThresholdInfo>>("/settings/thresholds").then((r) => r.data.data),
   acceptDisclaimer: () =>
     client.post<Envelope<UserSettings>>("/settings/disclaimer").then((r) => r.data.data),
 };
@@ -149,6 +153,7 @@ export const sizingApi = {
 };
 
 export const symbolsApi = {
+  names: () => client.get<Envelope<Record<string, string>>>("/symbols/names").then((r) => r.data.data),
   flags: () =>
     client.get<Envelope<Record<string, SymbolFlag>>>("/symbols/flags").then((r) => r.data.data),
   setFlag: (symbol: string, news_flag: boolean, note?: string | null) =>
@@ -204,6 +209,15 @@ export const analyticsApi = {
       .then((r) => r.data.data),
   calibration: () =>
     client.get<Envelope<Calibration>>("/analytics/ev-calibration").then((r) => r.data.data),
+};
+
+// --- Ticker analysis ---
+
+export const analysisApi = {
+  get: (symbol: string) =>
+    client
+      .get<Envelope<TickerAnalysis>>(`/analysis/${encodeURIComponent(symbol)}`)
+      .then((r) => r.data.data),
 };
 
 // --- Logs (append-only, read-only from the UI) ---

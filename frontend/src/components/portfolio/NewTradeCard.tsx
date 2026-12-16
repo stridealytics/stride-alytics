@@ -8,6 +8,13 @@ import { GateResultPanel } from "../gate";
 import { Button, Card, Input, Select, Textarea } from "../ui";
 
 const BANDS: Band[] = ["A", "B", "C", "D", "E"];
+const BAND_TIER: Record<Band, string> = {
+  A: "(safest)",
+  B: "(low-risk growth)",
+  C: "(moderate, regime-dependent)",
+  D: "(speculative, excluded by default)",
+  E: "(high risk, auto-rejected)",
+};
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
 /** The Add-trade form: gate check, size suggestion, and the reasons when an entry is blocked. */
@@ -15,7 +22,7 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
   const [symbol, setSymbol] = useState("AAPL");
   const [tradeType, setTradeType] = useState<TradeType>("put");
   const [direction, setDirection] = useState<Direction>("short");
-  const [entryDate, setEntryDate] = useState(todayLocal());
+  const [entryDate, setEntryDate] = useState(() => todayLocal());
   const [entryPrice, setEntryPrice] = useState("1.00");
   const [quantity, setQuantity] = useState("1");
   const [layer, setLayer] = useState<"" | Layer>("base");
@@ -27,7 +34,7 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
   const [riskAmount, setRiskAmount] = useState("");
   const [notes, setNotes] = useState("");
 
-  const add = useAddTrade(portfolioId);
+  const add = useAddTrade();
   const gateCheck = useGateCheck();
   const sizing = useSizing();
 
@@ -115,7 +122,7 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
             <option value="">Not set</option>
             {BANDS.map((b) => (
               <option key={b} value={b}>
-                {b}
+                {b} {BAND_TIER[b]}
               </option>
             ))}
           </Select>

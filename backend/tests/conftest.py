@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import random
 import sys
 from pathlib import Path
 
@@ -26,15 +27,27 @@ from app.domain.alerts import MarketInput  # noqa: E402
 from app.domain.gate import SymbolData  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services import regime_service  # noqa: E402
+from app.services.analysis_data import (  # noqa: E402
+    AtmIv,
+    Bars,
+    EventDates,
+    Profile,
+    get_analysis_data_provider,
+)
 from app.services.position_data import get_position_data_provider  # noqa: E402
+from app.services.returns_data import get_returns_provider  # noqa: E402
 from app.services.sector_data import get_sector_provider  # noqa: E402
 from app.services.symbol_data import get_symbol_data_provider  # noqa: E402
+from app.utils.asyncio_utils import psycopg_loop_factory  # noqa: E402
 
 
 @pytest.fixture
 def client() -> TestClient:
     """A FastAPI test client. Override `get_current_user` per-test for auth."""
-    return TestClient(app)
+    return TestClient(
+        app,
+        backend_options={"loop_factory": psycopg_loop_factory()},
+    )
 
 
 @pytest.fixture
@@ -100,7 +113,10 @@ def _fresh_database(tmp_path: Path):
         database.configure_engine(f"sqlite+aiosqlite:///{db_file}")
     yield
     if database.engine is not None:
-        asyncio.run(database.engine.dispose())
+        asyncio.run(
+            database.engine.dispose(),
+            loop_factory=psycopg_loop_factory(),
+        )
 
 
 # --------------------------------------------------------------------------- market-data fakes
@@ -216,3 +232,85 @@ def position_data():
     app.dependency_overrides[get_position_data_provider] = lambda: fake
     yield fake
     app.dependency_overrides.pop(get_position_data_provider, None)
+
+
+class FakeReturns:
+    """Stands in for daily-return histories. By default every symbol gets its own independent
+    random series (so symbols are uncorrelated). Set ``by_symbol[symbol]`` to a list, or put a
+    symbol in ``missing`` to simulate a failed fetch."""
+
+    def __init__(self) -> None:
+        self.by_symbol: dict[str, list[float]] = {}
+        self.missing: set[str] = set()
+
+    def __call__(self, symbol: str) -> list[float] | None:
+        if symbol in self.missing:
+            return None
+        if symbol in self.by_symbol:
+            return self.by_symbol[symbol]
+        rng = random.Random(symbol)
+        return [rng.gauss(0, 0.01) for _ in range(100)]
+
+
+@pytest.fixture(autouse=True)
+def returns_data():
+    fake = FakeReturns()
+    app.dependency_overrides[get_returns_provider] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_returns_provider, None)
+
+
+def make_bars(closes: list[float], **extra) -> Bars:
+    """Daily bars with a 1-point range around each close."""
+    return Bars(
+        highs=[c + 1 for c in closes],
+        lows=[c - 1 for c in closes],
+        closes=closes,
+        last_date=date.today() - timedelta(days=1),
+        **extra,
+    )
+
+
+class FakeAnalysisData:
+    """Stands in for the yfinance provider. A symbol not in ``bars`` is unknown."""
+
+    def __init__(self) -> None:
+        rising = [100 + i * 0.5 for i in range(300)]
+        self.bars: dict[str, Bars] = {
+            s: make_bars(rising) for s in ("AAPL", "BRK-B", "SPY", "QQQ", "XLK")
+        }
+        self.profiles: dict[str, Profile] = {
+            "AAPL": Profile("EQUITY", "Apple Inc.", "Technology", 3e12),
+            "BRK-B": Profile("EQUITY", "Berkshire Hathaway Inc.", "Financial Services", 1e12),
+            "SPY": Profile("ETF", "SPDR S&P 500 ETF Trust"),
+        }
+        self.events: EventDates | None = EventDates(
+            next_earnings=date.today() + timedelta(days=45),
+            ex_dividend=date.today() + timedelta(days=20),
+        )
+        self.iv: AtmIv | None = AtmIv(0.30, 30)
+        self.calls: list[tuple[str, str]] = []
+
+    def atm_iv(self, symbol: str, price: float) -> AtmIv | None:
+        self.calls.append(("iv", symbol))
+        return self.iv
+
+    def history(self, symbol: str) -> Bars | None:
+        self.calls.append(("history", symbol))
+        return self.bars.get(symbol)
+
+    def profile(self, symbol: str) -> Profile | None:
+        self.calls.append(("profile", symbol))
+        return self.profiles.get(symbol)
+
+    def dates(self, symbol: str) -> EventDates | None:
+        self.calls.append(("dates", symbol))
+        return self.events
+
+
+@pytest.fixture(autouse=True)
+def analysis_data():
+    fake = FakeAnalysisData()
+    app.dependency_overrides[get_analysis_data_provider] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_analysis_data_provider, None)

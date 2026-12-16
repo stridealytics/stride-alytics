@@ -34,6 +34,10 @@ export interface RegimeScoreData {
   as_of: string;
   /** "live" | "stored" | "unavailable" */
   source: string;
+  /** SPY price, its 200-day average and the price date, for display. */
+  spy_price?: number | null;
+  spy_ma200?: number | null;
+  spy_date?: string | null;
 }
 
 export interface MasterGate extends GateData {

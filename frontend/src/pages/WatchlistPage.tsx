@@ -4,6 +4,7 @@ import { Download, Trash2 } from "lucide-react";
 
 import { downloadFile } from "../api/download";
 import { Button, Card, Input, PageHeader, SampleDataBadge, Table } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import {
   useAddSymbol,
   useCreateWatchlist,
@@ -22,7 +23,7 @@ interface Row {
 }
 
 export function WatchlistPage() {
-  const { data: watchlists = [], isLoading } = useWatchlists();
+  const { data: watchlists = [], isLoading, isError } = useWatchlists();
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const selected = watchlists.find((w) => w.id === selectedId) ?? watchlists[0];
 
@@ -52,6 +53,10 @@ export function WatchlistPage() {
         <Card title="Watchlists" className="lg:col-span-1">
           {isLoading ? (
             <p className="text-sm text-gray-500">Loading…</p>
+          ) : isError ? (
+            <p role="alert" className="text-sm text-red-600 mb-3">
+              Could not load your watchlists. Try refreshing.
+            </p>
           ) : watchlists.length === 0 ? (
             <p className="text-sm text-gray-500 mb-3">No watchlists yet. Create one below.</p>
           ) : (
@@ -65,7 +70,7 @@ export function WatchlistPage() {
                       selected?.id === w.id ? "bg-indigo-50 text-indigo-700" : "hover:bg-gray-50"
                     }`}
                   >
-                    {w.name} <span className="text-gray-400">({w.symbols.length})</span>
+                    {w.name} <span className="text-gray-500">({w.symbols.length})</span>
                   </button>
                   <button
                     type="button"
@@ -155,7 +160,7 @@ export function WatchlistPage() {
                 rowKey={(r) => r.symbol}
                 empty="This watchlist is empty. Add a symbol above."
                 columns={[
-                  { key: "symbol", header: "Symbol", render: (r) => <span className="font-semibold">{r.symbol}</span> },
+                  { key: "symbol", header: "Symbol", render: (r) => <><span className="font-semibold">{r.symbol}</span><CompanyName symbol={r.symbol} /></> },
                   {
                     key: "price",
                     header: "Price",
@@ -168,11 +173,11 @@ export function WatchlistPage() {
                     align: "right",
                     render: (r) => {
                       if (!r.quote) return "—";
-                      const pct = parseFloat(r.quote.changePercent);
+                      const pct = parseFloat(r.quote.change_percent);
                       return (
                         <span className={pct >= 0 ? "text-green-700" : "text-red-700"}>
                           {pct >= 0 ? "+" : ""}
-                          {r.quote.changePercent}%
+                          {r.quote.change_percent}%
                         </span>
                       );
                     },

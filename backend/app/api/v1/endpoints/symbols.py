@@ -1,4 +1,4 @@
-"""Manual per-symbol flags — the NewsFlag that feeds DNT rule BR-021."""
+"""Per-symbol data: company names, and the manual NewsFlag that feeds DNT rule BR-021."""
 
 from __future__ import annotations
 
@@ -11,6 +11,12 @@ from app.api.v1.schemas.settings import SymbolFlagUpdate
 from app.utils.validators import normalize_symbol
 
 router = APIRouter()
+
+
+@router.get("/names")
+async def company_names(ctx: Ctx = Depends(get_ctx)) -> dict[str, Any]:
+    """Company names by symbol, shown beside tickers. Unknown symbols are simply absent."""
+    return {"success": True, "data": await ctx.repo.get_company_names()}
 
 
 @router.get("/flags")

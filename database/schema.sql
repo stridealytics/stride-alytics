@@ -54,9 +54,9 @@ CREATE TABLE IF NOT EXISTS options (
     implied_vol DECIMAL(5,4),
     delta DECIMAL(5,4),
     gamma DECIMAL(7,6),
-    theta DECIMAL(5,4),
-    vega DECIMAL(5,4),
-    rho DECIMAL(5,4),
+    theta DECIMAL(10,4),
+    vega DECIMAL(10,4),
+    rho DECIMAL(10,4),
     open_interest INTEGER,
     volume INTEGER,
     updated_at TIMESTAMPTZ DEFAULT now(),
@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS health_check (
     service VARCHAR(64) NOT NULL DEFAULT 'backend',
     status VARCHAR(16) NOT NULL DEFAULT 'ok'
 );
+-- RLS with no policy: denies the public anon key (see migration 015); the backend/service role bypass it.
+ALTER TABLE health_check ENABLE ROW LEVEL SECURITY;
 
 -- ===== INDEXES =====
 CREATE INDEX IF NOT EXISTS idx_portfolios_user_id ON portfolios(user_id);

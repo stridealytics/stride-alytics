@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app import database
 from app import models as m
 from app.domain.alerts import MarketInput
+from app.utils.asyncio_utils import psycopg_loop_factory
 
 ALICE = {"Authorization": "Bearer dev:alice"}
 BOB = {"Authorization": "Bearer dev:bob"}
@@ -287,6 +288,7 @@ def _seed_picks() -> None:
                 s.add(
                     m.WeeklyPick(
                         symbol=sym,
+                        company_name="Microsoft Corporation" if sym == "MSFT" else None,
                         side="call",
                         strike=200,
                         expiry=date(2026, 7, 17),
@@ -300,7 +302,7 @@ def _seed_picks() -> None:
                 )
             await s.commit()
 
-    asyncio.run(go())
+    asyncio.run(go(), loop_factory=psycopg_loop_factory())
 
 
 def test_picks_are_empty_until_the_weekly_job_has_run(client: TestClient) -> None:
@@ -314,10 +316,19 @@ def test_latest_week_by_confidence_and_by_week(client: TestClient) -> None:
     assert body["week_of"] == "2026-06-01"
     assert [p["symbol"] for p in body["data"]] == ["MSFT", "AAPL", "TSLA"]  # best confidence first
     assert body["data"][0]["confidence"] == 0.88 and body["data"][0]["entry_price"] == 2.5
+    assert body["data"][0]["company_name"] == "Microsoft Corporation"
+    assert body["data"][1]["company_name"] is None  # picks without a name stay valid
     older = client.get("/api/v1/picks?week_of=2026-05-25", headers=ALICE).json()
     assert [p["symbol"] for p in older["data"]] == ["OLD"]
     assert len(client.get("/api/v1/picks?limit=2", headers=ALICE).json()["data"]) == 2
     assert client.get("/api/v1/picks?limit=0", headers=ALICE).status_code == 422
+
+
+def test_company_names_come_from_the_universe_and_past_picks(client: TestClient) -> None:
+    assert client.get("/api/v1/symbols/names", headers=ALICE).json()["data"] == {}
+    _seed_picks()
+    body = client.get("/api/v1/symbols/names", headers=ALICE).json()
+    assert body["data"] == {"MSFT": "Microsoft Corporation"}  # unnamed symbols are absent
 
 
 def test_a_single_pick_and_a_missing_one(client: TestClient) -> None:

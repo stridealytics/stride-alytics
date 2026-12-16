@@ -34,7 +34,7 @@ The **Scheduler Layer** automates recurring tasks like data collection, analysis
 
 ```
 .github/workflows/
-├── daily_run.yml               # Alpha pipeline, Mon–Fri 12:30 UTC
+├── alpha-daily-run.yml               # Alpha pipeline, Mon–Fri 15:30 UTC (started by Supabase pg_cron)
 ├── fetch-market-data.yml       # Market data collection, Mon–Fri 20:00 UTC
 ├── calculate-greeks.yml        # Greeks calculation, Mon–Fri 21:00 UTC
 ├── generate-weekly-picks.yml   # Weekly picks, Sunday 23:00 UTC
@@ -137,6 +137,8 @@ jobs:
 ```
 
 ### Generate Weekly Picks
+
+Current workflow: `.github/workflows/weekly.yml`. `generate_picks.py` copies alpha's latest `weekly_watchlist`, including the chosen contract, and sets the target at 50% of the credit and the stop at twice the credit. Symbols already published for the week are not rewritten. The sample below is the original design.
 
 ```yaml
 # .github/workflows/generate-weekly-picks.yml

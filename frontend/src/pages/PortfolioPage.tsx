@@ -4,7 +4,7 @@ import { PortfolioView } from "../components/portfolio";
 export function PortfolioPage() {
   return (
     <div className="space-y-4">
-      <PageHeader title="Portfolio" subtitle="Track trades, P&L, and win-rate per portfolio." />
+      <PageHeader title="Portfolio" subtitle="Open positions, trade history and new trades." />
       <PortfolioView />
     </div>
   );

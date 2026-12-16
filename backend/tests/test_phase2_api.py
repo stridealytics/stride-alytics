@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from app import database
 from app.domain.regime_score import RegimeScore
 from app.repositories.sql import Repo
+from app.utils.asyncio_utils import psycopg_loop_factory
 
 ALICE = {"Authorization": "Bearer dev:alice"}
 BOB = {"Authorization": "Bearer dev:bob"}
@@ -172,9 +173,8 @@ def test_a_clear_entry_is_recorded_and_logged_as_allowed(client: TestClient) -> 
     assert r.status_code == 201, r.text
     sig = _signals(client)["data"]
     assert len(sig) == 1 and sig[0]["decision"] == "allowed" and sig[0]["symbol"] == "AAPL"
-    assert (
-        "BR-017" in sig[0]["details"]["checked"] and "BR-013" in sig[0]["details"]["not_evaluated"]
-    )
+    assert "BR-017" in sig[0]["details"]["checked"] and "BR-013" in sig[0]["details"]["checked"]
+    assert "BR-013" not in sig[0]["details"]["not_evaluated"]
 
 
 def test_a_blocked_entry_is_refused_with_every_reason_and_nothing_is_created(
@@ -470,7 +470,7 @@ def test_a_state_change_is_written_to_the_signal_log(client: TestClient) -> None
                 )
             )
 
-    asyncio.run(seed_yesterday())
+    asyncio.run(seed_yesterday(), loop_factory=psycopg_loop_factory())
     client.get("/api/v1/regime/score", headers=ALICE)
     changes = _signals(client, ALICE)["data"]
     assert len(changes) == 1 and changes[0]["kind"] == "regime"

@@ -20,7 +20,7 @@ def resolve_user_uuid(raw: str) -> UUID:
     """Supabase ids are UUIDs; dev tokens use arbitrary strings, mapped deterministically."""
     try:
         return UUID(raw)
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return uuid.uuid5(uuid.NAMESPACE_DNS, raw)
 
 
@@ -54,7 +54,7 @@ def csv_safe(value: object) -> object:
     return value
 
 
-def to_csv(columns: list[str], rows: list[dict]) -> str:
+def to_csv(columns: list[str], rows: list[dict[str, object]]) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(columns)

@@ -43,6 +43,10 @@ class RegimeScore:
     iv_rank: float | None = None
     as_of: str = ""
     source: str = "live"  # "live" | "stored" | "unavailable"
+    # The inputs behind ``market_down``, for display. Not stored in ``market_regime``.
+    spy_price: float | None = None
+    spy_ma200: float | None = None
+    spy_date: str | None = None  # date of ``spy_price``
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -71,6 +75,14 @@ def classify(score: float | None) -> str:
     if score < GROWTH_AT:
         return "NORMAL"
     return "GROWTH"
+
+
+class CloseSeries(list[float]):
+    """Daily closes that also remember the date of the last one."""
+
+    def __init__(self, values: list[float], last_date: str | None = None) -> None:
+        super().__init__(values)
+        self.last_date = last_date
 
 
 def _mean(values: list[float]) -> float:
@@ -118,11 +130,12 @@ def combine(
 ) -> tuple[float | None, list[str]]:
     """Weighted average of the available components. Returns ``(score, missing_names)``."""
     missing = [k for k, v in components.items() if v is None]
-    used = {k: weights.get(k, 0.0) for k, v in components.items() if v is not None}
+    available = {k: v for k, v in components.items() if v is not None}
+    used = {k: weights.get(k, 0.0) for k in available}
     total = sum(used.values())
     if total <= 0:
         return None, missing
-    score = sum(components[k] * w for k, w in used.items()) / total  # type: ignore[operator]
+    score = sum(available[k] * w for k, w in used.items()) / total
     return round(max(0.0, min(100.0, score)), 1), missing
 
 
@@ -139,6 +152,7 @@ def compute_regime(
     iv_rank = iv_rank_from_history(vix_history)
     components = {"trend": trend, "vix": vix_score(vix), "iv_rank": iv_rank}
     score, missing = combine(components, w)
+    spy = spy_closes if spy_closes and len(spy_closes) >= 200 else None
     return RegimeScore(
         score=score,
         state=classify(score),
@@ -150,6 +164,9 @@ def compute_regime(
         iv_rank=None if iv_rank is None else round(iv_rank, 1),
         as_of=(as_of or date.today()).isoformat(),
         source=source if score is not None else "unavailable",
+        spy_price=None if spy is None else round(spy[-1], 2),
+        spy_ma200=None if spy is None else round(_mean(spy[-200:]), 2),
+        spy_date=getattr(spy, "last_date", None),
     )
 
 
@@ -165,7 +182,10 @@ def fetch_inputs() -> tuple[list[float] | None, list[float] | None]:
             hist = yf.Ticker(symbol).history(period=period)
             if hist.empty:
                 return None
-            return [float(c) for c in hist["Close"].dropna().tolist()]
+            values = hist["Close"].dropna()
+            return CloseSeries(
+                [float(c) for c in values.tolist()], values.index[-1].date().isoformat()
+            )
         except Exception:  # noqa: BLE001
             return None
 

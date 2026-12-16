@@ -7,6 +7,7 @@ in ``app.api.v1.router``.
 
 from app.api.v1.endpoints import (
     alerts,
+    analysis,
     analytics,
     auth,
     dashboard,
@@ -30,6 +31,7 @@ from app.api.v1.endpoints import (
 
 __all__ = [
     "alerts",
+    "analysis",
     "analytics",
     "auth",
     "dashboard",

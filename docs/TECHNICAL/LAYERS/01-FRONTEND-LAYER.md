@@ -2,6 +2,8 @@
 
 **React + Vite + Tailwind web application architecture**
 
+Node.js **22.19.0 or newer** is required by the frontend dependency set.
+
 ---
 
 ## Overview
@@ -11,13 +13,29 @@ The **Frontend Layer** is the primary user interface for StrideAlytics, built wi
 **Key Characteristics:**
 - ✅ Modern React 19 with hooks and functional components
 - ✅ Server-side rendering ready (optional)
-- ✅ Type-safe with TypeScript (optional)
+- ✅ Type-safe with TypeScript
 - ✅ Component-driven architecture
 - ✅ Responsive design with TailwindCSS
-- 🔄 Charting (planned; no chart library installed yet)
+- ✅ Charts with Recharts
 - ✅ Client-side state management (Zustand)
 - ✅ Data fetching with React Query
 - ✅ Fast build tool (Vite)
+
+---
+
+## Current behaviour
+
+The code samples in this document are the original design. Where they differ, this section is current.
+
+| Area | Behaviour |
+|------|-----------|
+| Portfolio | `/portfolio` is one tabbed page (`components/portfolio/PortfolioView.tsx`) holding open positions and trade history; the tab and portfolio are kept in the URL. `/active-holdings` and `/active-trades` redirect to it |
+| Page failures | A render or lazy-load error shows `ErrorBoundary` inside the layout; an unknown route shows `NotFoundPage`. Failed data loads show a message (including `Table`'s `error` prop) or a toast |
+| Navigation and data | `refetchOnMount: "always"`, so Back and Forward load fresh data. Company names and screener limits are cached |
+| Trade changes | `useAddTrade()` and `useCloseTrade()` refresh every view that shows trades |
+| Numbers | Signed money, compact money and P&L colour come from `utils/formatters.ts` (`fmtSignedUsd`, `fmtCompactUsd`, `pnlClass`) |
+| Safety prompts | Deleting a saved scenario asks for confirmation |
+| Weekly Picks | A pick with a contract shows credit, buy-back target, stop, expected value, delta and share price. Without one it shows the share price and the reason |
 
 ---
 
@@ -25,17 +43,18 @@ The **Frontend Layer** is the primary user interface for StrideAlytics, built wi
 
 | Tool | Purpose | Version |
 |------|---------|---------|
-| **React** | UI library | 18+ |
-| **Vite** | Build tool | 4+ |
-| **Charts** | Not built yet (no chart library installed) | — |
-| **TailwindCSS** | Styling | 3+ |
+| **React** | UI library | 19 |
+| **Vite** | Build tool | 8 |
+| **Charts** | Recharts | 3 |
+| **TailwindCSS** | Styling | 4 |
 | **Custom UI components** | `src/components/ui` (Tailwind) | — |
-| **Zustand** | State management | Latest |
-| **React Query** | Data fetching & caching | Latest |
-| **Axios** | HTTP client | Latest |
-| **React Router** | Routing | 6+ |
-| **Vitest** | Unit testing | Latest |
-| **React Testing Library** | Component testing | Latest |
+| **Zustand** | State management | 5 |
+| **React Query** | Data fetching & caching | 5 |
+| **Axios** | HTTP client | 1 |
+| **React Router** | Routing | 7 |
+| **Zod** | Validation | 4 |
+| **Vitest** | Unit testing | 5 |
+| **React Testing Library** | Component testing | 16 |
 
 ---
 

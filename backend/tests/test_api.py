@@ -11,6 +11,8 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from app.utils.asyncio_utils import psycopg_loop_factory
+
 
 def test_health(client: TestClient) -> None:
     r = client.get("/api/v1/health")
@@ -282,8 +284,13 @@ def test_trades_get_unique_ids_and_close_targets_the_right_one(
 # ----------------------------------------------------------------- auth hardening
 
 
-def test_refresh_token_is_read_from_the_body_not_the_url(client: TestClient) -> None:
+def test_refresh_token_is_read_from_the_body_not_the_url(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # Without Supabase configured the endpoint is not implemented, but the request shape is checked.
+    from app.api.v1.endpoints import auth as auth_endpoints
+
+    monkeypatch.setattr(auth_endpoints, "_supabase_env_present", lambda: False)
     assert client.post("/api/v1/auth/refresh", json={"refresh_token": "abc"}).status_code in (
         501,
         502,
@@ -307,3 +314,80 @@ def test_cors_never_combines_a_wildcard_with_credentials(client: TestClient) -> 
         assert allowed == origin and credentials == "true"
         other = client.get("/health", headers={"Origin": "https://evil.example"})
         assert other.headers.get("access-control-allow-origin") is None  # unlisted origins refused
+
+
+# --- Hardening: signup, startup safety, JWKS ----------------------------------
+
+
+def test_signup_is_disabled_outside_development(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "ALLOW_SIGNUP", False)
+    r = client.post(
+        "/api/v1/auth/signup", json={"email": "x@example.com", "password": "Passw0rd!x"}
+    )
+    assert r.status_code == 403
+
+
+def test_production_refuses_in_memory_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    from app import database
+    from app.config import settings
+
+    monkeypatch.setattr(database, "engine", None)
+    monkeypatch.setattr(settings, "DATABASE_URL", None)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    with pytest.raises(RuntimeError, match="DATABASE_URL"):
+        asyncio.run(database.init_db(), loop_factory=psycopg_loop_factory())
+
+
+def test_unsupported_token_algorithm_is_rejected(client: TestClient, jwt_secret: str) -> None:
+    from jose import jwt
+
+    token = jwt.encode({"sub": "u", "aud": "authenticated"}, jwt_secret, algorithm="HS512")
+    r = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 401
+
+
+def test_asymmetric_token_is_verified_against_jwks(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from jose import jwk, jwt
+
+    from app.config import settings
+    from app.services import auth as auth_service
+
+    private = ec.generate_private_key(ec.SECP256R1())
+    pem = private.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    public_jwk = jwk.construct(
+        private.public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+        ),
+        "ES256",
+    ).to_dict()
+    public_jwk["kid"] = "k1"
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "SUPABASE_JWT_SECRET", None)
+    monkeypatch.setattr(settings, "SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setattr(auth_service, "_get_jwks", lambda force=False: {"keys": [public_jwk]})
+    token = jwt.encode(
+        {"sub": "user-9", "aud": "authenticated", "exp": int(time.time()) + 600},
+        pem.decode(),
+        algorithm="ES256",
+        headers={"kid": "k1"},
+    )
+    r = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["user_id"] == "user-9"

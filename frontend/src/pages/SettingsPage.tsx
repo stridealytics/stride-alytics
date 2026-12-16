@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { RuleThresholds } from "../components/settings/RuleThresholds";
 import { Button, Card, Input, PageHeader } from "../components/ui";
 import { useScreenerLimits, useSettings, useUpdateSettings } from "../hooks/queries";
 import { useAuthStore } from "../store";
@@ -18,6 +19,7 @@ export function SettingsPage() {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line @eslint-react/set-state-in-effect
     if (settings.data) setForm(toForm(settings.data));
   }, [settings.data]);
 
@@ -168,6 +170,8 @@ export function SettingsPage() {
           </>
         )}
       </form>
+
+      <RuleThresholds />
 
       <Card title="Danger zone">
         <Button variant="danger" onClick={logout}>

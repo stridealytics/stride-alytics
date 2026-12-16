@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 
 import { useAckAlerts } from "../../hooks/queries";
-import { fmtUsd } from "../../utils";
+import { fmtSignedUsd, fmtUsd, pnlClass } from "../../utils";
 import type { PositionAlert, SuggestedAction } from "../../types";
 import { SEVERITY_BORDER } from "../../utils/severity";
 import { Badge, Button, SeverityBadge } from "../ui";
+import { CompanyName } from "../ui/CompanyName";
 
 const ACTION_LABEL: Record<SuggestedAction, string> = {
   hold: "Hold",
@@ -36,6 +37,7 @@ export function AlertCard({ alert }: { alert: PositionAlert }) {
           <h3 className="text-base font-semibold text-gray-900">
             {alert.symbol} <SeverityBadge severity={alert.severity} />
           </h3>
+          <CompanyName symbol={alert.symbol} />
           <p className="text-sm text-gray-500">{describe(alert)}</p>
         </div>
         <div className="text-right text-sm">
@@ -62,8 +64,8 @@ export function AlertCard({ alert }: { alert: PositionAlert }) {
       <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-gray-600">
         <div>
           <dt>P&amp;L</dt>
-          <dd className={`font-medium ${(alert.pnl ?? 0) >= 0 ? "text-green-700" : "text-red-700"}`}>
-            {alert.pnl === null ? "—" : fmtUsd(alert.pnl)}
+          <dd className={`font-medium ${pnlClass(alert.pnl)}`}>
+            {fmtSignedUsd(alert.pnl)}
           </dd>
         </div>
         <div>

@@ -38,13 +38,14 @@ When you run `git commit`:
 1. 🔧 **Ruff** — Lints code with `uv run ruff check .`
 2. 🎨 **Black** — Checks/auto-formats code with `uv run black .`
 3. 📘 **MyPy** — Type validation with `uv run mypy app`
-4. 🧪 **Pytest** — Runs test suite with `uv run pytest tests`
+
+The hook does not run tests, to keep commits fast. Run `.\dev --test` before risky changes; CI runs them too.
 
 **Result:**
 - ✅ All checks pass → Commit succeeds
 - ❌ Any check fails → Commit blocked, fix errors & retry
 
-This prevents broken code, style violations, and test failures from reaching the repository.
+This prevents broken code, and style violations from reaching the repository.
 
 ---
 

@@ -2,8 +2,9 @@ import { Link } from "react-router-dom";
 
 import { GateBanner } from "../components/gate";
 import { Badge, Card, PageHeader, SeverityBadge } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import { useDashboardSummary } from "../hooks/queries";
-import { fmtUsd } from "../utils";
+import { fmtSignedUsd, fmtUsd, pnlClass } from "../utils";
 import type { RegimeState, Severity } from "../types";
 
 const REGIME_TONE: Record<RegimeState, "red" | "blue" | "green" | "gray"> = {
@@ -59,9 +60,9 @@ export function DashboardPage() {
             />
             <MetricCard
               label="Total P&L (Active)"
-              value={fmtUsd(d.metrics.unrealized_pnl)}
-              note={`${d.metrics.open_trades} open trade${d.metrics.open_trades === 1 ? "" : "s"} · realised ${fmtUsd(d.metrics.realized_pnl)}`}
-              tone={d.metrics.unrealized_pnl >= 0 ? "green" : "red"}
+              value={fmtSignedUsd(d.metrics.unrealized_pnl)}
+              note={`${d.metrics.open_trades} open trade${d.metrics.open_trades === 1 ? "" : "s"} · realised ${fmtSignedUsd(d.metrics.realized_pnl)}`}
+              tone={d.metrics.unrealized_pnl > 0 ? "green" : d.metrics.unrealized_pnl < 0 ? "red" : undefined}
             />
             <MetricCard
               label="Options Buying Power"
@@ -97,6 +98,7 @@ export function DashboardPage() {
                       <SeverityBadge severity={a.severity} />
                       <span>
                         <strong>{a.symbol}</strong> — {a.reasons[0]?.message}
+                        <CompanyName symbol={a.symbol} />
                       </span>
                     </li>
                   ))}
@@ -115,10 +117,15 @@ export function DashboardPage() {
                 <ul className="space-y-2 text-sm">
                   {d.picks.top.map((p) => (
                     <li key={p.id} className="flex items-center justify-between">
-                      <span>
+                      <span className="min-w-0">
                         <strong>{p.symbol}</strong> {p.side.toUpperCase()}
                         {p.strike ? ` ${p.strike}` : ""}
                         {p.expiry ? ` · ${p.expiry}` : ""}
+                        {p.company_name && (
+                          <span className="block truncate text-xs text-gray-600">
+                            {p.company_name}
+                          </span>
+                        )}
                       </span>
                       <Badge tone="indigo">{Math.round(p.confidence * 100)}%</Badge>
                     </li>
@@ -127,7 +134,7 @@ export function DashboardPage() {
               )}
             </Card>
 
-            <Card title="Active Holdings & Trade Alerts" actions={<FullScreenLink to="/active-holdings" />}>
+            <Card title="Open Positions" actions={<FullScreenLink to="/portfolio" />}>
               {d.holdings.length === 0 ? (
                 <p className="text-sm text-gray-500">No open positions.</p>
               ) : (
@@ -136,10 +143,11 @@ export function DashboardPage() {
                     <li key={h.trade_id} className="flex items-center justify-between gap-2">
                       <span>
                         <strong>{h.symbol}</strong> {h.trade_type === "stock" ? "stock" : `${h.trade_type} ${h.strategy_detail.strike ?? ""}`}
+                        <CompanyName symbol={h.symbol} />
                       </span>
                       <span className="flex items-center gap-2">
-                        <span className={(h.pnl ?? 0) >= 0 ? "text-green-700" : "text-red-700"}>
-                          {h.pnl === null ? "—" : fmtUsd(h.pnl)}
+                        <span className={pnlClass(h.pnl)}>
+                          {fmtSignedUsd(h.pnl)}
                         </span>
                         <SeverityBadge severity={h.severity} />
                       </span>

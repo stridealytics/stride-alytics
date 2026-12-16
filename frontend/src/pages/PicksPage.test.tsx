@@ -33,6 +33,17 @@ describe("Weekly Picks page", () => {
     vi.mocked(picksApi.list).mockResolvedValue({ success: true, data: [pick()], week_of: "2026-06-01" } as never);
   });
 
+  it("shows the company name beside the expiry, and omits it when unknown", async () => {
+    vi.mocked(picksApi.list).mockResolvedValue({
+      success: true,
+      data: [pick({ company_name: "NVIDIA Corporation" }), pick({ id: "p2", symbol: "AMD" })],
+      week_of: "2026-06-01",
+    } as never);
+    renderWithRouter(<PicksPage />);
+    expect(await screen.findByText("NVIDIA Corporation · Expires 2026-07-17")).toBeInTheDocument();
+    expect(screen.getByText("Expires 2026-07-17")).toBeInTheDocument();
+  });
+
   it("lists picks with confidence", async () => {
     renderWithRouter(<PicksPage />);
     expect(await screen.findByText("NVDA CALL 900")).toBeInTheDocument();
@@ -50,6 +61,18 @@ describe("Weekly Picks page", () => {
     expect(await screen.findByText("$80.00")).toHaveClass("text-green-700");
     expect(screen.getByText("-$25.00")).toHaveClass("text-red-700");
     expect(screen.getAllByText("Expected value")).toHaveLength(3);
+  });
+
+  it("says why a pick has no contract instead of showing blank levels", async () => {
+    vi.mocked(picksApi.list).mockResolvedValue({
+      success: true,
+      data: [pick({ side: "put", strike: null, expiry: null, entry_price: 285.39, target_price: null, stop_loss: null, contract_note: "No expiry 45 to 60 days out." })],
+      week_of: "2026-06-01",
+    } as never);
+    renderWithRouter(<PicksPage />);
+    expect(await screen.findByText(/No expiry 45 to 60 days out/)).toBeInTheDocument();
+    expect(screen.getByText("Share price")).toBeInTheDocument();
+    expect(screen.queryByText("Stop")).not.toBeInTheDocument();
   });
 
   it("explains when there are no picks", async () => {

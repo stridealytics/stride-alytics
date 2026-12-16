@@ -7,34 +7,55 @@ import { fmtUsd } from "../utils";
 function PickCard({ pick }: { pick: WeeklyPick }) {
   const gate = useGateCheck();
   const option = pick.side !== "stock";
+  const contract = option && pick.strike !== null;
+  const exits = pick.target_price !== null && pick.stop_loss !== null;
+  const note = !option
+    ? "Target and stop are not set for share picks."
+    : `${pick.contract_note ?? "No contract was chosen for this pick."} The gate cannot verify the spread or open interest without one.`;
 
   return (
     <Card
       title={`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}`}
-      subtitle={pick.expiry ? `Expires ${pick.expiry}` : undefined}
+      subtitle={
+        [pick.company_name, pick.expiry ? `Expires ${pick.expiry}` : null]
+          .filter(Boolean)
+          .join(" · ") || undefined
+      }
       actions={<Badge tone="indigo">{Math.round(pick.confidence * 100)}% confidence</Badge>}
     >
       <p className="text-sm text-gray-700">{pick.rationale}</p>
       <dl className="mt-3 grid grid-cols-4 gap-2 text-sm">
         <div>
-          <dt className="text-xs text-gray-500">Entry</dt>
+          <dt className="text-xs text-gray-500">{contract ? "Credit" : exits ? "Entry" : "Share price"}</dt>
           <dd className="font-medium">{pick.entry_price}</dd>
         </div>
-        <div>
-          <dt className="text-xs text-gray-500">Target</dt>
-          <dd className="font-medium text-green-700">{pick.target_price ?? "—"}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-gray-500">Stop</dt>
-          <dd className="font-medium text-red-700">{pick.stop_loss ?? "—"}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-gray-500">Expected value</dt>
-          <dd className={`font-medium ${(pick.ev ?? 0) >= 0 ? "text-green-700" : "text-red-700"}`}>
-            {pick.ev === null || pick.ev === undefined ? "—" : fmtUsd(pick.ev)}
-          </dd>
-        </div>
+        {exits && (
+          <>
+            <div>
+              <dt className="text-xs text-gray-500">{contract ? "Buy back at" : "Target"}</dt>
+              <dd className="font-medium text-green-700">{pick.target_price}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-gray-500">Stop</dt>
+              <dd className="font-medium text-red-700">{pick.stop_loss}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-gray-500">Expected value</dt>
+              <dd className={`font-medium ${(pick.ev ?? 0) >= 0 ? "text-green-700" : "text-red-700"}`}>
+                {pick.ev === null || pick.ev === undefined ? "—" : fmtUsd(pick.ev)}
+              </dd>
+            </div>
+          </>
+        )}
       </dl>
+      {contract && pick.underlying_price != null && (
+        <p className="mt-2 text-xs text-gray-500">
+          Share price {pick.underlying_price}
+          {pick.delta != null && ` · Delta ${Math.abs(pick.delta).toFixed(2)}`}
+          {" · Quoted when the list was built; check the current price."}
+        </p>
+      )}
+      {!exits && <p className="mt-2 text-xs text-gray-500">{note}</p>}
       <div className="mt-3">
         <Button
           size="sm"

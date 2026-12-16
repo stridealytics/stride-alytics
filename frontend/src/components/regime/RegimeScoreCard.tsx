@@ -90,6 +90,7 @@ export function RegimeScoreCard() {
         <h4 className="text-sm font-semibold text-gray-900 mb-2">Recent history</h4>
         <Table<RegimeHistoryRow>
           loading={history.isLoading}
+          error={history.isError && "Could not load the history."}
           rows={history.data ?? []}
           rowKey={(r) => r.as_of}
           empty="History builds up as the score is recorded each day."

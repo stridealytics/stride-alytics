@@ -28,3 +28,4 @@ export * from "./logs";
 export * from "./trading";
 export * from "./alerts";
 export * from "./analytics";
+export * from "./tickerAnalysis";

@@ -1,22 +1,25 @@
 services:
   - type: web
     name: stridealytics-api
+    branch: develop
     rootDirectory: backend
     env: python
-    # Use a fully-qualified patch version so Render installs the exact
-    # interpreter into the build sandbox. Bare "3.12" is unreliable
-    # when the build is delegated to uv (uv 0.10.2 + Render's
-    # `python-downloads=never` default will refuse to auto-fetch).
-    # `.python-version` is the secondary pin; either one works.
-    pythonVersion: "3.12.13"
-    buildCommand: "uv sync --frozen --no-dev --active"
-    startCommand: "uv run --active uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    # Keep Render aligned with backend/.python-version.
+    pythonVersion: "3.15.2"
+    # UV_PYTHON_INSTALL_DIR (envVars below) keeps the uv-managed interpreter inside the project dir.
+    # Render keeps that dir between build and start, but not ~/.local, so without it backend/.venv
+    # points at a missing interpreter and every cold start re-downloads Python and reinstalls deps.
+    # VIRTUAL_ENV is Render's own venv; unsetting it silences uv's "does not match" warning.
+    # --no-bin skips the python3.15 shortcut in ~/.local/bin (not on PATH, and not needed: uv finds
+    # the interpreter in UV_PYTHON_INSTALL_DIR), which silences "Failed to install executable".
+    buildCommand: "pip install uv && unset UV_NO_MANAGED_PYTHON VIRTUAL_ENV && UV_PYTHON_DOWNLOADS=automatic uv python install 3.15.2 --no-bin && uv sync --frozen --no-dev"
+    # --frozen --no-dev: the build synced production dependencies only; a bare `uv run` would also
+    # install the dev group (ruff, mypy, pytest...) and re-resolve on every cold start.
+    startCommand: "unset UV_NO_MANAGED_PYTHON VIRTUAL_ENV && uv run --frozen --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT"
     numInstances: 1
-    plan: starter
+    plan: free # sleeps when idle; use `starter` for always-on
     healthCheckPath: /health
     envVars:
-      - key: APP_ENV
-        value: production
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY
@@ -26,7 +29,11 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: CORS_ORIGINS
-        value: https://stridealytics.com,https://www.stridealytics.com
+        value: https://stride-alytics-frontend.vercel.app,https://stridealytics.com,https://www.stridealytics.com
+      - key: UV_PYTHON_DOWNLOADS
+        value: automatic
+      - key: UV_PYTHON_INSTALL_DIR
+        value: /opt/render/project/src/backend/.uv-python
       - key: APP_NAME
         value: StrideAlytics
       - key: DEBUG
@@ -35,7 +42,7 @@ services:
         value: "production"
       - key: SUPABASE_JWT_SECRET
         sync: false
-      - key: SENDGRID_API_KEY
-        sync: false
+      - key: ALLOW_SIGNUP
+        value: "false"
       - key: SLACK_WEBHOOK
         sync: false

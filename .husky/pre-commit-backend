@@ -1,6 +1,3 @@
-#!/bin/sh
-. "$(dirname "$0")/_/husky.sh"
-
 echo "🔍 Running backend pre-commit checks..."
 
 cd backend
@@ -27,13 +24,5 @@ fi
 echo "📘 Checking types with mypy..."
 uv run mypy app --no-error-summary 2>/dev/null || true
 # Note: mypy warnings don't block commit, just informational
-
-# Pytest
-echo "🧪 Running pytest..."
-uv run pytest tests -q
-if [ $? -ne 0 ]; then
-  echo "❌ Tests failed. Commit aborted."
-  exit 1
-fi
 
 echo "✅ All backend checks passed! Proceeding with commit..."

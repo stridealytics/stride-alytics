@@ -5,6 +5,7 @@ One file per backend resource. To add a new resource, create
 Frontend mirror lives in ``frontend/src/types/<name>.ts``.
 """
 
+from app.api.v1.schemas.analysis import TickerAnalysis, TickerAnalysisEnvelope
 from app.api.v1.schemas.auth import (
     LoginRequest,
     SignupRequest,
@@ -27,6 +28,8 @@ from app.api.v1.schemas.portfolio import (
 )
 
 __all__ = [
+    "TickerAnalysis",
+    "TickerAnalysisEnvelope",
     "LoginRequest",
     "SignupRequest",
     "TokenResponse",

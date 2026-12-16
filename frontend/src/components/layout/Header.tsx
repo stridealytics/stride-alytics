@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Clock, Menu, Search, RefreshCw, Bell, Settings, Download } from "lucide-react";
+import { Clock, Menu, RefreshCw, Download } from "lucide-react";
 import toast from "react-hot-toast";
 import { classNames } from "../../utils";
 import { downloadFile } from "../../api/download";
 import { tickerService } from "../../api/services/ticker.service";
 import type { TickerData } from "../../types/market";
+import { TickerSearch } from "../search/TickerSearch";
 import styles from "./Header.module.css";
 
 const TICKERS = ["SPY", "QQQ", "DIA", "VIX"];
@@ -30,7 +31,7 @@ function TickerBox({ data }: { data: TickerData | null }) {
           isNegative ? styles.indexChangeNegative : styles.indexChangePositive
         )}
       >
-        {isLoading ? "—" : `${changeNum >= 0 ? "+" : ""}${data?.changePercent}%`}
+        {isLoading ? "—" : `${changeNum >= 0 ? "+" : ""}${data?.change_percent}%`}
       </span>
       <span
         className={classNames(
@@ -50,6 +51,7 @@ export function Header({ onMenu }: { onMenu: () => void }) {
   );
   const [lastRefreshed, setLastRefreshed] = useState<string>("Initializing...");
   const [isFallback, setIsFallback] = useState(false);
+  const [isStale, setIsStale] = useState(false);
   const refreshCounterRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -74,7 +76,11 @@ export function Header({ onMenu }: { onMenu: () => void }) {
     };
   }, []);
 
+  // "Last:" is the time of the last successful request, so a failed one leaves it unchanged.
   const updateRefreshTimestamp = () => {
+    const failed = tickerService.lastSource === "stale";
+    setIsStale(failed);
+    if (failed) return;
     const now = new Date();
     const timeStr = now.toLocaleTimeString("en-US", {
       hour: "2-digit",
@@ -114,6 +120,11 @@ export function Header({ onMenu }: { onMenu: () => void }) {
           <Clock />
           <span id="lastRefreshedTime">{lastRefreshed}</span>
         </div>
+        {isStale && (
+          <span role="status" className="whitespace-nowrap rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800">
+            Prices not updating
+          </span>
+        )}
         {isFallback && (
           <span
             className="rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800"
@@ -126,10 +137,12 @@ export function Header({ onMenu }: { onMenu: () => void }) {
 
       <div className={styles.headerRight}>
         {/* Search */}
-        <div className={styles.headerSearch}>
-          <Search className={styles.searchIcon} />
-          <input placeholder="Search Active Ticker" type="text" />
-        </div>
+        <TickerSearch
+          label="Search ticker"
+          placeholder="Search Active Ticker"
+          wrapperClassName={styles.headerSearch}
+          iconClassName={styles.searchIcon}
+        />
 
         {/* Action Icons */}
         <div className={styles.headerActions}>
@@ -139,13 +152,6 @@ export function Header({ onMenu }: { onMenu: () => void }) {
             title="Refresh market feed"
           >
             <RefreshCw />
-          </button>
-          <button className={styles.headerIconBtn} title="System Notifications">
-            <Bell />
-            <span className={styles.notifDot}></span>
-          </button>
-          <button className={styles.headerIconBtn} title="Reset Workspace">
-            <Settings />
           </button>
         </div>
 

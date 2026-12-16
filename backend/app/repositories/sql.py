@@ -16,17 +16,22 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+import structlog
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.sql.elements import ColumnElement
 
 from app import models as m
 from app.domain.regime_score import RegimeScore
+from app.domain.thresholds import resolve as resolve_thresholds
 from app.services.portfolio import Portfolio, Trade, calculate_pnl
 
+logger = structlog.get_logger(__name__)
 
-class InvalidInput(ValueError):
+
+class InvalidInputError(ValueError):
     """The request is well-formed but not acceptable (endpoints map it to 422)."""
 
 
@@ -45,6 +50,7 @@ SETTINGS_FIELDS = (
     "regime_weights",
     "widget_toggles",
     "enforce_gate",
+    "thresholds",
 )
 
 
@@ -95,6 +101,7 @@ def _to_trade(row: m.Trade) -> Trade:
         band=row.band,
         risk_amount=_num(row.risk_amount),
         credit=_num(row.credit),
+        entry_ev=_num(row.entry_ev),
     )
 
 
@@ -126,6 +133,7 @@ def trade_snapshot(t: Trade) -> dict[str, Any]:
         "band": t.band,
         "risk_amount": t.risk_amount,
         "credit": t.credit,
+        "entry_ev": t.entry_ev,
         "notes": t.notes,
     }
 
@@ -261,6 +269,7 @@ class Repo:
             band=trade.band,
             risk_amount=trade.risk_amount,
             credit=trade.credit,
+            entry_ev=trade.entry_ev,
         )
         self.s.add(row)
         await self.s.flush()
@@ -303,7 +312,9 @@ class Repo:
 
         field_name = sort.lstrip("-+")
         if field_name not in _TRADE_SORTS:
-            raise InvalidInput(f"cannot sort by {field_name!r}; allowed: {sorted(_TRADE_SORTS)}")
+            raise InvalidInputError(
+                f"cannot sort by {field_name!r}; allowed: {sorted(_TRADE_SORTS)}"
+            )
         column = getattr(m.Trade, field_name)
         order = column.desc() if sort.startswith("-") else column.asc()
 
@@ -323,7 +334,7 @@ class Repo:
             raise ValueError("trade is already closed")
         entry = _as_date(row.entry_date)
         if entry is not None and exit_date < entry:
-            raise InvalidInput("exit date is before the entry date")
+            raise InvalidInputError("exit date is before the entry date")
         before = trade_snapshot(_to_trade(row))
         row.exit_price = exit_price
         row.exit_date = _as_dt(exit_date)
@@ -505,7 +516,9 @@ class Repo:
         await self.s.commit()
 
     @staticmethod
-    def _log_filters(model: Any, user_id: UUID, start: datetime | None, end: datetime | None):
+    def _log_filters(
+        model: Any, user_id: UUID, start: datetime | None, end: datetime | None
+    ) -> list[ColumnElement[bool]]:
         cond = [model.user_id == user_id]
         if start is not None:
             cond.append(model.occurred_at >= start)
@@ -611,6 +624,7 @@ class Repo:
         for k in ("account_size", "base_risk_pct", "growth_risk_pct", "min_equity"):
             out[k] = float(out[k])
         out["disclaimer_accepted_at"] = _iso(row.disclaimer_accepted_at)
+        out["effective_thresholds"] = resolve_thresholds(out["thresholds"]).to_dict()
         return out
 
     async def get_settings(self, user_id: UUID) -> dict[str, Any]:
@@ -621,7 +635,7 @@ class Repo:
     async def update_settings(self, user_id: UUID, changes: dict[str, Any]) -> dict[str, Any]:
         unknown = set(changes) - set(SETTINGS_FIELDS)
         if unknown:
-            raise InvalidInput(f"unknown settings: {sorted(unknown)}")
+            raise InvalidInputError(f"unknown settings: {sorted(unknown)}")
         row = await self._settings_row(user_id)
         before = {k: _jsonable(getattr(row, k)) for k in changes}
         for key, value in changes.items():
@@ -666,7 +680,7 @@ class Repo:
                 .group_by(m.Trade.band)
             )
         ).all()
-        return {band: float(total or 0) for band, total in rows}
+        return {band: float(total or 0) for band, total in rows if band is not None}
 
     # ----------------------------------------------------------- regime history
 
@@ -733,6 +747,25 @@ class Repo:
             )
         ).all()
         return [self._regime_dict(r) for r in rows]
+
+    # ------------------------------------------------------------ IV history
+
+    async def iv_history(self, ticker: str, since: date) -> list[float]:
+        """Daily at-the-money IV since ``since``; empty if it cannot be read.
+
+        The savepoint keeps the session usable when migration 018 is not applied yet.
+        """
+        try:
+            async with self.s.begin_nested():
+                values = await self.s.scalars(
+                    select(m.IvHistory.atm_iv).where(
+                        m.IvHistory.ticker == ticker, m.IvHistory.as_of >= since
+                    )
+                )
+                return [float(v) for v in values]
+        except OperationalError, ProgrammingError:
+            logger.warning("iv_history.unavailable", exc_info=True)
+            return []
 
     # ------------------------------------------------------ open positions / capital
 
@@ -850,12 +883,16 @@ class Repo:
         return {
             "id": str(row.id),
             "symbol": row.symbol,
+            "company_name": row.company_name,
             "side": row.side,
             "strike": _num(row.strike),
             "expiry": row.expiry.isoformat() if row.expiry else None,
             "entry_price": _num(row.entry_price),
             "target_price": _num(row.target_price),
             "stop_loss": _num(row.stop_loss),
+            "underlying_price": _num(row.underlying_price),
+            "delta": _num(row.delta),
+            "contract_note": row.contract_note,
             "rationale": row.rationale,
             "confidence": _num(row.confidence),
             "week_of": row.week_of.isoformat(),
@@ -915,6 +952,17 @@ class Repo:
             )
         ).all()
         return [_to_trade(r) for r in rows]
+
+    async def get_company_names(self) -> dict[str, str]:
+        """``{SYMBOL: company name}``. Names on past picks cover symbols outside the universe."""
+        names: dict[str, str] = {}
+        for symbol_col, name_col in (
+            (m.WeeklyPick.symbol, m.WeeklyPick.company_name),
+            (m.TickerInfo.ticker, m.TickerInfo.company_name),  # last, so it wins
+        ):
+            rows = await self.s.execute(select(symbol_col, name_col).where(name_col.is_not(None)))
+            names.update({str(symbol).upper(): str(name) for symbol, name in rows.all()})
+        return names
 
     async def list_picks(
         self, *, week_of: date | None = None, limit: int = 20

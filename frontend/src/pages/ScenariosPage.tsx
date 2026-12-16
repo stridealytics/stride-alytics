@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { ScenarioCurve } from "../components/charts";
 import { Badge, Button, Card, Input, PageHeader, Table } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import { useDeleteScenario, useRunScenario, useSaveScenario, useScenarios } from "../hooks/queries";
 import type { SavedScenario, ScenarioParams, ScenarioPosition } from "../types";
 import { fmtUsd } from "../utils";
@@ -117,7 +118,7 @@ export function ScenariosPage() {
                 rows={result.positions}
                 rowKey={(r) => r.trade_id}
                 columns={[
-                  { key: "sym", header: "Position", render: (r) => `${r.symbol} ${r.direction} ${r.trade_type}` },
+                  { key: "sym", header: "Position", render: (r) => <>{`${r.symbol} ${r.direction} ${r.trade_type}`}<CompanyName symbol={r.symbol} /></> },
                   { key: "cur", header: "P&L now", align: "right", render: (r) => money(r.current_pnl) },
                   { key: "scn", header: "P&L in scenario", align: "right", render: (r) => money(r.scenario_pnl) },
                   {
@@ -164,6 +165,7 @@ export function ScenariosPage() {
         </form>
         <Table<SavedScenario>
           loading={saved.isLoading}
+          error={saved.isError && "Could not load saved scenarios."}
           rows={saved.data ?? []}
           rowKey={(r) => r.id}
           empty="No saved scenarios yet."
@@ -184,7 +186,10 @@ export function ScenariosPage() {
                   <Button size="sm" variant="secondary" onClick={() => load(r.params)}>
                     Run
                   </Button>
-                  <Button size="sm" variant="ghost" aria-label={`Delete ${r.name}`} onClick={() => remove.mutate(r.id)}>
+                  <Button size="sm" variant="ghost" aria-label={`Delete ${r.name}`} onClick={() => {
+                      if (window.confirm(`Delete scenario "${r.name}"?`)) remove.mutate(r.id);
+                    }}
+                  >
                     Delete
                   </Button>
                 </span>

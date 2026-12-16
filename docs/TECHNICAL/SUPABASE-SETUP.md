@@ -27,7 +27,7 @@ Once the project is created, go to **Project Settings → API**:
 | `SUPABASE_ANON_KEY` | Project Settings → API → anon/public | Backend, Frontend |
 | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → service_role (secret!) | Backend (server-only) |
 | `SUPABASE_JWT_SECRET` | Project Settings → API → JWT Secret | Backend (auth middleware) |
-| `DATABASE_URL` | Project Settings → Database → Connection string → Direct | Backend |
+| `DATABASE_URL` | Project Settings → Database → Connection string → **Transaction pooler** (port 6543). Not the Direct string: it is IPv6-only and Render's free tier is IPv4-only | Backend |
 
 Then go to **Project Settings → General**:
 
@@ -49,7 +49,8 @@ cp secrets/local.env.example secrets/local.env
 Edit `secrets/local.env` and fill in:
 
 ```env
-DATABASE_URL=postgresql://postgres:YOUR_DB_PASSWORD@db.YOUR_PROJECT_REF.supabase.co:5432/postgres
+# Transaction pooler (copy it from the dashboard; the user is postgres.<project-ref>)
+DATABASE_URL=postgresql://postgres.YOUR_PROJECT_REF:YOUR_DB_PASSWORD@aws-0-REGION.pooler.supabase.com:6543/postgres
 SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 SUPABASE_ANON_KEY=eyJ... (your anon key)
 SUPABASE_SERVICE_ROLE_KEY=eyJ... (your service role key)
@@ -84,7 +85,17 @@ node scripts/load-secrets.mjs local
    - `008_market_regime.sql`
    - `009_alert_acks.sql`
    - `010_scenarios.sql`
-3. Run each one in sequence
+   - `011_rule_thresholds.sql`
+   - `012_trade_entry_ev.sql`
+   - `013_alpha_rls_and_numeric_widen.sql` (apply `alpha/app/supabase_schema.sql` first if you use alpha)
+   - `014_alpha_delete_guard.sql` (same: needs alpha's tables; it skips any that are missing)
+   - `015_security_hardening.sql`
+   - `018_iv_history.sql` (daily implied volatility for IV Rank)
+   - `019_pick_contracts.sql` (contract, delta and share price for weekly picks; apply before deploying the backend that reads them)
+3. Run each one in sequence. Skip `*_down.sql` files.
+
+If you apply them by hand, record each one afterwards so the scripts and CI know it is done (see Option C):
+`INSERT INTO public.schema_migrations (filename) VALUES ('<file>.sql');` (create the table first, as in Option C).
 
 ### Option B: Via psql CLI
 
@@ -99,9 +110,19 @@ psql "$DATABASE_URL" -f database/migrations/007_persistence_logs.sql
 psql "$DATABASE_URL" -f database/migrations/008_market_regime.sql
 psql "$DATABASE_URL" -f database/migrations/009_alert_acks.sql
 psql "$DATABASE_URL" -f database/migrations/010_scenarios.sql
+psql "$DATABASE_URL" -f database/migrations/011_rule_thresholds.sql
+psql "$DATABASE_URL" -f database/migrations/012_trade_entry_ev.sql
+# 013 enables RLS on alpha tables and widens options theta/vega/rho (apply alpha/app/supabase_schema.sql first)
+psql "$DATABASE_URL" -f database/migrations/013_alpha_rls_and_numeric_widen.sql
+# 014 blocks TRUNCATE / mass DELETE on alpha's tables (override: SET LOCAL alpha.allow_bulk_delete = 'on')
+psql "$DATABASE_URL" -f database/migrations/014_alpha_delete_guard.sql
+# 015 makes portfolio_summary security_invoker, enables RLS on health_check, pins function search_path
+psql "$DATABASE_URL" -f database/migrations/015_security_hardening.sql
 ```
 
-### Option C: Via migration scripts
+Running files by hand does not record them. Prefer Option C.
+
+### Option C: Via migration scripts (recommended)
 
 ```bash
 # Windows PowerShell
@@ -110,6 +131,19 @@ psql "$DATABASE_URL" -f database/migrations/010_scenarios.sql
 # Bash
 ./database/scripts/apply_migrations.sh
 ```
+
+The scripts create `public.schema_migrations`, apply only the files not yet recorded, and record each one
+in the same psql session that applies it. Re-running is safe.
+
+If the database was already migrated by hand (SQL editor or MCP), record the files without running them, once:
+
+```bash
+BASELINE=1 ./database/scripts/apply_migrations.sh          # PowerShell: .\database\scripts\apply_migrations.ps1 -Baseline
+```
+
+The hosted project (`mhjneduprfabfxctfvdr`) was migrated through the Supabase MCP and baselined through 015.
+After any migration, run the Supabase security advisors (Dashboard → Advisors): views need
+`security_invoker`, `public` tables need RLS, functions need a pinned `search_path`.
 
 ---
 
@@ -195,6 +229,9 @@ uv sync
 uv run uvicorn app.main:app --reload
 ```
 
+Uvicorn's reload mode selects Psycopg's required `SelectorEventLoop` on
+Windows. The repository's `run.py` entry point also selects it explicitly.
+
 Check the health endpoint:
 ```bash
 curl http://localhost:8000/api/v1/health
@@ -226,3 +263,10 @@ cd scheduler && python scripts/generate_picks.py
 
 # Run tests:
 cd backend && uv run pytest -v
+
+## Free-tier hardening checklist
+
+- **Disable public signup**: Authentication → Providers → Email → turn off "Allow new users to sign up", then create your own user under Authentication → Users. The API also refuses `/auth/signup` unless `ALLOW_SIGNUP=true`.
+- **Use the service_role key** only in GitHub secrets, alpha and the scheduler; never in the frontend. The alpha tables have RLS on and no policies, so the public anon key cannot read or write them.
+- **JWT signing**: the API verifies both the legacy shared secret (`SUPABASE_JWT_SECRET`, HS256) and asymmetric signing keys (JWKS derived from `SUPABASE_URL`).
+- **Retention**: `.github/workflows/weekly.yml` runs `scheduler/scripts/prune_data.py` (expired options, alpha rows older than 180 days, old picks and screener history). Run it once with the `prune_dry_run` input to see what it would delete.

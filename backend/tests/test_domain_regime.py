@@ -172,3 +172,16 @@ def test_row_payload_for_the_scheduler_matches_the_table_columns() -> None:
         "vix": 30.0,
         "iv_rank": 30.0,
     }  # default weights are stored
+
+
+def test_spy_price_average_and_date_are_reported_for_display() -> None:
+    closes = rs.CloseSeries(_rising(), "2026-06-01")
+    r = rs.compute_regime(closes, None)
+    assert r.spy_price == round(closes[-1], 2)
+    assert r.spy_ma200 == round(sum(closes[-200:]) / 200, 2)
+    assert r.spy_date == "2026-06-01"
+
+
+def test_spy_display_values_are_absent_without_enough_history() -> None:
+    r = rs.compute_regime([100.0] * 50, [15.0] * 250)
+    assert r.spy_price is None and r.spy_ma200 is None and r.spy_date is None

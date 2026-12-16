@@ -1,6 +1,6 @@
-import { useRunScreener } from "../../hooks/queries";
 import { useScreenerStore } from "../../store";
 import { Badge, Card, SampleDataBadge, Table } from "../ui";
+import { CompanyName } from "../ui/CompanyName";
 import { fmtIv, fmtNum, fmtUsd } from "../../utils";
 import type { ScreenerRow } from "../../types";
 
@@ -24,53 +24,28 @@ const columns = [
   { key: "open_interest", header: "OI", align: "right" as const, render: (r: ScreenerRow) => r.open_interest.toLocaleString() },
 ];
 
-export function ResultsTable() {
+export function ResultsTable({ error }: { error: string | false }) {
   const results = useScreenerStore((s) => s.results);
   const spot = useScreenerStore((s) => s.spot);
   const source = useScreenerStore((s) => s.source);
-  const setResults = useScreenerStore((s) => s.setResults);
-  const setLoading = useScreenerStore((s) => s.setLoading);
   const loading = useScreenerStore((s) => s.loading);
   const filters = useScreenerStore((s) => s.filters);
-
-  const mutation = useRunScreener();
-
-  // Auto-trigger when the consumer wires a "Run" button into the page.
-  // Here we expose the trigger via a hidden form-less invocation.
-  // Callers should call `run(filters)` from a button.
-  const run = async () => {
-    setLoading(true);
-    try {
-      const data = await mutation.mutateAsync(filters);
-      setResults(data.results, data.spot, data.source);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // The spot price arrives with a response, so without it nothing has been searched yet.
+  const searched = spot !== null;
 
   return (
     <Card
-      title={spot ? `${filters.symbol} (spot $${spot.toFixed(2)})` : "Results"}
-      subtitle={results.length ? `${results.length} contracts` : "Run a search to see results"}
-      actions={
-        <div className="flex items-center gap-2">
-          <SampleDataBadge source={source ?? undefined} />
-          <button
-            type="button"
-            onClick={run}
-            className="px-3 py-1.5 rounded-md bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
-          >
-            Run
-          </button>
-        </div>
-      }
+      title={spot ? <>{`${filters.symbol} (spot $${spot.toFixed(2)})`}<CompanyName symbol={filters.symbol} /></> : "Results"}
+      subtitle={searched ? `${results.length} contracts` : "Nothing searched yet"}
+      actions={<SampleDataBadge source={source ?? undefined} />}
     >
       <Table<ScreenerRow>
         columns={columns}
         rows={results}
         rowKey={(r) => `${r.symbol}-${r.strike}-${r.expiry}-${r.option_type}`}
         loading={loading}
-        empty="No contracts match the current filters."
+        error={error}
+        empty={searched ? "No contracts match the current filters." : "Set your filters, then press Run search."}
       />
     </Card>
   );

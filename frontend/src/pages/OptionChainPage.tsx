@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { Badge, Button, Card, Input, PageHeader, SampleDataBadge, Select } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import { useOptionChain } from "../hooks/queries";
 import type { ChainSide } from "../types";
 import { classNames } from "../utils";
@@ -15,6 +16,7 @@ function SideCells({ side, mirror }: { side: ChainSide | null; mirror?: boolean 
   return (
     <>
       {(mirror ? [...cells].reverse() : cells).map((c, i) => (
+        // eslint-disable-next-line @eslint-react/no-array-index-key -- positional cells have no stable id
         <td key={i} className="px-2 py-1.5 text-right tabular-nums">
           {c}
         </td>
@@ -71,7 +73,7 @@ export function OptionChainPage() {
         </p>
       ) : (
         <Card
-          title={`${data.symbol} · spot ${data.spot.toFixed(2)}`}
+          title={<>{`${data.symbol} · spot ${data.spot.toFixed(2)}`}<CompanyName symbol={data.symbol} /></>}
           subtitle={`Expiry ${data.expiry} (${data.dte} days)`}
           actions={<SampleDataBadge source={data.source} />}
           bodyClassName="p-0"

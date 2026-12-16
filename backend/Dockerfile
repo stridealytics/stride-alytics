@@ -1,18 +1,12 @@
-FROM python:3.12-slim
+FROM python:3.15.2-slim
 
 # Install uv (official Astral image)
-COPY --from=ghcr.io/astral-sh/uv:0.5 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /uvx /bin/
 
 WORKDIR /app
 
 # Copy dependency manifests first for Docker layer caching
 COPY pyproject.toml uv.lock ./
-
-# Copy the local ta-lib wheel(s) — uv.lock references them as
-# `wheels/ta_lib-0.6.5-*.whl` (relative to pyproject.toml). Without this
-# COPY the lockfile path resolves to nothing and `uv sync --frozen`
-# fails on Linux with "distribution not found".
-COPY wheels/ ./wheels/
 
 # Sync exact locked dependencies into the system Python (no dev, no project)
 RUN uv sync --frozen --no-dev --no-install-project

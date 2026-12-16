@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+from app.domain import thresholds as thresholds_mod
 
 BANDS = ("A", "B", "C", "D", "E")
 REGIME_WEIGHT_KEYS = ("trend", "vix", "iv_rank")
@@ -31,7 +33,7 @@ class SettingsUpdate(BaseModel):
     notify_market_regime: bool | None = None
     default_symbol: str | None = Field(default=None, min_length=1, max_length=16)
     theme: Literal["light", "dark", "system"] | None = None
-    screener_preset: dict | None = None
+    screener_preset: dict[str, Any] | None = None
     account_size: float | None = Field(default=None, ge=0, le=1e10)
     base_risk_pct: float | None = Field(default=None, gt=0, le=10)
     growth_risk_pct: float | None = Field(default=None, gt=0, le=10)
@@ -40,6 +42,15 @@ class SettingsUpdate(BaseModel):
     regime_weights: dict[str, float] | None = None
     widget_toggles: dict[str, bool] | None = None
     enforce_gate: bool | None = None
+    # Only the rule thresholds that differ from the defaults; {} resets them all.
+    thresholds: dict[str, float] | None = None
+
+    @field_validator("thresholds")
+    @classmethod
+    def _check_thresholds(cls, v: dict[str, float] | None) -> dict[str, float] | None:
+        if v is None:
+            return v
+        return thresholds_mod.validate(dict(v))  # raises ValueError -> 422
 
     @field_validator("band_caps")
     @classmethod

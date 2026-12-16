@@ -1,5 +1,5 @@
 # Alpha_Business_Logic.md
-### Complete Business Logic Specification for the Alpha Option Trading System  
+### Complete Business Logic Specification for the Alpha Stock and Options Screening Pipeline  
 ### Includes Mermaid Architecture & Logic Diagrams
 
 ---
@@ -27,7 +27,7 @@ flowchart TD
 
 # 1. Overview
 
-Alpha is a fully automated, rules‑driven option trading system that:
+Alpha is a fully automated, rules‑driven stock and options screening pipeline that:
 
 - Scores tickers  
 - Classifies risk  
@@ -117,8 +117,9 @@ Higher score = safer, more liquid, more predictable underlying.
 
 ### Purpose
 - Band A/B → weekly watchlist  
-- Band C → conditional trades  
+- Band C → conditional trades (blocked in a DEFENSIVE regime by the backend gate)  
 - Band D/E → excluded from selling premium  
+- Enforcement: `apply_daily_filters` keeps only bands A–C; the backend gate (BR-024) rejects band E always and band D unless `allow_band_d` is set  
 
 ---
 
@@ -210,6 +211,24 @@ Range → Mixed signals
 
 ---
 
+### Weekly Pick Contract (`app/screener/pick_contract.py`)
+Picks tagged as premium selling get one short contract, using the Base layer:
+
+| Item | Rule |
+|------|------|
+| Contract | Short put ("Short Put / Bull Put Spread") or short call ("Bear Call Spread / Iron Condor") |
+| Delta and expiry | 0.10 to 0.18, 45 to 60 days; delta closest to 0.14 wins |
+| Liquidity | Bid/ask spread 10% or less, open interest 500 or more |
+| Entry | Credit at the mid price |
+| Target | Buy back at 50% of the credit |
+| Stop | Loss of 100% of the credit (buy back at twice the credit) |
+| Expected value | Chance of profit = 1 - delta |
+
+Debit and neutral tags, stock picks, and tickers with no passing contract stay blank with a reason.
+A short call has no defined maximum loss; the stop does not protect against an overnight gap.
+
+---
+
 # 10. Trade Logging Logic
 
 Each trade must include:
@@ -256,7 +275,7 @@ Streamlit displays:
 
 # 13. Automation Logic (GitHub Actions)
 
-Runs daily at 8:30 AM ET:
+Runs on weekdays during the options session, scheduled for 15:30 UTC (10:30 AM EST / 11:30 AM EDT):
 
 1. Pull fresh data  
 2. Compute scores  
@@ -296,7 +315,7 @@ flowchart LR
 
 # Final Summary
 
-Alpha is a rules‑driven, automated option trading system that:
+Alpha is a rules‑driven, automated stock and options screening pipeline that:
 
 - Scores tickers  
 - Classifies risk  

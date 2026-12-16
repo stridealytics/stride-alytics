@@ -14,11 +14,10 @@ import {
   List,
   LogOut,
   Ruler,
+  Search,
   Settings,
   Sparkles,
   Thermometer,
-  TrendingUp,
-  Wallet,
 } from "lucide-react";
 
 import { useExitAlerts } from "../../hooks/queries";
@@ -39,14 +38,14 @@ const HOME: NavItem = { to: "/", label: "Home", icon: Home, end: true };
 const PRIMARY: NavItem[] = [
   { to: "/exit-alerts", label: "Exit Alerts", icon: AlertTriangle },
   { to: "/picks", label: "Weekly Picks", icon: Sparkles },
-  { to: "/active-holdings", label: "Active Holdings", icon: Briefcase },
+  { to: "/analyze", label: "Analyze Ticker", icon: Search },
+  { to: "/portfolio", label: "Portfolio", icon: Briefcase },
   { to: "/strategy-matrix", label: "Strategy Matrix", icon: LayoutDashboard },
 ];
 
 const TOOLS: NavItem[] = [
   { to: "/watchlist", label: "Watchlist", icon: Eye },
   { to: "/option-chain", label: "Option Chain", icon: List },
-  { to: "/active-trades", label: "Active Trades", icon: TrendingUp },
   { to: "/sizing", label: "Position Sizing", icon: Ruler },
   { to: "/scenarios", label: "Scenarios", icon: Compass },
   { to: "/heat-dashboard", label: "Heat Dashboard", icon: Thermometer },
@@ -54,7 +53,6 @@ const TOOLS: NavItem[] = [
   { to: "/screener", label: "Screener", icon: LineChart },
   { to: "/greeks", label: "Greeks", icon: Calculator },
   { to: "/regime", label: "Regime", icon: Compass },
-  { to: "/portfolio", label: "Portfolio", icon: Wallet },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -92,7 +90,7 @@ function NavItemLink({ item, badge, onClick }: { item: NavItem; badge?: number; 
 }
 
 function GroupLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-2 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{children}</p>;
+  return <p className="px-2 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{children}</p>;
 }
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -108,6 +106,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
   // Collapsed by default (FR-1050). It opens when you land on a tool page so the active link is visible.
   const [toolsOpen, setToolsOpen] = useState(() => isToolPath(pathname));
   useEffect(() => {
+    // eslint-disable-next-line @eslint-react/set-state-in-effect
     if (isToolPath(pathname)) setToolsOpen(true);
   }, [pathname]);
 
@@ -155,7 +154,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
             aria-expanded={toolsOpen}
             aria-controls="tools-group"
             onClick={() => setToolsOpen((o) => !o)}
-            className="mt-3 flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-slate-50"
+            className="mt-3 flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 hover:bg-slate-50"
           >
             Tools &amp; Analytics
             <ChevronDown className={classNames("w-3.5 h-3.5 transition-transform", toolsOpen && "rotate-180")} />

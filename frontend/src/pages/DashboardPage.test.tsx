@@ -36,7 +36,7 @@ describe("Home hub", () => {
     for (const title of [
       "Exit Alerts & Recommendations",
       "Top Weekly Picks",
-      "Active Holdings & Trade Alerts",
+      "Open Positions",
       "Strategy Design Matrix",
     ]) {
       expect(screen.getByText(title)).toBeInTheDocument();
@@ -45,7 +45,7 @@ describe("Home hub", () => {
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
       "/exit-alerts",
       "/picks",
-      "/active-holdings",
+      "/portfolio",
       "/strategy-matrix",
     ]);
   });
@@ -94,6 +94,6 @@ describe("Home hub", () => {
     vi.mocked(dashboardApi.summary).mockRejectedValue(new Error("boom"));
     renderWithRouter(<DashboardPage />);
     expect(await screen.findByText(/Could not load your summary/)).toBeInTheDocument();
-    expect(await screen.findByText("CLEAR TO TRADE")).toBeInTheDocument();
+    expect(await screen.findByText("Clear to trade")).toBeInTheDocument();
   });
 });

@@ -104,10 +104,10 @@ CREATE TABLE options (
   last_price DECIMAL(10, 4),
   implied_vol DECIMAL(5, 4),
   delta DECIMAL(5, 4),
-  gamma DECIMAL(5, 4),
-  theta DECIMAL(5, 4),
-  vega DECIMAL(5, 4),
-  rho DECIMAL(5, 4),
+  gamma DECIMAL(7, 6),
+  theta DECIMAL(10, 4),
+  vega DECIMAL(10, 4),
+  rho DECIMAL(10, 4),
   open_interest INT,
   volume INT,
   updated_at TIMESTAMP DEFAULT now(),
@@ -519,7 +519,7 @@ Migration `007_persistence_logs.sql` (down file included) added what the backend
 
 **Append-only logs.** `signal_log` and `audit_events` are protected in two layers: RLS gives the owner only SELECT and INSERT (no UPDATE/DELETE policies), and a trigger (`prevent_log_mutation`) raises on UPDATE, DELETE and TRUNCATE for every role. They deliberately have no foreign key to `users`, so deleting a user neither deletes nor is blocked by history. The application adds a third guard (`ImmutableRecordError`).
 
-**Name collisions.** The alpha pipeline's `supabase_schema.sql` also defines tables named `trades` and `audit_log` with different columns. If both are created in one Supabase project they clash. The new audit table is therefore called `audit_events`; the `trades` clash predates this migration (see `docs/TODO/PENDING.md`).
+**Name collisions.** The alpha pipeline's `supabase_schema.sql` also defines tables named `trades` and `audit_log` with different columns. If both are created in one Supabase project they clash. The new audit table is therefore called `audit_events`; the `trades` clash predates this migration (see `docs/TODO/PENDING-WORK.md`).
 
 **Dev/test database.** The backend uses PostgreSQL when `DATABASE_URL` is set and an in-memory SQLite database otherwise (data is lost on restart; a warning is logged). The ORM models define the schema for SQLite; the `.sql` migrations are the source of truth for PostgreSQL, so keep the two in step.
 
@@ -533,8 +533,33 @@ It is shared by all users and always stored with the **default weights**, so the
 
 `009_alert_acks.sql` (down file included) adds `alert_acks`: one row per acknowledged alert, keyed by `user_id`, `trade_id` and the alert `code`, with `severity`, `note`, `acknowledged_at` and `resolved_at`. A partial unique index allows only one **active** (unresolved) acknowledgement per trade and code. When the alert stops firing or the trade closes, the row is marked resolved, so the same alert can be acknowledged again if it returns. Row-level security limits each row to its owner.
 
-The Weekly Picks page reads the existing `weekly_picks` table (written by the scheduler); the backend only reads it.
+The Weekly Picks page reads the existing `weekly_picks` table (written by the scheduler); the backend only reads it. Migration 016 adds a nullable `company_name` column, filled by `generate_picks.py` (best-effort yfinance lookup, also backfilled onto the current week's rows on re-run). Migration 019 adds nullable `underlying_price`, `delta` and `contract_note` to `weekly_picks`, and `contract_expiry`, `contract_strike`, `contract_credit`, `contract_delta` and `contract_note` to `weekly_watchlist`.
 
 ## 18. Saved scenarios (migration 010)
 
 `010_scenarios.sql` (down file included) adds `scenarios`: a user's named stress tests with their shocks (`params`: `spot_pct`, `iv_shift`, `days_forward`) in JSONB, unique per user and name. Row-level security limits each row to its owner. Saving and deleting a scenario writes an `audit_events` row.
+
+## 19. Rule thresholds (migration 011)
+
+`011_rule_thresholds.sql` (down file included) adds `user_settings.thresholds` (JSONB, default `{}`). It holds only the rule thresholds the user changed; any missing key uses the default in `backend/app/domain/thresholds.py`, which also defines each key's allowed range. Changes go through `PUT /settings` and write a `settings.update` row to `audit_events` (before and after values).
+
+## 20. Entry EV on trades (migration 012)
+
+`012_trade_entry_ev.sql` (down file included) adds `trades.entry_ev` (NUMERIC(12,2), nullable): the expected value in dollars computed when a short option was opened (`app/domain/ev.py:entry_ev`: PoP from the live delta, gain = the credit kept, loss = the risk amount). It is NULL for stock, long options, back-dated entries and anything missing an input. `/analytics/ev-calibration` averages it per layer.
+
+
+## 21. Alpha RLS and wider Greeks (migration 013)
+
+`013_alpha_rls_and_numeric_widen.sql` enables row-level security, with no policies, on alpha's tables (`daily_metrics`, `option_scores`, `bands`, `weekly_watchlist`, `ticker_universe`, `alpha_trades`, `alpha_audit_log`, `alpha_state`). They live in `public`, so without RLS the public anon key could read them; alpha, the scheduler and Streamlit use the service-role key, which bypasses RLS. It skips any table that does not exist. It also widens `options.theta`, `vega` and `rho` from `NUMERIC(5,4)` to `NUMERIC(10,4)`, because a high strike or long expiry can exceed 9.9999 and fail the upsert.
+
+## 22. Alpha delete guard (migration 014)
+
+`014_alpha_delete_guard.sql` adds triggers so a mistake cannot wipe alpha's data: `ticker_universe` and `alpha_state` refuse DELETE and TRUNCATE; the four daily tables (`daily_metrics`, `option_scores`, `bands`, `weekly_watchlist`) refuse TRUNCATE and any single DELETE that removes 25 or more rows and more than half the table. To do it on purpose, in the SQL editor: `BEGIN; SET LOCAL alpha.allow_bulk_delete = 'on'; DELETE ...; COMMIT;`. It guards against mistakes, not against someone who can drop the trigger. Skips tables that do not exist.
+
+## 23. Security hardening (migration 015)
+
+`015_security_hardening.sql` fixes what the Supabase advisors flagged after 001–014: `portfolio_summary` is `security_invoker` (it used to run as its owner and bypass RLS, exposing every user's totals to the anon key); `health_check` has RLS enabled (no policy, so anon is denied); and the six trigger/helper functions have `search_path = public, pg_temp`. It assumes the backend's `DATABASE_URL` role owns the tables or has BYPASSRLS (Supabase's `postgres` role does) and needs PostgreSQL 15+.
+
+## 24. Migration tracking
+
+Applied files are recorded in `public.schema_migrations` (`filename`, `applied_at`; RLS on, no policy). `database/scripts/apply_migrations.*` and `.github/workflows/database-migrate.yml` apply only unrecorded files. The hosted project was migrated through the Supabase MCP, so Supabase's own `supabase_migrations` history holds grouped entries; `schema_migrations` is the record that matches the repo files.

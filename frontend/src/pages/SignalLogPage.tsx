@@ -1,6 +1,10 @@
 import { useState } from "react";
+import toast from "react-hot-toast";
+
+import { downloadFile } from "../api/download";
 
 import { Badge, Button, Card, Input, PageHeader, Select, Table } from "../components/ui";
+import { CompanyName } from "../components/ui/CompanyName";
 import { useAuditLog, useSignalLog } from "../hooks/queries";
 import type { AuditLogEntry, SignalLogEntry } from "../types";
 
@@ -100,12 +104,13 @@ export function SignalLogPage() {
         >
           <Table<SignalLogEntry>
             loading={signals.isLoading}
+            error={signals.isError && "Could not load the signal log. Try refreshing."}
             rows={signals.data?.data ?? []}
             rowKey={(r) => r.id}
             empty="No signals recorded yet. Blocked and allowed trade entries will appear here."
             columns={[
               { key: "when", header: "When", render: (r) => when(r.occurred_at) },
-              { key: "symbol", header: "Symbol", render: (r) => r.symbol ?? "—" },
+              { key: "symbol", header: "Symbol", render: (r) => <>{r.symbol ?? "—"}<CompanyName symbol={r.symbol} /></> },
               { key: "rule", header: "Rule", render: (r) => r.rule_id ?? "—" },
               {
                 key: "decision",
@@ -121,8 +126,21 @@ export function SignalLogPage() {
         <Card
           title="Changes"
           actions={
-            <Select
-              label="Entity"
+            <div className="flex items-end gap-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const q = entity ? `?entity=${encodeURIComponent(entity)}` : "";
+                  downloadFile(`/logs/audit.csv${q}`, "audit.csv").catch(() =>
+                    toast.error("Could not export the audit trail"),
+                  );
+                }}
+              >
+                Export CSV
+              </Button>
+              <Select
+                label="Entity"
               value={entity}
               onChange={(e) => {
                 setEntity(e.target.value);
@@ -135,11 +153,13 @@ export function SignalLogPage() {
               <option value="watchlist">Watchlists</option>
               <option value="settings">Settings</option>
               <option value="symbol">Symbols</option>
-            </Select>
+              </Select>
+            </div>
           }
         >
           <Table<AuditLogEntry>
             loading={audit.isLoading}
+            error={audit.isError && "Could not load the audit trail. Try refreshing."}
             rows={audit.data?.data ?? []}
             rowKey={(r) => r.id}
             empty="No changes recorded yet."
