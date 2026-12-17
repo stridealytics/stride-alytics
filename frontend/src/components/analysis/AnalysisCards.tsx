@@ -137,8 +137,9 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
   const boll = t.bollinger_position;
   const bollLabel = boll === null ? DASH : `${num(boll)} ${boll <= 0.2 ? "— near lower" : boll >= 0.8 ? "— near upper" : "— mid"}`;
 
+  const trendWord = t.trend.charAt(0).toUpperCase() + t.trend.slice(1);
   const title = t.trend === "unavailable" ? "Technicals" : (
-    <span>Technicals: <span className={trendColor}>{t.trend} trend</span></span>
+    <span>Technicals: <span className={trendColor}>{trendWord} Trend</span></span>
   );
 
   return (
@@ -365,10 +366,11 @@ export function StrategyCard({ a }: { a: TickerAnalysis }) {
                 {idea.score_coverage < 100 && `${idea.score_coverage}% factors scored.`}
               </p>
             )}
-            <ul className="list-disc pl-4 text-slate-600 space-y-0.5">
-              {idea.rationale.map((line) => (
-                <li key={line} className="text-xs">{line}</li>
-              ))}
+            <ul className="list-disc pl-4 space-y-0.5">
+              {idea.rationale.map((line) => {
+                const cls = /bearish/i.test(line) ? "text-red-600" : /bullish/i.test(line) ? "text-green-700" : "text-slate-600";
+                return <li key={line} className={`text-xs ${cls}`}>{line}</li>;
+              })}
             </ul>
           </li>
         ))}
