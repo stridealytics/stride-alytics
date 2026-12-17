@@ -212,18 +212,22 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
       {/* Support / resistance */}
       <div>
         <p className="mb-1 text-xs font-medium text-slate-500 uppercase tracking-wide">Levels</p>
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="text-slate-500 mr-1">Support</span>
-            {t.support.length ? t.support.map((s) => (
-              <span key={s} className="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-800">${s.toFixed(2)}</span>
-            )) : <span className="text-slate-400">None found</span>}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <p className="mb-1 text-xs text-slate-500">Support</p>
+            <div className="flex flex-wrap gap-1">
+              {t.support.length ? t.support.map((s) => (
+                <span key={s} className="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-800">${s.toFixed(2)}</span>
+              )) : <span className="text-slate-400 text-xs">None found</span>}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="text-slate-500 mr-1">Resistance</span>
-            {t.resistance.length ? t.resistance.map((r) => (
-              <span key={r} className="rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800">${r.toFixed(2)}</span>
-            )) : <span className="text-slate-400">None found</span>}
+          <div>
+            <p className="mb-1 text-xs text-slate-500">Resistance</p>
+            <div className="flex flex-wrap gap-1">
+              {t.resistance.length ? t.resistance.map((r) => (
+                <span key={r} className="rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800">${r.toFixed(2)}</span>
+              )) : <span className="text-slate-400 text-xs">None found</span>}
+            </div>
           </div>
         </div>
       </div>
