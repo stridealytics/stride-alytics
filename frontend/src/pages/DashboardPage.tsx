@@ -84,23 +84,22 @@ export function DashboardPage() {
               {d.picks.top.length === 0 ? (
                 <p className="text-sm text-gray-500">No picks yet. They are generated weekly.</p>
               ) : (
-                <ul className="space-y-2 text-sm">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                   {d.picks.top.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between">
-                      <span className="min-w-0">
+                    <div key={p.id} className="flex items-center justify-between gap-1 min-w-0">
+                      <span className="min-w-0 truncate">
                         <strong>{p.symbol}</strong> {p.side.toUpperCase()}
                         {p.strike ? ` ${p.strike}` : ""}
-                        {p.expiry ? ` · ${p.expiry}` : ""}
                         {p.company_name && (
-                          <span className="block truncate text-xs text-gray-600">
+                          <span className="block truncate text-xs text-gray-500">
                             {p.company_name}
                           </span>
                         )}
                       </span>
                       <Badge tone="indigo">{Math.round(p.confidence * 100)}%</Badge>
-                    </li>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
             </Card>
 
