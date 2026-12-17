@@ -44,6 +44,19 @@ describe("Weekly Picks page", () => {
     expect(screen.getByText("Expires 2026-07-17")).toBeInTheDocument();
   });
 
+  it("shows the days left to expiry for an upcoming expiry", async () => {
+    const soon = new Date();
+    soon.setDate(soon.getDate() + 34);
+    const iso = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, "0")}-${String(soon.getDate()).padStart(2, "0")}`;
+    vi.mocked(picksApi.list).mockResolvedValue({
+      success: true,
+      data: [pick({ expiry: iso })],
+      week_of: "2026-06-01",
+    } as never);
+    renderWithRouter(<PicksPage />);
+    expect(await screen.findByText(`Expires ${iso} (34 days)`)).toBeInTheDocument();
+  });
+
   it("lists picks with confidence", async () => {
     renderWithRouter(<PicksPage />);
     expect(await screen.findByText("NVDA CALL 900")).toBeInTheDocument();

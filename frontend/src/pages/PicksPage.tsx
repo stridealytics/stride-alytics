@@ -4,11 +4,23 @@ import { useGateCheck, usePicks } from "../hooks/queries";
 import type { WeeklyPick } from "../types";
 import { fmtUsd } from "../utils";
 
+/** Whole days from today to an ISO date, or null when the date is missing, invalid or past. */
+function daysUntil(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const end = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(end.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((end.getTime() - today.getTime()) / 86_400_000);
+  return days > 0 ? days : null;
+}
+
 function PickCard({ pick }: { pick: WeeklyPick }) {
   const gate = useGateCheck();
   const option = pick.side !== "stock";
   const contract = option && pick.strike !== null;
   const exits = pick.target_price !== null && pick.stop_loss !== null;
+  const days = daysUntil(pick.expiry);
   const note = !option
     ? "Target and stop are not set for share picks."
     : `${pick.contract_note ?? "No contract was chosen for this pick."} The gate cannot verify the spread or open interest without one.`;
@@ -17,7 +29,7 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
     <Card
       title={`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}`}
       subtitle={
-        [pick.company_name, pick.expiry ? `Expires ${pick.expiry}` : null]
+        [pick.company_name, pick.expiry ? `Expires ${pick.expiry}${days ? ` (${days} days)` : ""}` : null]
           .filter(Boolean)
           .join(" · ") || undefined
       }

@@ -57,7 +57,38 @@ def test_choose_uses_only_expiries_in_the_window(monkeypatch):
 
     monkeypatch.setattr(pc.yf, "Ticker", Ticker)
     got = pc.choose("AAA", 100, "Short Put / Bull Put Spread", today=date(2026, 12, 1))
-    assert asked == ["2027-01-20"] and got["contract_strike"] == 89.0
+    assert asked == ["2027-01-01", "2027-01-20"] and got["contract_strike"] == 89.0
+    assert got["contract_expiry"] == "2027-01-20"  # 50 days beats 31 days when both pass
+
+
+def _one_expiry_chain(options, rows_by_expiry):
+    class Ticker:
+        def __init__(self, symbol):
+            pass
+
+        def option_chain(self, expiry):
+            return type("Chain", (), {"puts": _chain(rows_by_expiry[expiry]), "calls": None})
+
+    Ticker.options = options
+    return Ticker
+
+
+def test_a_30_day_expiry_is_used_when_nothing_is_in_45_to_60(monkeypatch):
+    ticker = _one_expiry_chain(("2027-01-15", "2027-04-16"), {
+        "2027-01-15": [[92, 1.38, 1.42, 900, 0.30]],
+    })
+    monkeypatch.setattr(pc.yf, "Ticker", ticker)
+    # 2027-01-15 is 30 days out from 2026-12-16; 2027-04-16 is beyond the window
+    got = pc.choose("AAA", 100, "Short Put / Bull Put Spread", today=date(2026, 12, 16))
+    assert got["contract_expiry"] == "2027-01-15"
+    assert got["contract_strike"] == 92.0
+
+
+def test_nothing_in_28_to_65_days_leaves_the_pick_blank(monkeypatch):
+    ticker = _one_expiry_chain(("2026-12-24", "2027-04-16"), {})
+    monkeypatch.setattr(pc.yf, "Ticker", ticker)
+    got = pc.choose("AAA", 100, "Short Put / Bull Put Spread", today=date(2026, 12, 16))
+    assert got["contract_strike"] is None and "28 to 65" in got["contract_note"]
 
 
 def test_no_contract_leaves_fields_blank_with_a_reason(monkeypatch):

@@ -1,7 +1,9 @@
 """Choose the single short option contract shown on a weekly pick (Base layer).
 
-Delta 0.10 to 0.18 and 45 to 60 days to expiry (business rules §4.1), bid/ask spread at most 10%
-(BR-017) and open interest at least 500 (BR-018). Credit is the mid price. When no contract passes,
+Delta 0.10 to 0.18 and 45 to 60 days to expiry preferred (business rules §4.1), bid/ask spread at
+most 10% (BR-017) and open interest at least 500 (BR-018). Monthly expiries are 28 to 35 days apart,
+so when none falls in 45 to 60 days the nearest one from 28 to 65 days is used; the pick shows its
+actual days to expiry. Credit is the mid price. When no contract passes,
 the pick keeps its blank values and ``contract_note`` says why; nothing is estimated.
 
 Yahoo publishes no delta, so it is computed with Black-Scholes from the contract's implied
@@ -17,7 +19,8 @@ from datetime import date
 import pandas as pd
 import yfinance as yf
 
-DTE_MIN, DTE_MAX = 45, 60
+DTE_MIN, DTE_MAX = 28, 65  # allowed window
+DTE_PREFERRED_MIN, DTE_PREFERRED_MAX = 45, 60  # chosen from when any contract passes there
 DELTA_MIN, DELTA_MAX = 0.10, 0.18
 SPREAD_MAX_PCT = 10.0  # BR-017
 OPEN_INTEREST_MIN = 500  # BR-018
@@ -114,8 +117,14 @@ def choose(ticker: str, spot: float, strategy: str | None, today: date | None = 
             f"No {side} with delta {DELTA_MIN:.2f} to {DELTA_MAX:.2f}, a spread of "
             f"{SPREAD_MAX_PCT:g}% or less and open interest of {OPEN_INTEREST_MIN} or more."
         )
+    days_by_expiry = dict(window)
+    preferred = [
+        c
+        for c in found
+        if DTE_PREFERRED_MIN <= days_by_expiry[c["contract_expiry"]] <= DTE_PREFERRED_MAX
+    ]
     middle = (DELTA_MIN + DELTA_MAX) / 2
-    return min(found, key=lambda c: abs(abs(c["contract_delta"]) - middle))
+    return min(preferred or found, key=lambda c: abs(abs(c["contract_delta"]) - middle))
 
 
 def select_contracts(weekly: pd.DataFrame, today: date | None = None) -> dict[str, dict]:

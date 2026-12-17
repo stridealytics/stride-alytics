@@ -17,7 +17,7 @@ router = APIRouter()
 @router.get("")
 async def list_picks(
     week_of: date | None = Query(default=None, description="Monday of the week; default latest"),
-    limit: int = Query(default=20, ge=1, le=50),
+    limit: int = Query(default=50, ge=1, le=50),
     ctx: Ctx = Depends(get_ctx),
 ) -> dict[str, Any]:
     """The week's picks, best expected value first. Empty until the weekly job has run."""

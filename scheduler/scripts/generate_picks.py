@@ -8,6 +8,11 @@ the app can never show a pick that alpha's rules would reject. It computes nothi
 market-data call is a best-effort company-name lookup (yfinance) for display; a failed lookup leaves
 the name empty and never blocks publishing.
 
+Liquidity: alpha's daily metrics carry each ticker's bid/ask spread and option volume. A pick with a
+spread above 15% is left out; one above 10% (or under 2,000 contracts of volume) is kept but marked
+"thin liquidity" in its rationale and ranked below the liquid ones. Missing metrics are never a
+reason to drop a pick.
+
 Alpha chooses the short contract (``alpha/app/screener/pick_contract.py``). A pick with one gets its
 strike, expiry and credit, plus exit levels: buy back at 50% of the credit, stop at a loss of 100%
 of the credit. Without one those columns are left empty rather than invented. The run fails (non-zero exit, so the workflow alerts) when alpha's list is missing, empty
@@ -28,11 +33,14 @@ SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY", "")
 
-PICKS_LIMIT = int(os.getenv("PICKS_LIMIT", "6"))
+PICKS_LIMIT = int(os.getenv("PICKS_LIMIT", "30"))
 # Sunday publishes Friday's list (2 days old); allow a long weekend or a missed day on top.
 MAX_LIST_AGE_DAYS = int(os.getenv("PICKS_MAX_LIST_AGE_DAYS", "5"))
 TARGET_OF_CREDIT = 0.5  # buy back at half the credit
 STOP_OF_CREDIT = 2.0  # buy back at twice the credit: a loss of 100% of it
+SPREAD_HARD_MAX = float(os.getenv("PICKS_SPREAD_HARD_MAX", "15"))  # percent: wider is left out
+SPREAD_THIN = float(os.getenv("PICKS_SPREAD_THIN", "10"))  # percent: wider is marked thin
+VOLUME_THIN = float(os.getenv("PICKS_VOLUME_THIN", "2000"))  # contracts: fewer is marked thin
 MAX_OPTION_SCORE = 9  # number of scoring rules in alpha/app/screener/compute_option_score.py
 
 
@@ -58,7 +66,18 @@ def _number(value) -> float | None:
         return None
 
 
-def build_rationale(row: dict) -> str:
+def thin_reason(liquidity: dict | None) -> str | None:
+    """Why a ticker's option liquidity is thin, or None when it is fine or not known."""
+    spread = _number((liquidity or {}).get("spread"))
+    volume = _number((liquidity or {}).get("volume"))
+    if spread is not None and spread > SPREAD_THIN:
+        return f"spread {spread:.0f}%"
+    if volume is not None and volume < VOLUME_THIN:
+        return f"volume {volume:,.0f}"
+    return None
+
+
+def build_rationale(row: dict, liquidity: dict | None = None) -> str:
     """One readable line from alpha's own fields."""
     parts = [str(row.get("strategy") or "Screened candidate")]
     score = _number(row.get("option_score"))
@@ -69,6 +88,9 @@ def build_rationale(row: dict) -> str:
         parts.append(f"IV rank {iv_rank:.0f}")
     if row.get("next_earnings_date"):
         parts.append(f"next earnings {str(row['next_earnings_date'])[:10]}")
+    thin = thin_reason(liquidity)
+    if thin:
+        parts.append(f"thin liquidity ({thin})")
     return "; ".join(parts)
 
 
@@ -122,16 +144,37 @@ def build_picks(
     week_of: str,
     limit: int = PICKS_LIMIT,
     names: dict[str, str] | None = None,
+    liquidity: dict[str, dict] | None = None,
 ) -> list[dict]:
-    """Top ``limit`` ``weekly_picks`` rows from alpha's watchlist rows (best option score first).
+    """Top ``limit`` ``weekly_picks`` rows from alpha's watchlist rows.
 
-    Rows without a ticker or a price are skipped (``entry_price`` is required). ``names`` maps a
-    symbol to its company name; a symbol without one gets ``company_name`` None.
+    Rows without a ticker or a price are skipped (``entry_price`` is required), and so are rows
+    whose spread is above ``SPREAD_HARD_MAX``. Order: a chosen contract first, then liquid before
+    thin, then option score, then IV rank. ``names`` maps a symbol to its company name (None when
+    unknown); ``liquidity`` maps a symbol to ``{"spread": %, "volume": contracts}``.
     """
     names = names or {}
-    usable = [r for r in rows if r.get("ticker") and _number(r.get("price")) is not None]
+    liquidity = liquidity or {}
+
+    def liq(row: dict) -> dict:
+        return liquidity.get(str(row["ticker"]).upper(), {})
+
+    def too_wide(row: dict) -> bool:
+        spread = _number(liq(row).get("spread"))
+        return spread is not None and spread > SPREAD_HARD_MAX
+
+    usable = [
+        r
+        for r in rows
+        if r.get("ticker") and _number(r.get("price")) is not None and not too_wide(r)
+    ]
     usable.sort(
-        key=lambda r: (_number(r.get("option_score")) or 0, _number(r.get("iv_rank_1y")) or 0),
+        key=lambda r: (
+            _number(r.get("contract_strike")) is not None,
+            thin_reason(liq(r)) is None,
+            _number(r.get("option_score")) or 0,
+            _number(r.get("iv_rank_1y")) or 0,
+        ),
         reverse=True,
     )
     picks = []
@@ -149,7 +192,7 @@ def build_picks(
                 "entry_price": round(_number(row["price"]), 2),
                 "target_price": None,
                 "stop_loss": None,
-                "rationale": build_rationale(row),
+                "rationale": build_rationale(row, liq(row)),
                 "confidence": round(min(1.0, max(0.0, score / MAX_OPTION_SCORE)), 2),
                 "week_of": week_of,
                 **contract_fields(row, side),
@@ -188,6 +231,33 @@ def fetch_latest_watchlist(client: httpx.Client) -> tuple[str, list[dict]]:
     return day, rows.json()
 
 
+def fetch_liquidity(client: httpx.Client, day: str) -> dict[str, dict]:
+    """``{SYMBOL: {"spread": %, "volume": contracts}}`` from alpha's metrics for ``day``.
+
+    Best effort: any failure returns ``{}`` so picks are still published, just without the flag.
+    """
+    try:
+        resp = client.get(
+            f"{SUPABASE_URL}/rest/v1/daily_metrics",
+            headers=_headers(),
+            params={
+                "select": "ticker,bid_ask_spread_pct,option_volume",
+                "date": f"like.{day}*",
+            },
+        )
+        resp.raise_for_status()
+        return {
+            str(r["ticker"]).upper(): {
+                "spread": r.get("bid_ask_spread_pct"),
+                "volume": r.get("option_volume"),
+            }
+            for r in resp.json()
+        }
+    except Exception as exc:  # noqa: BLE001 - liquidity is a flag, never a reason to not publish
+        print(f"[INFO] no liquidity data, publishing without the thin-liquidity flag: {exc}")
+        return {}
+
+
 def existing_picks(client: httpx.Client, week_of: str) -> dict[str, str | None]:
     """``{symbol: company_name}`` already published for the week. ``strike`` and ``expiry`` are
     NULL, so the table's unique key cannot stop a re-run from adding duplicates; this check does."""
@@ -220,6 +290,47 @@ def backfill_names(
     return updated
 
 
+CONTRACT_COLUMNS = (
+    "strike",
+    "expiry",
+    "entry_price",
+    "target_price",
+    "stop_loss",
+    "delta",
+    "underlying_price",
+    "contract_note",
+)
+
+
+def without_contract(client: httpx.Client, week_of: str) -> set[str]:
+    """Symbols already published this week with no strike (published before a contract existed)."""
+    resp = client.get(
+        f"{SUPABASE_URL}/rest/v1/weekly_picks",
+        headers=_headers(),
+        params={"select": "symbol", "week_of": f"eq.{week_of}", "strike": "is.null"},
+    )
+    resp.raise_for_status()
+    return {str(r["symbol"]).upper() for r in resp.json()}
+
+
+def backfill_contracts(client: httpx.Client, week_of: str, picks: list[dict]) -> int:
+    """Add the chosen contract to this week's picks that have none. Never changes a set strike."""
+    empty = without_contract(client, week_of)
+    updated = 0
+    for pick in picks:
+        if pick["symbol"] not in empty or pick.get("strike") is None:
+            continue
+        resp = client.patch(
+            f"{SUPABASE_URL}/rest/v1/weekly_picks",
+            headers={**_headers(), "Content-Type": "application/json"},
+            params={"symbol": f"eq.{pick['symbol']}", "week_of": f"eq.{week_of}", "strike": "is.null"},
+            json={k: pick.get(k) for k in CONTRACT_COLUMNS},
+        )
+        resp.raise_for_status()
+        updated += 1
+    return updated
+
+
 def main() -> None:
     if not SUPABASE_URL or not SUPABASE_KEY:
         print("✗ SUPABASE_URL and SUPABASE_KEY must be set")
@@ -231,7 +342,7 @@ def main() -> None:
     with httpx.Client(timeout=15) as client:
         day, rows = fetch_latest_watchlist(client)
         check_fresh(day, today)
-        picks = build_picks(rows, week_of)
+        picks = build_picks(rows, week_of, liquidity=fetch_liquidity(client, day))
         names = lookup_company_names([p["symbol"] for p in picks])
         for pick in picks:
             pick["company_name"] = names.get(pick["symbol"])
@@ -244,6 +355,9 @@ def main() -> None:
         filled = backfill_names(client, week_of, have, names)
         if filled:
             print(f"  ✎ added a company name to {filled} existing picks")
+        added = backfill_contracts(client, week_of, picks)
+        if added:
+            print(f"  ✎ added a contract to {added} existing picks")
         new = [p for p in picks if p["symbol"] not in have]
         for i, pick in enumerate(picks, 1):
             mark = "already published" if pick["symbol"] in have else "new"

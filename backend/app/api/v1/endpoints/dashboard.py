@@ -43,7 +43,7 @@ async def summary(
     buying_power = round(max(0.0, account.equity - committed), 2)
     state = account.regime.state
 
-    all_picks, picks_week = await ctx.repo.list_picks(limit=20)
+    all_picks, picks_week = await ctx.repo.list_picks(limit=50)
     picks = rank_picks(all_picks)[:TOP_N]
     return {
         "success": True,

@@ -31,7 +31,7 @@ StrideAlytics centers around executable business rules that enforce safe stock a
 - **Conservative/Base Layer**
   - Core account protection.
   - Primary focus is low drawdown, defined risk, and capital preservation.
-  - Typical trade profile: delta 0.10–0.18, DTE 45–60, IV Rank > 30, market cap > $10B, margin < 40%.
+  - Typical trade profile: delta 0.10–0.18, DTE 45–60 preferred (28–65 allowed when no contract passes in 45–60), IV Rank > 30, market cap > $10B, margin < 40%.
 - **Growth Layer**
   - Discretionary alpha capture.
   - Built with higher allocation tolerance and more aggressive entry criteria.
