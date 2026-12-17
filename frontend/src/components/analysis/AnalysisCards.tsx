@@ -157,7 +157,7 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
           {[["SMA 20", m.sma_20], ["SMA 50", m.sma_50], ["SMA 200", m.sma_200],
             ["EMA 20", m.ema_20], ["EMA 50", m.ema_50], ["EMA 200", m.ema_200]].map(([label, v]) => (
             <div key={label as string} className="flex justify-between py-0.5 border-b border-slate-100">
-              <span className="text-slate-500">{label as string}</span>
+              <span className="text-slate-900">{label as string}</span>
               {maAvg(v as number | null)}
             </div>
           ))}
@@ -169,7 +169,7 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
         <p className="mb-1 text-xs font-medium text-slate-500 uppercase tracking-wide">Momentum</p>
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-slate-500">RSI 14</span>
+            <span className="text-slate-900">RSI 14</span>
             <div className="flex items-center gap-2">
               {rsi !== null && <MiniBar value={rsi} lowEnd={30} highEnd={70} />}
               <span className={classNames("text-right", rsiColor)}>
@@ -178,7 +178,7 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
             </div>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-500">MACD / signal</span>
+            <span className="text-slate-900">MACD / signal</span>
             {t.macd ? (
               <span className={t.macd.line >= 0 ? "text-green-700" : "text-red-600"}>
                 {num(t.macd.line)} / {num(t.macd.signal)}
@@ -186,7 +186,7 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
             ) : <span>{DASH}</span>}
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-500">ADX 14</span>
+            <span className="text-slate-900">ADX 14</span>
             <span className={t.adx_14 !== null && t.adx_14 >= 25 ? "text-amber-700 font-medium" : ""}>
               {num(t.adx_14, 1)}{t.adx_14 !== null && t.adx_14 >= 25 ? " (strong)" : ""}
             </span>
@@ -199,18 +199,18 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
         <p className="mb-1 text-xs font-medium text-slate-500 uppercase tracking-wide">Volatility &amp; bands</p>
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-slate-500">Bollinger position</span>
+            <span className="text-slate-900">Bollinger position</span>
             <div className="flex items-center gap-2">
               {boll !== null && <MiniBar value={Math.min(1, Math.max(0, boll))} min={0} max={1} lowEnd={0.2} highEnd={0.8} />}
               <span className="text-right">{bollLabel}</span>
             </div>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-500">ATR 14</span>
+            <span className="text-slate-900">ATR 14</span>
             <span>{t.atr_14 === null ? DASH : `${num(t.atr_14)} (${num(t.atr_percent, 1)}%)`}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-500">30-day vol</span>
+            <span className="text-slate-900">30-day vol</span>
             <span>{t.realized_vol_30d === null ? DASH : `${(t.realized_vol_30d * 100).toFixed(1)}%`}</span>
           </div>
         </div>
