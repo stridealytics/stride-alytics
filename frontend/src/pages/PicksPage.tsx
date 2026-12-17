@@ -31,9 +31,18 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
     <Card
       title={`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}`}
       subtitle={
-        [pick.company_name, pick.expiry ? `Expires ${pick.expiry}${days ? ` (${days} days)` : ""}` : null]
-          .filter(Boolean)
-          .join(" · ") || undefined
+        <span>
+          {pick.company_name ? (
+            <Link to={`/analyze/${pick.symbol}`} className="text-indigo-600 hover:underline">
+              {pick.company_name}
+            </Link>
+          ) : (
+            <Link to={`/analyze/${pick.symbol}`} className="text-indigo-600 hover:underline">
+              {pick.symbol}
+            </Link>
+          )}
+          {pick.expiry && ` · Expires ${pick.expiry}${days ? ` (${days} days)` : ""}`}
+        </span>
       }
       actions={<Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>}
     >
@@ -71,12 +80,6 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
             : " · Quoted when the list was built"}
         </p>
       )}
-      <Link
-        to={`/analyze/${pick.symbol}`}
-        className="mt-2 inline-block text-xs text-indigo-600 hover:underline"
-      >
-        View {pick.symbol} analysis →
-      </Link>
       {!exits && <p className="mt-2 text-xs text-gray-500">{note}</p>}
       <div className="mt-3">
         <Button
