@@ -75,7 +75,7 @@ def test_nan_and_nat_become_null_not_strings() -> None:
 
 
 def _weekly(df: pd.DataFrame) -> pd.DataFrame:
-    return df[df["Option Score"] >= 6].assign(Date=pd.Timestamp("2026-12-01"))
+    return df[df["Option Score"] >= 5].assign(Date=pd.Timestamp("2026-12-01"))
 
 
 def test_first_write_inserts_everything_and_deletes_nothing(fake_client: FakeSupabase) -> None:
