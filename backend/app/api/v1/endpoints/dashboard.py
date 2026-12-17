@@ -16,7 +16,8 @@ from app.services.trading import load_account
 
 router = APIRouter()
 
-TOP_N = 10
+TOP_N_PICKS = 10
+TOP_N_SUMMARY = 3
 
 
 @router.get("/summary")
@@ -44,7 +45,7 @@ async def summary(
     state = account.regime.state
 
     all_picks, picks_week = await ctx.repo.list_picks(limit=50)
-    picks = rank_picks(all_picks)[:TOP_N]
+    picks = rank_picks(all_picks)[:TOP_N_PICKS]
     return {
         "success": True,
         "data": {
@@ -65,9 +66,9 @@ async def summary(
             "alerts": {
                 "summary": summarize(alerts),
                 "unacknowledged_critical": unacknowledged,
-                "top": [d for d in dicts if rank(d["severity"]) >= 1][:TOP_N],
+                "top": [d for d in dicts if rank(d["severity"]) >= 1][:TOP_N_SUMMARY],
             },
-            "holdings": [d for d in dicts][:TOP_N],
+            "holdings": [d for d in dicts][:TOP_N_SUMMARY],
             "picks": {"week_of": picks_week, "top": picks},
             "regime": {
                 "score": account.regime.score,
