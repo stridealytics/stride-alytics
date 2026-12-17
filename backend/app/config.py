@@ -46,7 +46,11 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "*"
 
     # `.env.local` can safely override machine-specific settings without changing `.env`.
-    model_config = {"env_file": (".env", ".env.local"), "env_file_encoding": "utf-8"}
+    model_config = {
+        "env_file": (".env", ".env.local"),
+        "env_file_encoding": "utf-8",
+        "extra": "ignore",
+    }
 
 
 settings = Settings()
