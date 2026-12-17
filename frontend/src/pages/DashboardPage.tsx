@@ -7,6 +7,12 @@ import { useDashboardSummary } from "../hooks/queries";
 import { fmtSignedUsd, fmtUsd, pnlClass } from "../utils";
 import type { RegimeState, Severity } from "../types";
 
+function pickBadgeTone(confidence: number): "green" | "yellow" | "gray" {
+  if (confidence >= 0.8) return "green";
+  if (confidence >= 0.65) return "yellow";
+  return "gray";
+}
+
 const REGIME_TONE: Record<RegimeState, "red" | "blue" | "green" | "gray"> = {
   DEFENSIVE: "red",
   NORMAL: "blue",
@@ -96,7 +102,7 @@ export function DashboardPage() {
                           </span>
                         )}
                       </span>
-                      <Badge tone="indigo">{Math.round(p.confidence * 100)}%</Badge>
+                      <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>
                     </div>
                   ))}
                 </div>
