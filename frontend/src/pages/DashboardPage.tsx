@@ -4,14 +4,8 @@ import { GateBanner } from "../components/gate";
 import { Badge, Card, PageHeader, SeverityBadge } from "../components/ui";
 import { CompanyName } from "../components/ui/CompanyName";
 import { useDashboardSummary } from "../hooks/queries";
-import { fmtSignedUsd, fmtUsd, pnlClass } from "../utils";
+import { fmtSignedUsd, fmtUsd, pickBadgeTone, pnlClass } from "../utils";
 import type { RegimeState, Severity } from "../types";
-
-function pickBadgeTone(confidence: number): "green" | "yellow" | "gray" {
-  if (confidence >= 0.8) return "green";
-  if (confidence >= 0.65) return "yellow";
-  return "gray";
-}
 
 const REGIME_TONE: Record<RegimeState, "red" | "blue" | "green" | "gray"> = {
   DEFENSIVE: "red",
