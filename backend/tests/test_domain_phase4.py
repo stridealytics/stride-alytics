@@ -124,8 +124,9 @@ def test_pick_ev_and_ranking() -> None:
             {**base, "symbol": "HIGH", "confidence": 0.8},
         ]
     )
-    assert [p["symbol"] for p in ranked] == ["HIGH", "LOW", "NOEV"]
-    assert ranked[0]["ev"] == 100.0 and ranked[2]["ev"] is None
+    # confidence-first: NOEV(0.99) > HIGH(0.8) > LOW(0.5), EV is tiebreaker only
+    assert [p["symbol"] for p in ranked] == ["NOEV", "HIGH", "LOW"]
+    assert ranked[0]["ev"] is None and ranked[1]["ev"] == 100.0
 
 
 def test_calibration_groups_by_layer() -> None:
