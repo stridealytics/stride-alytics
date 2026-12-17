@@ -71,7 +71,6 @@ export function Header({ onMenu }: { onMenu: () => void }) {
       cancelled = true;
       clearInterval(id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // "Last:" is the time of the last successful request, so a failed one leaves it unchanged.
