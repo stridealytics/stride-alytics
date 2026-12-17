@@ -235,6 +235,11 @@ export const logsApi = {
 // (see docs/TECHNICAL/RULES/api-flow/API-FLOW.md — endpoint wrappers
 // must not own domain types).
 
+export const pipelineApi = {
+  trigger: (job: "alpha-daily" | "weekly-picks") =>
+    client.post<{ success: boolean; data: { job: string; status: string } }>(`/pipeline/trigger/${job}`).then((r) => r.data),
+};
+
 export const marketApi = {
   /** Returns the full ``TickerPayload`` envelope from ``/market/tickers``. */
   tickers: (symbols?: readonly string[]) =>

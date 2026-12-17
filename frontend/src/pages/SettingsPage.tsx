@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { RuleThresholds } from "../components/settings/RuleThresholds";
 import { Button, Card, Input, PageHeader } from "../components/ui";
-import { useScreenerLimits, useSettings, useUpdateSettings } from "../hooks/queries";
+import { useScreenerLimits, useSettings, useTriggerPipeline, useUpdateSettings } from "../hooks/queries";
 import { useAuthStore } from "../store";
 import type { BandCaps, RegimeWeights } from "../types";
 import { BANDS, WEIGHTS, toForm, validateForm, type SettingsForm } from "../utils/settingsForm";
@@ -13,6 +13,8 @@ export function SettingsPage() {
   const limits = useScreenerLimits();
   const settings = useSettings();
   const update = useUpdateSettings();
+  const trigger = useTriggerPipeline();
+  const [lastTriggered, setLastTriggered] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState<SettingsForm | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -172,6 +174,57 @@ export function SettingsPage() {
       </form>
 
       <RuleThresholds />
+
+      <Card
+        title="Pipeline"
+        subtitle="Manually trigger production jobs. Each button fires a GitHub Actions workflow and returns immediately — check the Actions tab to follow progress."
+      >
+        <div className="space-y-3">
+          {[
+            {
+              job: "alpha-daily" as const,
+              label: "Run Alpha Daily",
+              description: "Fetches market data Mon–Fri and updates the weekly watchlist.",
+            },
+            {
+              job: "weekly-picks" as const,
+              label: "Generate Weekly Picks",
+              description: "Publishes this week's picks from the latest watchlist.",
+            },
+          ].map(({ job, label, description }) => (
+            <div key={job} className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-gray-900">{label}</p>
+                <p className="text-xs text-gray-500">{description}</p>
+                {lastTriggered[job] && (
+                  <p className="text-xs text-green-700 mt-0.5">Triggered at {lastTriggered[job]}</p>
+                )}
+                {trigger.error && trigger.variables === job && (
+                  <p role="alert" className="text-xs text-red-600 mt-0.5">
+                    {(trigger.error as Error).message}
+                  </p>
+                )}
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={trigger.isPending && trigger.variables === job}
+                onClick={() =>
+                  trigger.mutate(job, {
+                    onSuccess: () =>
+                      setLastTriggered((prev) => ({
+                        ...prev,
+                        [job]: new Date().toLocaleTimeString(),
+                      })),
+                  })
+                }
+              >
+                Run now
+              </Button>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <Card title="Danger zone">
         <Button variant="danger" onClick={logout}>
