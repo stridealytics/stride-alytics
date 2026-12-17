@@ -103,8 +103,8 @@ export function AnalyzePage() {
               <DatesCard a={query.data} />
               <RegimeCard a={query.data} />
             </div>
-            <PortfolioCard a={query.data} />
           </div>
+          <PortfolioCard a={query.data} />
           <StrategyCard a={query.data} />
         </>
       )}
