@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # --- Notifications ---
     SLACK_WEBHOOK: str | None = None
 
+    # --- Pipeline triggers ---
+    # Fine-grained GitHub token with Actions read+write for stridealytics/stride-alytics.
+    GITHUB_DISPATCH_TOKEN: str | None = None
+
     # --- App ---
     # Defaults to production so dev-only shortcuts (dev auth tokens) are off
     # unless ENVIRONMENT=development is set explicitly (see .env.example).

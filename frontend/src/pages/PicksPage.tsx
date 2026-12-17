@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 import { Badge, Button, Card, PageHeader } from "../components/ui";
 import { GateResultPanel } from "../components/gate";
 import { useGateCheck, usePicks } from "../hooks/queries";
@@ -27,11 +29,30 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
 
   return (
     <Card
-      title={`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}`}
+      title={
+        <span>
+          {`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}`}
+          {pick.underlying_price != null && (
+            <span className="ml-3 text-sm font-normal text-gray-500">
+              <span className="text-amber-600 font-medium">${pick.underlying_price}</span>
+              {pick.delta != null && ` · Δ${Math.abs(pick.delta).toFixed(2)}`}
+            </span>
+          )}
+        </span>
+      }
       subtitle={
-        [pick.company_name, pick.expiry ? `Expires ${pick.expiry}${days ? ` (${days} days)` : ""}` : null]
-          .filter(Boolean)
-          .join(" · ") || undefined
+        <span>
+          {pick.company_name ? (
+            <Link to={`/analyze/${pick.symbol}`} className="text-indigo-600 hover:underline">
+              {pick.company_name}
+            </Link>
+          ) : (
+            <Link to={`/analyze/${pick.symbol}`} className="text-indigo-600 hover:underline">
+              {pick.symbol}
+            </Link>
+          )}
+          {pick.expiry && ` · Expires ${pick.expiry}${days ? ` (${days} days)` : ""}`}
+        </span>
       }
       actions={<Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>}
     >
@@ -60,15 +81,15 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           </>
         )}
       </dl>
-      {contract && pick.underlying_price != null && (
-        <p className="mt-2 text-xs text-gray-500">
-          Share price {pick.underlying_price}
-          {pick.delta != null && ` · Delta ${Math.abs(pick.delta).toFixed(2)}`}
-          {" · Quoted when the list was built; check the current price."}
-        </p>
-      )}
       {!exits && <p className="mt-2 text-xs text-gray-500">{note}</p>}
-      <div className="mt-3">
+      <div className="mt-3 flex items-center justify-between gap-4">
+        {pick.generated_at ? (
+          <p className="text-xs text-gray-400">
+            Quoted {new Date(pick.generated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+          </p>
+        ) : (
+          <span />
+        )}
         <Button
           size="sm"
           variant="secondary"

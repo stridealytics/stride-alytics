@@ -15,7 +15,7 @@ import { TickerSearch } from "../components/search/TickerSearch";
 import { Button } from "../components/ui";
 import { useTickerAnalysis } from "../hooks/queries";
 import type { TickerAnalysis } from "../types";
-import { fmtCompactUsd, fmtDay } from "../utils";
+import { fmtCompactUsd } from "../utils";
 import { toSymbol } from "../utils/symbolSearch";
 
 function Quote({ a }: { a: TickerAnalysis }) {
@@ -37,7 +37,11 @@ function Quote({ a }: { a: TickerAnalysis }) {
               {change.toFixed(2)}%
             </span>
           )}{" "}
-          {data.as_of && <span className="text-xs text-slate-500">as of {fmtDay(data.as_of)}</span>}
+          {data.as_of && (
+            <span className="text-xs text-slate-500">
+              as of {new Date(data.as_of).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" })} ET
+            </span>
+          )}
         </p>
       </div>
       <AddToWatchlist symbol={a.symbol} />
@@ -97,10 +101,10 @@ export function AnalyzePage() {
             <div className="space-y-3">
               <RelativeStrengthCard a={query.data} />
               <DatesCard a={query.data} />
+              <RegimeCard a={query.data} />
             </div>
-            <PortfolioCard a={query.data} />
-            <RegimeCard a={query.data} />
           </div>
+          <PortfolioCard a={query.data} />
           <StrategyCard a={query.data} />
         </>
       )}

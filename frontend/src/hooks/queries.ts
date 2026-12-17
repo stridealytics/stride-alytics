@@ -22,6 +22,7 @@ import {
   watchlistApi,
   analysisApi,
   analyticsApi,
+  pipelineApi,
 } from "../api/endpoints";
 import { extractErrorMessage, withApiErrorLogging } from "../api/errors";
 import type {
@@ -447,3 +448,8 @@ export const useOptionChain = (symbol: string, expiry?: string) =>
 
 export const useCalibration = () =>
   useQuery({ queryKey: ["calibration"], queryFn: () => analyticsApi.calibration() });
+
+export const useTriggerPipeline = () =>
+  useMutation({
+    mutationFn: (job: "alpha-daily" | "weekly-picks") => pipelineApi.trigger(job),
+  });

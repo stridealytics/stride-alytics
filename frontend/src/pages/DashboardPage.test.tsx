@@ -43,8 +43,8 @@ describe("Home hub", () => {
     }
     const links = screen.getAllByRole("link", { name: /View full screen/ });
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
-      "/exit-alerts",
       "/picks",
+      "/exit-alerts",
       "/portfolio",
       "/strategy-matrix",
     ]);
