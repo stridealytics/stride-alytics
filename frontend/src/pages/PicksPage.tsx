@@ -64,7 +64,10 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
         <p className="mt-2 text-xs text-gray-500">
           Share price {pick.underlying_price}
           {pick.delta != null && ` · Delta ${Math.abs(pick.delta).toFixed(2)}`}
-          {" · Quoted when the list was built; check the current price."}
+          {pick.generated_at
+            ? ` · Quoted ${new Date(pick.generated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
+            : " · Quoted when the list was built"}
+          {" · check current price before trading."}
         </p>
       )}
       {!exits && <p className="mt-2 text-xs text-gray-500">{note}</p>}

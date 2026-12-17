@@ -89,6 +89,8 @@ export interface WeeklyPick {
   rationale: string;
   confidence: number;
   week_of: string;
+  /** ISO timestamp when the scheduler built this pick. */
+  generated_at?: string | null;
   /** Expected value per contract in dollars, from delta (else confidence) and target/stop; null if missing. */
   ev?: number | null;
 }
