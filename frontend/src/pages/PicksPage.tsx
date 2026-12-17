@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 import { Badge, Button, Card, PageHeader } from "../components/ui";
 import { GateResultPanel } from "../components/gate";
 import { useGateCheck, usePicks } from "../hooks/queries";
@@ -70,6 +72,12 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           {" · check current price before trading."}
         </p>
       )}
+      <Link
+        to={`/analyze/${pick.symbol}`}
+        className="mt-2 inline-block text-xs text-indigo-600 hover:underline"
+      >
+        View {pick.symbol} analysis →
+      </Link>
       {!exits && <p className="mt-2 text-xs text-gray-500">{note}</p>}
       <div className="mt-3">
         <Button
