@@ -100,10 +100,12 @@ export function AnalyzePage() {
             <TechnicalsCard a={query.data} />
             <div className="space-y-3">
               <RelativeStrengthCard a={query.data} />
-              <DatesCard a={query.data} />
+              <div className="grid grid-cols-2 gap-3">
+                <DatesCard a={query.data} />
+                <RegimeCard a={query.data} />
+              </div>
             </div>
             <PortfolioCard a={query.data} />
-            <RegimeCard a={query.data} />
           </div>
           <StrategyCard a={query.data} />
         </>
