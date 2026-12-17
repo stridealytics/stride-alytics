@@ -91,6 +91,87 @@ def test_picks_carry_the_chosen_contract_and_exit_levels():
     assert set(with_one) == set(without)  # one bulk insert needs the same keys on every row
 
 
+def test_picks_rank_a_contract_first_then_liquid_and_drop_very_wide_spreads():
+    import generate_picks as gp
+
+    contract = {"contract_note": None, "contract_strike": 90, "contract_expiry": "2027-01-15",
+                "contract_credit": 1.0, "contract_delta": -0.14}
+    blank = {"contract_note": "No expiry 28 to 65 days out.", "contract_strike": None}
+    rows = [
+        {"ticker": "HIGHNOCONTRACT", "price": 100, "option_score": 9, **blank},
+        {"ticker": "THIN", "price": 100, "option_score": 8, **contract},
+        {"ticker": "LIQUID", "price": 100, "option_score": 6, **contract},
+        {"ticker": "WIDE", "price": 100, "option_score": 9, **contract},
+        {"ticker": "UNKNOWN", "price": 100, "option_score": 7, **contract},
+    ]
+    liquidity = {
+        "THIN": {"spread": 12, "volume": 5000},
+        "LIQUID": {"spread": 4, "volume": 9000},
+        "WIDE": {"spread": 16, "volume": 9000},
+        "HIGHNOCONTRACT": {"spread": 3, "volume": 9000},
+    }
+    picks = gp.build_picks(rows, "2026-12-14", liquidity=liquidity)
+    # WIDE (16%) is dropped; UNKNOWN has no metrics, so it is kept and counts as liquid
+    assert [p["symbol"] for p in picks] == ["UNKNOWN", "LIQUID", "THIN", "HIGHNOCONTRACT"]
+    by_symbol = {p["symbol"]: p for p in picks}
+    assert "thin liquidity (spread 12%)" in by_symbol["THIN"]["rationale"]
+    assert "thin liquidity" not in by_symbol["LIQUID"]["rationale"]
+    assert "thin liquidity" not in by_symbol["UNKNOWN"]["rationale"]
+
+
+def test_low_volume_alone_marks_a_pick_thin():
+    import generate_picks as gp
+
+    assert gp.thin_reason({"spread": 5, "volume": 900}) == "volume 900"
+    assert gp.thin_reason({"spread": 5, "volume": 9000}) is None
+    assert gp.thin_reason(None) is None
+
+
+def test_a_missing_liquidity_lookup_never_blocks_publishing():
+    import generate_picks as gp
+
+    class Failing:
+        def get(self, *args, **kwargs):
+            raise RuntimeError("down")
+
+    assert gp.fetch_liquidity(Failing(), "2026-12-14") == {}
+
+
+def test_contracts_are_added_only_to_picks_that_have_none():
+    import generate_picks as gp
+
+    calls = []
+
+    class Resp:
+        def __init__(self, data=None):
+            self._data = data or []
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._data
+
+    class Client:
+        def get(self, url, **kwargs):
+            return Resp([{"symbol": "AAA"}, {"symbol": "BBB"}])
+
+        def patch(self, url, **kwargs):
+            calls.append(kwargs)
+            return Resp()
+
+    picks = [
+        {"symbol": "AAA", "strike": 90, "expiry": "2027-01-15", "entry_price": 1.0,
+         "target_price": 0.5, "stop_loss": 2.0, "delta": -0.14, "underlying_price": 100,
+         "contract_note": None},
+        {"symbol": "BBB", "strike": None},  # still no contract: nothing to add
+        {"symbol": "CCC", "strike": 50},  # already has a strike in the database or is new
+    ]
+    assert gp.backfill_contracts(Client(), "2026-12-14", picks) == 1
+    assert calls[0]["params"]["symbol"] == "eq.AAA" and calls[0]["params"]["strike"] == "is.null"
+    assert calls[0]["json"]["strike"] == 90
+
+
 def test_picks_carry_the_company_name_when_known():
     import generate_picks as gp
 

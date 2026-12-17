@@ -217,12 +217,13 @@ Picks tagged as premium selling get one short contract, using the Base layer:
 | Item | Rule |
 |------|------|
 | Contract | Short put ("Short Put / Bull Put Spread") or short call ("Bear Call Spread / Iron Condor") |
-| Delta and expiry | 0.10 to 0.18, 45 to 60 days; delta closest to 0.14 wins |
+| Delta and expiry | Delta 0.10 to 0.18. Expiry 45 to 60 days preferred; when no contract passes there, 28 to 65 days is allowed (monthly expiries are 28 to 35 days apart). Delta closest to 0.14 wins |
 | Liquidity | Bid/ask spread 10% or less, open interest 500 or more |
 | Entry | Credit at the mid price |
 | Target | Buy back at 50% of the credit |
 | Stop | Loss of 100% of the credit (buy back at twice the credit) |
 | Expected value | Chance of profit = 1 - delta |
+| Publishing | `generate_picks.py` publishes up to 30 picks: a chosen contract first, then liquid before thin, then option score, then IV rank. A spread above 15% is left out; above 10% or option volume under 2,000 is marked "thin liquidity" |
 
 Debit and neutral tags, stock picks, and tickers with no passing contract stay blank with a reason.
 A short call has no defined maximum loss; the stop does not protect against an overnight gap.

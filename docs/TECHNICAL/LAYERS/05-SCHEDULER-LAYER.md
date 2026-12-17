@@ -138,7 +138,7 @@ jobs:
 
 ### Generate Weekly Picks
 
-Current workflow: `.github/workflows/weekly.yml`. `generate_picks.py` copies alpha's latest `weekly_watchlist`, including the chosen contract, and sets the target at 50% of the credit and the stop at twice the credit. Symbols already published for the week are not rewritten. The sample below is the original design.
+Current workflow: `.github/workflows/weekly.yml`. `generate_picks.py` copies alpha's latest `weekly_watchlist`, including the chosen contract, and sets the target at 50% of the credit and the stop at twice the credit. It publishes up to 30 picks (`PICKS_LIMIT`), ranks a chosen contract first and liquid before thin, drops a spread above 15% and marks a spread above 10% or volume under 2,000 as thin liquidity. Symbols already published for the week are not rewritten, except that a pick published without a contract gets the chosen one added. The sample below is the original design.
 
 ```yaml
 # .github/workflows/generate-weekly-picks.yml
