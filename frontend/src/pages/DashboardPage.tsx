@@ -4,7 +4,7 @@ import { GateBanner } from "../components/gate";
 import { Badge, Card, PageHeader, SeverityBadge } from "../components/ui";
 import { CompanyName } from "../components/ui/CompanyName";
 import { useDashboardSummary } from "../hooks/queries";
-import { fmtSignedUsd, fmtUsd, pnlClass } from "../utils";
+import { fmtSignedUsd, fmtUsd, pickBadgeTone, pnlClass } from "../utils";
 import type { RegimeState, Severity } from "../types";
 
 const REGIME_TONE: Record<RegimeState, "red" | "blue" | "green" | "gray"> = {
@@ -96,7 +96,7 @@ export function DashboardPage() {
                           </span>
                         )}
                       </span>
-                      <Badge tone="indigo">{Math.round(p.confidence * 100)}%</Badge>
+                      <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>
                     </div>
                   ))}
                 </div>

@@ -2,7 +2,7 @@ import { Badge, Button, Card, PageHeader } from "../components/ui";
 import { GateResultPanel } from "../components/gate";
 import { useGateCheck, usePicks } from "../hooks/queries";
 import type { WeeklyPick } from "../types";
-import { fmtUsd } from "../utils";
+import { fmtUsd, pickBadgeTone } from "../utils";
 
 /** Whole days from today to an ISO date, or null when the date is missing, invalid or past. */
 function daysUntil(iso: string | null | undefined): number | null {
@@ -33,7 +33,7 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           .filter(Boolean)
           .join(" · ") || undefined
       }
-      actions={<Badge tone="indigo">{Math.round(pick.confidence * 100)}% confidence</Badge>}
+      actions={<Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>}
     >
       <p className="text-sm text-gray-700">{pick.rationale}</p>
       <dl className="mt-3 grid grid-cols-4 gap-2 text-sm">
