@@ -34,7 +34,7 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           {`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}`}
           {pick.underlying_price != null && (
             <span className="ml-3 text-sm font-normal text-gray-500">
-              <span className="text-slate-700 font-medium">${pick.underlying_price}</span>
+              <span className="text-amber-600 font-medium">${pick.underlying_price}</span>
               {pick.delta != null && ` · Δ${Math.abs(pick.delta).toFixed(2)}`}
             </span>
           )}
