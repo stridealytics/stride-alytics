@@ -29,7 +29,17 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
 
   return (
     <Card
-      title={`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}`}
+      title={
+        <span>
+          {`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}`}
+          {pick.underlying_price != null && (
+            <span className="ml-3 text-sm font-normal text-gray-500">
+              ${pick.underlying_price}
+              {pick.delta != null && ` · Δ${Math.abs(pick.delta).toFixed(2)}`}
+            </span>
+          )}
+        </span>
+      }
       subtitle={
         <span>
           {pick.company_name ? (
@@ -42,8 +52,6 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
             </Link>
           )}
           {pick.expiry && ` · Expires ${pick.expiry}${days ? ` (${days} days)` : ""}`}
-          {pick.underlying_price != null && ` · Share price ${pick.underlying_price}`}
-          {pick.delta != null && ` · Delta ${Math.abs(pick.delta).toFixed(2)}`}
         </span>
       }
       actions={<Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>}
