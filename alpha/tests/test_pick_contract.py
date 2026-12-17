@@ -74,9 +74,12 @@ def _one_expiry_chain(options, rows_by_expiry):
 
 
 def test_a_30_day_expiry_is_used_when_nothing_is_in_45_to_60(monkeypatch):
-    ticker = _one_expiry_chain(("2027-01-15", "2027-04-16"), {
-        "2027-01-15": [[92, 1.38, 1.42, 900, 0.30]],
-    })
+    ticker = _one_expiry_chain(
+        ("2027-01-15", "2027-04-16"),
+        {
+            "2027-01-15": [[92, 1.38, 1.42, 900, 0.30]],
+        },
+    )
     monkeypatch.setattr(pc.yf, "Ticker", ticker)
     # 2027-01-15 is 30 days out from 2026-12-16; 2027-04-16 is beyond the window
     got = pc.choose("AAA", 100, "Short Put / Bull Put Spread", today=date(2026, 12, 16))
