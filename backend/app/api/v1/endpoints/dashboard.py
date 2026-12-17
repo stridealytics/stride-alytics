@@ -16,7 +16,7 @@ from app.services.trading import load_account
 
 router = APIRouter()
 
-TOP_N = 3
+TOP_N = 10
 
 
 @router.get("/summary")
