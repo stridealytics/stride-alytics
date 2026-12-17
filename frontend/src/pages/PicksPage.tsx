@@ -42,19 +42,12 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
             </Link>
           )}
           {pick.expiry && ` · Expires ${pick.expiry}${days ? ` (${days} days)` : ""}`}
+          {pick.underlying_price != null && ` · Share price ${pick.underlying_price}`}
+          {pick.delta != null && ` · Delta ${Math.abs(pick.delta).toFixed(2)}`}
         </span>
       }
       actions={<Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>}
     >
-      {contract && pick.underlying_price != null && (
-        <p className="mb-3 text-xs text-gray-500">
-          Share price {pick.underlying_price}
-          {pick.delta != null && ` · Delta ${Math.abs(pick.delta).toFixed(2)}`}
-          {pick.generated_at
-            ? ` · Quoted ${new Date(pick.generated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
-            : " · Quoted when the list was built"}
-        </p>
-      )}
       <p className="text-sm text-gray-700">{pick.rationale}</p>
       <dl className="mt-3 grid grid-cols-4 gap-2 text-sm">
         <div>
@@ -81,7 +74,14 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
         )}
       </dl>
       {!exits && <p className="mt-2 text-xs text-gray-500">{note}</p>}
-      <div className="mt-3">
+      <div className="mt-3 flex items-center justify-between gap-4">
+        {pick.generated_at ? (
+          <p className="text-xs text-gray-400">
+            Quoted {new Date(pick.generated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+          </p>
+        ) : (
+          <span />
+        )}
         <Button
           size="sm"
           variant="secondary"
