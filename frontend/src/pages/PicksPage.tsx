@@ -69,7 +69,6 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           {pick.generated_at
             ? ` · Quoted ${new Date(pick.generated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
             : " · Quoted when the list was built"}
-          {" · check current price before trading."}
         </p>
       )}
       <Link
