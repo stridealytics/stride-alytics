@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock, Menu, RefreshCw, Download } from "lucide-react";
 import toast from "react-hot-toast";
 import { classNames } from "../../utils";
@@ -52,27 +52,24 @@ export function Header({ onMenu }: { onMenu: () => void }) {
   const [lastRefreshed, setLastRefreshed] = useState<string>("Initializing...");
   const [isFallback, setIsFallback] = useState(false);
   const [isStale, setIsStale] = useState(false);
-  const refreshCounterRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    // Capture the current value into a local — the ref itself can change
-    // between now and cleanup, and we want to clear exactly the interval
-    // we own.
-    const interval = refreshCounterRef.current;
+    let cancelled = false;
 
-    // Start polling on mount
-    tickerService.startPolling((data) => {
+    const refresh = async () => {
+      const data = await tickerService.fetchAllTickers();
+      if (cancelled) return;
       setTickers(TICKERS.map((sym) => data.find((d) => d.symbol === sym) || null));
       setIsFallback(tickerService.lastSource === "fallback");
       updateRefreshTimestamp();
-    });
+    };
+
+    refresh();
+    const id = setInterval(refresh, 30_000);
 
     return () => {
-      // Cleanup on unmount
-      tickerService.stopPolling();
-      if (interval) {
-        clearInterval(interval);
-      }
+      cancelled = true;
+      clearInterval(id);
     };
   }, []);
 

@@ -103,7 +103,7 @@ def weekly_watchlist(df: pd.DataFrame) -> pd.DataFrame:
         )
 
     weekly = df[
-        (df["Option Score"] >= 6) & (df["Next Earnings Date"] > today + pd.Timedelta(days=14))
+        (df["Option Score"] >= 5) & (df["Next Earnings Date"] > today + pd.Timedelta(days=14))
     ].copy()
 
     if weekly.empty:
