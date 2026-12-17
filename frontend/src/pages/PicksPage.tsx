@@ -46,6 +46,15 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
       }
       actions={<Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>}
     >
+      {contract && pick.underlying_price != null && (
+        <p className="mb-3 text-xs text-gray-500">
+          Share price {pick.underlying_price}
+          {pick.delta != null && ` · Delta ${Math.abs(pick.delta).toFixed(2)}`}
+          {pick.generated_at
+            ? ` · Quoted ${new Date(pick.generated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
+            : " · Quoted when the list was built"}
+        </p>
+      )}
       <p className="text-sm text-gray-700">{pick.rationale}</p>
       <dl className="mt-3 grid grid-cols-4 gap-2 text-sm">
         <div>
@@ -71,15 +80,6 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           </>
         )}
       </dl>
-      {contract && pick.underlying_price != null && (
-        <p className="mt-2 text-xs text-gray-500">
-          Share price {pick.underlying_price}
-          {pick.delta != null && ` · Delta ${Math.abs(pick.delta).toFixed(2)}`}
-          {pick.generated_at
-            ? ` · Quoted ${new Date(pick.generated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
-            : " · Quoted when the list was built"}
-        </p>
-      )}
       {!exits && <p className="mt-2 text-xs text-gray-500">{note}</p>}
       <div className="mt-3">
         <Button
