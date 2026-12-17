@@ -39,7 +39,7 @@ function Quote({ a }: { a: TickerAnalysis }) {
           )}{" "}
           {data.as_of && (
             <span className="text-xs text-slate-500">
-              as of {new Date(data.as_of).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+              as of {new Date(data.as_of).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" })} ET
             </span>
           )}
         </p>
