@@ -76,6 +76,34 @@ export function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card
+              title="Top Weekly Picks"
+              subtitle={d.picks.week_of ? `Week of ${d.picks.week_of}` : undefined}
+              actions={<FullScreenLink to="/picks" />}
+            >
+              {d.picks.top.length === 0 ? (
+                <p className="text-sm text-gray-500">No picks yet. They are generated weekly.</p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {d.picks.top.map((p) => (
+                    <li key={p.id} className="flex items-center justify-between">
+                      <span className="min-w-0">
+                        <strong>{p.symbol}</strong> {p.side.toUpperCase()}
+                        {p.strike ? ` ${p.strike}` : ""}
+                        {p.expiry ? ` · ${p.expiry}` : ""}
+                        {p.company_name && (
+                          <span className="block truncate text-xs text-gray-600">
+                            {p.company_name}
+                          </span>
+                        )}
+                      </span>
+                      <Badge tone="indigo">{Math.round(p.confidence * 100)}%</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
             <Card title="Exit Alerts & Recommendations" actions={<FullScreenLink to="/exit-alerts" />}>
               <div className="flex flex-wrap gap-2 mb-3">
                 {SEVERITIES.map((s) => (
@@ -100,34 +128,6 @@ export function DashboardPage() {
                         <strong>{a.symbol}</strong> — {a.reasons[0]?.message}
                         <CompanyName symbol={a.symbol} />
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            <Card
-              title="Top Weekly Picks"
-              subtitle={d.picks.week_of ? `Week of ${d.picks.week_of}` : undefined}
-              actions={<FullScreenLink to="/picks" />}
-            >
-              {d.picks.top.length === 0 ? (
-                <p className="text-sm text-gray-500">No picks yet. They are generated weekly.</p>
-              ) : (
-                <ul className="space-y-2 text-sm">
-                  {d.picks.top.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between">
-                      <span className="min-w-0">
-                        <strong>{p.symbol}</strong> {p.side.toUpperCase()}
-                        {p.strike ? ` ${p.strike}` : ""}
-                        {p.expiry ? ` · ${p.expiry}` : ""}
-                        {p.company_name && (
-                          <span className="block truncate text-xs text-gray-600">
-                            {p.company_name}
-                          </span>
-                        )}
-                      </span>
-                      <Badge tone="indigo">{Math.round(p.confidence * 100)}%</Badge>
                     </li>
                   ))}
                 </ul>
