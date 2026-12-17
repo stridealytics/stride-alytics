@@ -66,46 +66,52 @@ export function GateCard({ a }: { a: TickerAnalysis }) {
   }
 
   return (
-    <div role="status" className={classNames("space-y-1 rounded-lg border px-4 py-3 text-sm", tone)}>
-      <p className="text-base font-bold">{title}</p>
-      {downtrend && regime.spy_price !== null && regime.spy_ma200 !== null && (
-        <p>
-          SPY is at {regime.spy_price.toFixed(2)},{" "}
-          {Math.abs((regime.spy_price / regime.spy_ma200 - 1) * 100).toFixed(1)}% below its 200-day
-          average of {regime.spy_ma200.toFixed(2)}.
-        </p>
-      )}
-      {blocked.length > 0 && (
-        <ul className="list-disc pl-5">
-          {blocked
-            .filter((r) => !(downtrend && r.rule_id === "BR-010"))
-            .map((r) => (
-              <li key={r.rule_id}>{r.message}</li>
-            ))}
-        </ul>
-      )}
-      <p>
-        {gate.entry_status === "contract_check_required"
-          ? "Nothing is cleared until a specific contract passes the full gate."
-          : "This page is for review only."}
-      </p>
-      <details>
-        <summary className="cursor-pointer text-xs underline">Rule details</summary>
-        <ul className="mt-1 space-y-0.5 text-xs">
-          {[...blocked, ...unverified].map((r) => (
-            <li key={r.rule_id}>
-              <span className="font-mono">{r.rule_id}</span>: {r.message}
-            </li>
-          ))}
-          <li>
-            Passed:{" "}
-            {gate.rules
-              .filter((r) => r.status === "clear")
-              .map((r) => r.rule_id)
-              .join(", ") || "none"}
-          </li>
-        </ul>
-      </details>
+    <div role="status" className={classNames("rounded-lg border px-4 py-3 text-sm", tone)}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <p className="text-base font-bold">{title}</p>
+          {downtrend && regime.spy_price !== null && regime.spy_ma200 !== null && (
+            <p>
+              SPY is at {regime.spy_price.toFixed(2)},{" "}
+              {Math.abs((regime.spy_price / regime.spy_ma200 - 1) * 100).toFixed(1)}% below its 200-day
+              average of {regime.spy_ma200.toFixed(2)}.
+            </p>
+          )}
+          {blocked.length > 0 && (
+            <ul className="list-disc pl-5">
+              {blocked
+                .filter((r) => !(downtrend && r.rule_id === "BR-010"))
+                .map((r) => (
+                  <li key={r.rule_id}>{r.message}</li>
+                ))}
+            </ul>
+          )}
+        </div>
+        <div className="flex-shrink-0 text-right space-y-1">
+          <p className="text-xs opacity-75">
+            {gate.entry_status === "contract_check_required"
+              ? "No contract cleared yet."
+              : "Review only."}
+          </p>
+          <details className="text-left">
+            <summary className="cursor-pointer text-xs underline text-right list-none">Rule details</summary>
+            <ul className="mt-1 space-y-0.5 text-xs max-w-xs">
+              {[...blocked, ...unverified].map((r) => (
+                <li key={r.rule_id}>
+                  <span className="font-mono">{r.rule_id}</span>: {r.message}
+                </li>
+              ))}
+              <li>
+                Passed:{" "}
+                {gate.rules
+                  .filter((r) => r.status === "clear")
+                  .map((r) => r.rule_id)
+                  .join(", ") || "none"}
+              </li>
+            </ul>
+          </details>
+        </div>
+      </div>
     </div>
   );
 }
