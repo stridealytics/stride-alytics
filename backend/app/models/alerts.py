@@ -49,6 +49,8 @@ class WeeklyPick(Base):
     underlying_price: Mapped[float | None] = mapped_column(DECIMAL(10, 4), nullable=True)
     delta: Mapped[float | None] = mapped_column(DECIMAL(5, 4), nullable=True)
     contract_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Migration 020: GICS sector from the weekly_watchlist row (ticker_universe.sector).
+    sector: Mapped[str | None] = mapped_column(Text, nullable=True)
     rationale: Mapped[str] = mapped_column(Text, nullable=False)
     confidence: Mapped[float] = mapped_column(DECIMAL(3, 2), nullable=False)
     week_of: Mapped[date] = mapped_column(Date, nullable=False)

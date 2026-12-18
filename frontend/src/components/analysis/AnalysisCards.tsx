@@ -46,10 +46,16 @@ function Section({ title, data, children }: { title: ReactNode; data?: DataStatu
 }
 
 export function GateCard({ a }: { a: TickerAnalysis }) {
-  const { gate, regime } = a;
+  const { gate, regime, technicals } = a;
   const blocked = gate.rules.filter((r) => r.status === "blocked");
   const unverified = gate.rules.filter((r) => r.status === "not_evaluated" && r.message);
   const downtrend = blocked.some((r) => r.rule_id === "BR-010");
+  // Soft RSI warning for short-put strategies: overbought increases reversal risk
+  const rsiOverbought =
+    technicals.rsi_14 !== null &&
+    technicals.rsi_14 > 70 &&
+    gate.entry_status !== "paused" &&
+    a.recommendations.some((r) => /put/i.test(r.strategy));
 
   let title = "Market and ticker rules pass";
   let tone = "border-green-300 bg-green-50 text-green-900";
@@ -86,6 +92,12 @@ export function GateCard({ a }: { a: TickerAnalysis }) {
                   <li key={r.rule_id}>{r.message}</li>
                 ))}
             </ul>
+          )}
+          {rsiOverbought && (
+            <p className="mt-1 rounded bg-amber-50 border border-amber-200 px-2 py-1 text-amber-800 text-xs">
+              RSI {technicals.rsi_14!.toFixed(1)} — overbought. Short-put setups carry higher
+              reversal risk near resistance.
+            </p>
           )}
         </div>
         <div className="flex-shrink-0 text-right space-y-1">
@@ -402,6 +414,10 @@ export function StrategyCard({ a }: { a: TickerAnalysis }) {
 
 export function RegimeCard({ a }: { a: TickerAnalysis }) {
   const r = a.regime;
+  const spyGapPct =
+    r.spy_price !== null && r.spy_ma200 !== null
+      ? (r.spy_price / r.spy_ma200 - 1) * 100
+      : null;
   return (
     <Section title={TITLES.ANALYSIS.MARKET_REGIME} data={r.data}>
       <p>
@@ -409,6 +425,16 @@ export function RegimeCard({ a }: { a: TickerAnalysis }) {
         {r.score !== null && ` (score ${r.score})`}
       </p>
       <p>VIX {num(r.vix, 1)}</p>
+      {spyGapPct !== null && (
+        <p>
+          SPY {r.spy_price!.toFixed(2)} ·{" "}
+          <span className={spyGapPct >= 0 ? "text-green-700" : "text-red-600"}>
+            {spyGapPct >= 0 ? "+" : ""}
+            {spyGapPct.toFixed(1)}% vs 200-day MA
+          </span>{" "}
+          ({r.spy_ma200!.toFixed(2)})
+        </p>
+      )}
       {r.layer_split && (
         <p>
           Base/Growth split {r.layer_split.base}/{r.layer_split.growth}

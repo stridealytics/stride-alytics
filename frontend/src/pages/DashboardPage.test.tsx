@@ -94,6 +94,6 @@ describe("Home hub", () => {
     vi.mocked(dashboardApi.summary).mockRejectedValue(new Error("boom"));
     renderWithRouter(<DashboardPage />);
     expect(await screen.findByText(/Could not load your summary/)).toBeInTheDocument();
-    expect(await screen.findByText("Clear to trade")).toBeInTheDocument();
+    expect(await screen.findByText("Clear to Trade")).toBeInTheDocument();
   });
 });

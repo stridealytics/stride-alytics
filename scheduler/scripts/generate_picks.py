@@ -186,6 +186,7 @@ def build_picks(
             {
                 "symbol": symbol,
                 "company_name": names.get(symbol),
+                "sector": row.get("sector"),
                 "side": side,
                 "strike": None,
                 "expiry": None,
