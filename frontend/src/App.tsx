@@ -30,6 +30,8 @@ const SettingsPage = page(() => import("./pages/SettingsPage"), "SettingsPage");
 const SignalLogPage = page(() => import("./pages/SignalLogPage"), "SignalLogPage");
 const SizingPage = page(() => import("./pages/SizingPage"), "SizingPage");
 const StrategyMatrixPage = page(() => import("./pages/StrategyMatrixPage"), "StrategyMatrixPage");
+const StrategyGuidePage = page(() => import("./pages/StrategyGuidePage"), "StrategyGuidePage");
+const StrategyDetailPage = page(() => import("./pages/StrategyGuidePage"), "StrategyDetailPage");
 const WatchlistPage = page(() => import("./pages/WatchlistPage"), "WatchlistPage");
 
 const queryClient = new QueryClient({
@@ -101,6 +103,8 @@ export default function App() {
               <Route path="exit-alerts" element={<ExitAlertsPage />} />
               <Route path="active-holdings" element={<Navigate to="/portfolio" replace />} />
               <Route path="strategy-matrix" element={<StrategyMatrixPage />} />
+              <Route path="strategies" element={<StrategyGuidePage />} />
+              <Route path="strategies/:strategy" element={<StrategyDetailPage />} />
               <Route path="watchlist" element={<WatchlistPage />} />
               <Route path="option-chain" element={<OptionChainPage />} />
               <Route path="active-trades" element={<Navigate to="/portfolio" replace />} />
