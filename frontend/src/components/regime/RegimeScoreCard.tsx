@@ -1,4 +1,5 @@
 import { Badge, Card, Table } from "../ui";
+import { TITLES } from "../../constants/titles";
 import { useRegimeHistory, useRegimeScore } from "../../hooks/queries";
 import type { RegimeHistoryRow, RegimeState } from "../../types";
 
@@ -38,7 +39,7 @@ export function RegimeScoreCard() {
 
   return (
     <Card
-      title="Regime score"
+      title={TITLES.REGIME.REGIME_SCORE}
       subtitle="0–100 from trend, VIX and IV rank. DEFENSIVE below 40, NORMAL 40–70, GROWTH 70 and above."
     >
       {score.isLoading ? (

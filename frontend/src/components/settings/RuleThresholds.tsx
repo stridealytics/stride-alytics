@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { TITLES } from "../../constants/titles";
 import { useThresholdInfo, useUpdateSettings } from "../../hooks/queries";
 import {
   THRESHOLD_FIELDS,
@@ -31,7 +32,7 @@ export function RuleThresholds() {
 
   if (!info.data || !form) {
     return (
-      <Card title="Rule thresholds">
+      <Card title={TITLES.SETTINGS.RULE_THRESHOLDS}>
         <p className="text-sm text-gray-500">
           {info.isError ? "Could not load thresholds." : "Loading…"}
         </p>
@@ -60,7 +61,7 @@ export function RuleThresholds() {
   return (
     <form onSubmit={submit} aria-label="Rule thresholds" noValidate>
       <Card
-        title="Rule thresholds"
+        title={TITLES.SETTINGS.RULE_THRESHOLDS}
         subtitle="The limits the Do-Not-Trade gate, portfolio checks and exit alerts use. Defaults are the documented values."
       >
         <div className="space-y-5">

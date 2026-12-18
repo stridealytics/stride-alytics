@@ -59,11 +59,13 @@ def test_a_calm_position_is_normal_and_reports_its_numbers() -> None:
 @pytest.mark.parametrize(
     "days,severity,code",
     [
-        (30, "normal", None),
-        (8, "normal", None),
-        (7, "watch", "dte"),
-        (4, "watch", "dte"),
-        (3, "warning", "dte"),
+        (30, "normal", None),  # 30 > dte_watch (21) → no alert
+        (22, "normal", None),  # 22 > 21 → no alert
+        (21, "watch", "dte"),  # 21 == dte_watch → watch
+        (8, "watch", "dte"),  # 7 < 8 ≤ 21 → watch
+        (7, "warning", "dte"),  # 7 == dte_warning → warning
+        (4, "warning", "dte"),  # 4 < dte_warning (7) → warning
+        (3, "warning", "dte"),  # 3 < 7 → warning
         (0, "warning", "dte"),
         (-1, "critical", "expired"),
     ],

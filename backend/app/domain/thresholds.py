@@ -26,8 +26,8 @@ class Thresholds:
     max_sector_risk_pct: float = 25.0  # BR-080 (reported)
     max_net_delta_pct: float = 100.0  # BR-080 (reported)
     # Exit alerts
-    dte_watch: float = 7  # BR-050: days to expiry that start a Watch
-    dte_warning: float = 3  # BR-050: days to expiry that raise a Warning
+    dte_watch: float = 21  # BR-050: days to expiry that start a Watch (roll timing signal)
+    dte_warning: float = 7  # BR-050: days to expiry that raise a Warning
     delta_assignment: float = (
         0.70  # BR-052: |delta| of a short option counted as an assignment alarm
     )
@@ -49,7 +49,7 @@ BOUNDS: dict[str, tuple[float, float]] = {
     "max_capital_at_risk_pct": (5, 100),
     "max_sector_risk_pct": (5, 100),
     "max_net_delta_pct": (10, 300),
-    "dte_watch": (1, 45),
+    "dte_watch": (8, 60),
     "dte_warning": (0, 30),
     "delta_assignment": (0.3, 0.95),
 }

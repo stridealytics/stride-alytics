@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { extractErrorMessage, extractGateReasons } from "../../api/errors";
+import { TITLES } from "../../constants/titles";
 import { useAddTrade, useGateCheck, useSizing } from "../../hooks/queries";
 import { todayLocal } from "../../utils/date";
 import type { Band, Direction, Layer, TradeType } from "../../types";
@@ -66,7 +67,7 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
   };
 
   return (
-    <Card title="Add trade" subtitle="New entries must pass the Do-Not-Trade gate.">
+    <Card title={TITLES.PORTFOLIO.ADD_TRADE} subtitle="New entries must pass the Do-Not-Trade gate.">
       <form
         aria-label="Add trade"
         onSubmit={(e) => {

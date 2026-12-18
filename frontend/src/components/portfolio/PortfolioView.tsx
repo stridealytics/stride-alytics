@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { TITLES } from "../../constants/titles";
 import { useCreatePortfolio, usePortfolios, usePortfolioSummary } from "../../hooks/queries";
 import { fmtPct, fmtSignedUsd } from "../../utils";
 import { GateBanner } from "../gate";
@@ -67,7 +68,7 @@ export function PortfolioView() {
       </div>
 
       {selectedId && summary.data && (
-        <Card title="Summary" subtitle={summary.data.name}>
+        <Card title={TITLES.PORTFOLIO.SUMMARY} subtitle={summary.data.name}>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
             <Stat label="Total trades" value={summary.data.total_trades} />
             <Stat label="Open" value={summary.data.open_trades} />
@@ -121,7 +122,7 @@ function NewPortfolioCard() {
   const [description, setDescription] = useState("");
   const create = useCreatePortfolio();
   return (
-    <Card title="New portfolio">
+    <Card title={TITLES.PORTFOLIO.NEW_PORTFOLIO}>
       <form
         onSubmit={(e) => {
           e.preventDefault();

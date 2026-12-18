@@ -1,5 +1,6 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { TITLES } from "../../constants/titles";
 import { useRegimeHistory } from "../../hooks/queries";
 import { Card } from "../ui";
 
@@ -13,7 +14,7 @@ export function RegimeHistoryChart({ days = 60 }: { days?: number }) {
     .map((r) => ({ date: r.as_of, score: r.score as number, state: r.state }));
 
   return (
-    <Card title="Regime score history" subtitle={`Last ${days} days. Lines mark the 40 and 70 boundaries.`}>
+    <Card title={TITLES.REGIME.REGIME_SCORE_HISTORY} subtitle={`Last ${days} days. Lines mark the 40 and 70 boundaries.`}>
       {history.isLoading ? (
         <p className="text-sm text-gray-500">Loading history…</p>
       ) : history.isError ? (

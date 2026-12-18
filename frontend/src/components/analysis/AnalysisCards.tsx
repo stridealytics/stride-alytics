@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { TITLES } from "../../constants/titles";
 import type { DataStatus, TickerAnalysis } from "../../types";
 import { classNames, fmtDay, fmtUsd } from "../../utils";
 
@@ -45,10 +46,16 @@ function Section({ title, data, children }: { title: ReactNode; data?: DataStatu
 }
 
 export function GateCard({ a }: { a: TickerAnalysis }) {
-  const { gate, regime } = a;
+  const { gate, regime, technicals } = a;
   const blocked = gate.rules.filter((r) => r.status === "blocked");
   const unverified = gate.rules.filter((r) => r.status === "not_evaluated" && r.message);
   const downtrend = blocked.some((r) => r.rule_id === "BR-010");
+  // Soft RSI warning for short-put strategies: overbought increases reversal risk
+  const rsiOverbought =
+    technicals.rsi_14 !== null &&
+    technicals.rsi_14 > 70 &&
+    gate.entry_status !== "paused" &&
+    a.recommendations.some((r) => /put/i.test(r.strategy));
 
   let title = "Market and ticker rules pass";
   let tone = "border-green-300 bg-green-50 text-green-900";
@@ -85,6 +92,12 @@ export function GateCard({ a }: { a: TickerAnalysis }) {
                   <li key={r.rule_id}>{r.message}</li>
                 ))}
             </ul>
+          )}
+          {rsiOverbought && (
+            <p className="mt-1 rounded bg-amber-50 border border-amber-200 px-2 py-1 text-amber-800 text-xs">
+              RSI {technicals.rsi_14!.toFixed(1)} — overbought. Short-put setups carry higher
+              reversal risk near resistance.
+            </p>
           )}
         </div>
         <div className="flex-shrink-0 text-right space-y-1">
@@ -246,7 +259,7 @@ export function RelativeStrengthCard({ a }: { a: TickerAnalysis }) {
   const { periods, data } = a.relative_strength;
   const etf = periods[0]?.sector_etf ?? null;
   return (
-    <Section title="Relative strength" data={data}>
+    <Section title={TITLES.ANALYSIS.RELATIVE_STRENGTH} data={data}>
       <table className="w-full text-right">
         <thead>
           <tr className="border-b border-slate-200">
@@ -275,7 +288,7 @@ export function RelativeStrengthCard({ a }: { a: TickerAnalysis }) {
 
 export function DatesCard({ a }: { a: TickerAnalysis }) {
   return (
-    <Section title="Upcoming dates" data={a.catalysts_data.status === "unavailable" ? a.catalysts_data : undefined}>
+    <Section title={TITLES.ANALYSIS.UPCOMING_DATES} data={a.catalysts_data.status === "unavailable" ? a.catalysts_data : undefined}>
       {a.catalysts.length === 0 && <p>No earnings or dividend dates found.</p>}
       <ul>
         {a.catalysts.map((c) => (
@@ -295,7 +308,7 @@ export function DatesCard({ a }: { a: TickerAnalysis }) {
 export function PortfolioCard({ a }: { a: TickerAnalysis }) {
   const { existing_exposure: held, relationships, threshold } = a.portfolio_correlation;
   return (
-    <Section title="Your portfolio">
+    <Section title={TITLES.ANALYSIS.YOUR_PORTFOLIO}>
       {held.open_trades === 0 ? (
         <p>You hold no open trade in {a.symbol}.</p>
       ) : (
@@ -346,7 +359,7 @@ export function StrategyCard({ a }: { a: TickerAnalysis }) {
       ? `IV Rank not verified: ${days} of ${needed} days of history.`
       : `IV Rank ${rank.toFixed(0)}, which ${setup?.iv_rank_check === "met" ? "meets" : "does not meet"} the minimum.`;
   return (
-    <Section title="Strategy ideas">
+    <Section title={TITLES.ANALYSIS.STRATEGY_IDEAS}>
       <p className="text-slate-600">
         {paused
           ? "New trades are paused, so these are for review only and scores are hidden."
@@ -401,13 +414,27 @@ export function StrategyCard({ a }: { a: TickerAnalysis }) {
 
 export function RegimeCard({ a }: { a: TickerAnalysis }) {
   const r = a.regime;
+  const spyGapPct =
+    r.spy_price !== null && r.spy_ma200 !== null
+      ? (r.spy_price / r.spy_ma200 - 1) * 100
+      : null;
   return (
-    <Section title="Market regime" data={r.data}>
+    <Section title={TITLES.ANALYSIS.MARKET_REGIME} data={r.data}>
       <p>
         <strong>{r.state}</strong>
         {r.score !== null && ` (score ${r.score})`}
       </p>
       <p>VIX {num(r.vix, 1)}</p>
+      {spyGapPct !== null && (
+        <p>
+          SPY {r.spy_price!.toFixed(2)} ·{" "}
+          <span className={spyGapPct >= 0 ? "text-green-700" : "text-red-600"}>
+            {spyGapPct >= 0 ? "+" : ""}
+            {spyGapPct.toFixed(1)}% vs 200-day MA
+          </span>{" "}
+          ({r.spy_ma200!.toFixed(2)})
+        </p>
+      )}
       {r.layer_split && (
         <p>
           Base/Growth split {r.layer_split.base}/{r.layer_split.growth}

@@ -51,6 +51,7 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
               {pick.symbol}
             </Link>
           )}
+          {pick.sector && <span className="ml-1 text-gray-500">· {pick.sector}</span>}
           {pick.expiry && ` · Expires ${pick.expiry}${days ? ` (${days} days)` : ""}`}
         </span>
       }

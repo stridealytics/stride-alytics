@@ -107,7 +107,9 @@ export const useRegime = (symbol: string, lookbackDays = 30) =>
     queryKey: ["regime", symbol, lookbackDays],
     queryFn: () => regimeApi.get(symbol, lookbackDays),
     enabled: !!symbol,
-    staleTime: 60 * 60 * 1000,
+    staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
+    refetchIntervalInBackground: false,
   });
 
 // --- Portfolio ---
@@ -282,12 +284,17 @@ export const useRegimeScore = () =>
     queryKey: ["regime", "score"],
     queryFn: () => regimeApi.score(),
     staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
+    refetchIntervalInBackground: false,
   });
 
 export const useRegimeHistory = (limit = 30) =>
   useQuery<RegimeHistoryRow[]>({
     queryKey: ["regime", "history", limit],
     queryFn: () => regimeApi.history(limit),
+    staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
+    refetchIntervalInBackground: false,
   });
 
 export const useSizing = () =>
@@ -305,6 +312,8 @@ export const useTickerAnalysis = (symbol: string) =>
     queryFn: () => analysisApi.get(symbol),
     enabled: !!symbol,
     staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+    refetchIntervalInBackground: false,
     // A bad or unknown symbol will not get better by asking again.
     retry: (failures, error) => {
       const status = (error as { response?: { status?: number } }).response?.status;

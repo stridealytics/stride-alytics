@@ -40,8 +40,8 @@ describe("Weekly Picks page", () => {
       week_of: "2026-06-01",
     } as never);
     renderWithRouter(<PicksPage />);
-    expect(await screen.findByText("NVIDIA Corporation · Expires 2026-07-17")).toBeInTheDocument();
-    expect(screen.getByText("Expires 2026-07-17")).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el?.tagName === "SPAN" && el.textContent === "NVIDIA Corporation · Expires 2026-07-17")).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === "AMD · Expires 2026-07-17")).toBeInTheDocument();
   });
 
   it("shows the days left to expiry for an upcoming expiry", async () => {
@@ -54,7 +54,7 @@ describe("Weekly Picks page", () => {
       week_of: "2026-06-01",
     } as never);
     renderWithRouter(<PicksPage />);
-    expect(await screen.findByText(`Expires ${iso} (34 days)`)).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el?.tagName === "SPAN" && el.textContent === `NVDA · Expires ${iso} (34 days)`)).toBeInTheDocument();
   });
 
   it("lists picks with confidence", async () => {

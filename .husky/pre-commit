@@ -32,6 +32,13 @@ if [ "$FRONTEND_CHANGED" -gt 0 ]; then
     exit 1
   fi
 
+  echo "🧪 Vitest unit tests..."
+  npm test
+  if [ $? -ne 0 ]; then
+    echo "❌ Tests failed. Commit aborted."
+    exit 1
+  fi
+
   echo "🏗  Production build (clean + tsc + vite build)..."
   npm run build:prod
   if [ $? -ne 0 ]; then

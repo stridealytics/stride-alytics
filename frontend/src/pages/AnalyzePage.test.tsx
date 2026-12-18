@@ -94,7 +94,7 @@ describe("AnalyzePage", () => {
     expect(screen.getByText(/You already hold ACME/)).toBeInTheDocument();
     expect(screen.getByText("Blocked")).toBeInTheDocument();
     expect(screen.getByText("Unavailable right now.")).toBeInTheDocument();
-    expect(screen.getByText("Earnings: Jan 28")).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === "Earnings: Jan 28")).toBeInTheDocument();
   });
 
   it("ranks strategies for review only while the gate is blocked", async () => {
@@ -119,7 +119,7 @@ describe("AnalyzePage", () => {
       })),
     });
     open("/analyze/ACME");
-    expect(await screen.findByText("72 / 100")).toBeInTheDocument();
+    expect(await screen.findByText("72/100")).toBeInTheDocument();
     expect(screen.getByText(/IV Rank 42, which meets the minimum/)).toBeInTheDocument();
   });
 

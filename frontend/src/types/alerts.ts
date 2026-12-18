@@ -75,6 +75,8 @@ export interface WeeklyPick {
   symbol: string;
   /** Company name shown beside the ticker; null for older picks or a failed lookup. */
   company_name?: string | null;
+  /** GICS sector from the weekly_watchlist row; null for older picks (migration 020). */
+  sector?: string | null;
   side: "call" | "put" | "stock";
   strike: number | null;
   expiry: string | null;

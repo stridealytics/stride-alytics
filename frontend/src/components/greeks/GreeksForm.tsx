@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Card, Input, Select, Button, Table } from "../ui";
+import { TITLES } from "../../constants/titles";
 import { useCalculateGreeks } from "../../hooks/queries";
 import { fmtNum, fmtUsd } from "../../utils";
 import type { GreeksResult } from "../../types";
@@ -29,7 +30,7 @@ export function GreeksForm() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <Card title="Inputs" subtitle="Black-Scholes parameters">
+      <Card title={TITLES.GREEKS.INPUTS} subtitle="Black-Scholes parameters">
         <form onSubmit={submit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <Input label="Spot" type="number" step="0.01" value={spot} onChange={(e) => setSpot(Number(e.target.value))} />
@@ -52,7 +53,7 @@ export function GreeksForm() {
         </form>
       </Card>
 
-      <Card title="Results" subtitle={result ? `Inputs: spot ${result.inputs.spot} · strike ${result.inputs.strike}` : "Awaiting input"}>
+      <Card title={TITLES.GREEKS.RESULTS} subtitle={result ? `Inputs: spot ${result.inputs.spot} · strike ${result.inputs.strike}` : "Awaiting input"}>
         {result ? (
           <Table<GreeksRow>
             columns={GREEKS_COLUMNS}
