@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { TITLES } from "../../constants/titles";
 import type { DataStatus, TickerAnalysis } from "../../types";
 import { classNames, fmtDay, fmtUsd } from "../../utils";
 
@@ -246,7 +247,7 @@ export function RelativeStrengthCard({ a }: { a: TickerAnalysis }) {
   const { periods, data } = a.relative_strength;
   const etf = periods[0]?.sector_etf ?? null;
   return (
-    <Section title="Relative strength" data={data}>
+    <Section title={TITLES.ANALYSIS.RELATIVE_STRENGTH} data={data}>
       <table className="w-full text-right">
         <thead>
           <tr className="border-b border-slate-200">
@@ -275,7 +276,7 @@ export function RelativeStrengthCard({ a }: { a: TickerAnalysis }) {
 
 export function DatesCard({ a }: { a: TickerAnalysis }) {
   return (
-    <Section title="Upcoming dates" data={a.catalysts_data.status === "unavailable" ? a.catalysts_data : undefined}>
+    <Section title={TITLES.ANALYSIS.UPCOMING_DATES} data={a.catalysts_data.status === "unavailable" ? a.catalysts_data : undefined}>
       {a.catalysts.length === 0 && <p>No earnings or dividend dates found.</p>}
       <ul>
         {a.catalysts.map((c) => (
@@ -295,7 +296,7 @@ export function DatesCard({ a }: { a: TickerAnalysis }) {
 export function PortfolioCard({ a }: { a: TickerAnalysis }) {
   const { existing_exposure: held, relationships, threshold } = a.portfolio_correlation;
   return (
-    <Section title="Your portfolio">
+    <Section title={TITLES.ANALYSIS.YOUR_PORTFOLIO}>
       {held.open_trades === 0 ? (
         <p>You hold no open trade in {a.symbol}.</p>
       ) : (
@@ -346,7 +347,7 @@ export function StrategyCard({ a }: { a: TickerAnalysis }) {
       ? `IV Rank not verified: ${days} of ${needed} days of history.`
       : `IV Rank ${rank.toFixed(0)}, which ${setup?.iv_rank_check === "met" ? "meets" : "does not meet"} the minimum.`;
   return (
-    <Section title="Strategy ideas">
+    <Section title={TITLES.ANALYSIS.STRATEGY_IDEAS}>
       <p className="text-slate-600">
         {paused
           ? "New trades are paused, so these are for review only and scores are hidden."
@@ -402,7 +403,7 @@ export function StrategyCard({ a }: { a: TickerAnalysis }) {
 export function RegimeCard({ a }: { a: TickerAnalysis }) {
   const r = a.regime;
   return (
-    <Section title="Market regime" data={r.data}>
+    <Section title={TITLES.ANALYSIS.MARKET_REGIME} data={r.data}>
       <p>
         <strong>{r.state}</strong>
         {r.score !== null && ` (score ${r.score})`}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Card, Input, Badge, Button, SampleDataBadge } from "../ui";
+import { TITLES } from "../../constants/titles";
 import { CompanyName } from "../ui/CompanyName";
 import { useRegime } from "../../hooks/queries";
 import { fmtPct } from "../../utils";
@@ -19,7 +20,7 @@ export function RegimePanel() {
 
   return (
     <Card
-      title="Market Regime"
+      title={TITLES.REGIME.MARKET_REGIME}
       subtitle="Classify the broad market direction"
       actions={
         <form

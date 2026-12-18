@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { TITLES } from "../../constants/titles";
 import { useMasterGate } from "../../hooks/queries";
 import type { GateReason, MasterGate } from "../../types";
 import { fmtUsd } from "../../utils";
@@ -100,10 +101,10 @@ function BlockedCard({ gate, onRetry }: { gate: MasterGate; onRetry: () => void 
   // The trend rule gets its own wording; every other reason is listed as the server wrote it.
   const listed = reasons.filter((r) => r.rule_id !== TREND_RULE);
 
-  let title = "New trades are paused";
-  if (!gate.enforce_gate) title = "Gate enforcement is off: these rules will not stop a trade";
-  else if (unverified) title = "New trades are paused: market data is unavailable";
-  else if (downtrend) title = "New trades are paused: the market is in a downtrend";
+  let title: string = TITLES.GATE.NEW_TRADES_PAUSED;
+  if (!gate.enforce_gate) title = TITLES.GATE.GATE_ENFORCEMENT_OFF;
+  else if (unverified) title = TITLES.GATE.NEW_TRADES_PAUSED_DATA_UNAVAILABLE;
+  else if (downtrend) title = TITLES.GATE.NEW_TRADES_PAUSED_DOWNTREND;
 
   return (
     <Card
@@ -156,7 +157,7 @@ function ClearCard({ gate }: { gate: MasterGate }) {
 
   if (spy && spy.gapPct >= 0 && spy.gapPct < WARNING_MARGIN_PCT) {
     return (
-      <Card tone="warning" title="Trading allowed: the market is weakening" aside={details}>
+      <Card tone="warning" title={TITLES.GATE.TRADING_ALLOWED_WEAKENING} aside={details}>
         <p>
           SPY is at <strong>{spy.price.toFixed(2)}</strong>, only{" "}
           <strong>{spy.gapPct.toFixed(1)}% above</strong> its 200-day average of{" "}
@@ -170,7 +171,7 @@ function ClearCard({ gate }: { gate: MasterGate }) {
     );
   }
   return (
-    <Card tone="clear" title="Clear to trade" aside={details}>
+    <Card tone="clear" title={TITLES.GATE.CLEAR_TO_TRADE} aside={details}>
       {spy && spy.gapPct >= 0 && <p>SPY is {spy.gapPct.toFixed(1)}% above its 200-day average.</p>}
     </Card>
   );
@@ -193,7 +194,7 @@ export function GateBanner() {
   }
   if (gate.isError || !gate.data) {
     return (
-      <Card tone="unknown" title="New trades are paused: the gate is unavailable">
+      <Card tone="unknown" title={TITLES.GATE.NEW_TRADES_PAUSED_GATE_UNAVAILABLE}>
         <p>The gate could not be determined, so trading is treated as blocked.</p>
         <RetryButton onRetry={retry} />
       </Card>

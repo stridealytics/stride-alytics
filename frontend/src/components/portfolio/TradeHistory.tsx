@@ -1,6 +1,7 @@
 import toast from "react-hot-toast";
 
 import { downloadFile } from "../../api/download";
+import { TITLES } from "../../constants/titles";
 import { useAllTrades, useTrades } from "../../hooks/queries";
 import type { TradeOut } from "../../types";
 import { fmtDate, fmtSignedUsd, fmtUsd, pnlClass } from "../../utils";
@@ -17,7 +18,7 @@ export function TradeHistory({ portfolioId }: { portfolioId?: string }) {
 
   return (
     <Card
-      title="Trades"
+      title={TITLES.PORTFOLIO.TRADES}
       subtitle={trades.length < total ? `Showing ${trades.length} of ${total}. Export CSV for all of them.` : `${total} total`}
       actions={
         <Button
