@@ -149,6 +149,7 @@ def test_calibration_groups_by_layer() -> None:
 
 def test_matrix_has_the_required_strategies_and_regimes() -> None:
     assert set(strategy_names()) == {
+        "Poor Man's Covered Call (PMCC)",
         "Cash-Secured Put",
         "Iron Condor",
         "Put Credit Spread",
@@ -158,7 +159,7 @@ def test_matrix_has_the_required_strategies_and_regimes() -> None:
         "Straddle/Strangle",
     }
     m = build_matrix("NORMAL", gate_clear=True)
-    assert m["regimes"] == list(REGIMES) and len(m["rows"]) == 7
+    assert m["regimes"] == list(REGIMES) and len(m["rows"]) == 8
     for row in m["rows"]:
         assert set(row["cells"]) == set(REGIMES)
         assert {c["availability"] for c in row["cells"].values()} <= {

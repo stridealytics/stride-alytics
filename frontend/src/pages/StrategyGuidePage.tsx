@@ -28,6 +28,7 @@ interface StrategyDef {
   description: string;
   structure: string;
   legs: SampleLeg[];
+  isDebit?: boolean;
   sample: {
     underlying: string;
     underlyingPrice: string;
@@ -44,6 +45,36 @@ interface StrategyDef {
 }
 
 const STRATEGIES: StrategyDef[] = [
+  {
+    slug: "poor-mans-covered-call",
+    name: "Poor Man's Covered Call (PMCC)",
+    tagline: "Buy a deep ITM LEAPS call, sell near-term calls against it for income.",
+    isDebit: true,
+    description:
+      "Buy a deep in-the-money LEAPS call (high delta, 1–2 years out) as a low-cost substitute for 100 shares, then sell short-dated OTM calls against it each month to collect premium. The LEAPS is your synthetic stock position; the short call is the income leg. Because you buy the LEAPS, this is a debit strategy — IV Rank should be LOW (< 40) when entering so you don't overpay for the long leg.",
+    structure: "Buy 1× deep ITM LEAPS call (delta 0.70–0.85, DTE 365–730)  +  Sell 1× near-term OTM call (delta 0.20–0.30, DTE 30–45)",
+    legs: [
+      { action: "Buy",  contract: "AAPL 155C Jan 2027 (LEAPS, ~0.80Δ)", price: "$44.00" },
+      { action: "Sell", contract: "AAPL 200C (45 DTE, ~0.25Δ)", price: "$2.00" },
+    ],
+    sample: {
+      underlying: "AAPL",
+      underlyingPrice: "$192",
+      credit: "Net debit: $42.00/share  ($4,200 total vs $19,200 for 100 shares)",
+      maxProfit: "$200 this cycle  (short call credit; repeat each 30–45 days)",
+      maxLoss: "$4,200  (net debit if LEAPS expires worthless)",
+      breakeven: "$197  (LEAPS strike 155 + net debit 42)",
+      note: "78% less capital than buying 100 shares. Keep selling calls each cycle to reduce your LEAPS cost basis over time.",
+    },
+    regimes: {
+      DEFENSIVE: { availability: "blocked",   note: "Volatility crushes LEAPS value; bad time to buy premium." },
+      NORMAL:    { availability: "limited",   note: "Needs confirmed uptrend (ADX > 25) to work well." },
+      GROWTH:    { availability: "available", note: "Bullish regime with strong trend — ideal setup." },
+    },
+    layers: ["Growth"],
+    bands: ["C", "D"],
+    tip: "IV Rank < 40 when buying the LEAPS — you are the buyer here, so high IV works against you. Target LEAPS delta 0.70–0.85 so the position moves closely with the stock.",
+  },
   {
     slug: "cash-secured-put",
     name: "Cash-Secured Put",
@@ -279,6 +310,13 @@ function AvailBadge({ a }: { a: Availability }) {
 function StrategyDetail({ s, compact = false }: { s: StrategyDef; compact?: boolean }) {
   return (
     <div className="space-y-4">
+      {/* debit strategy banner */}
+      {s.isDebit && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 font-medium">
+          ⚠ Debit strategy — you <em>buy</em> premium here, not sell it. IV Rank should be low (&lt; 40) at entry.
+        </div>
+      )}
+
       {/* full-width description row */}
       <p className="text-sm text-slate-700 leading-relaxed">{s.description}</p>
 

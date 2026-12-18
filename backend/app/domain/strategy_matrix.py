@@ -15,6 +15,29 @@ AVAILABLE, LIMITED, BLOCKED = "available", "limited", "blocked"
 
 # strategy -> (description, {regime: (availability, layers, bands, note)})
 _STRATEGIES: dict[str, tuple[str, dict[str, tuple[str, tuple[str, ...], tuple[str, ...], str]]]] = {
+    "Poor Man's Covered Call (PMCC)": (
+        "Buy a deep ITM LEAPS call and sell near-term OTM calls against it; a debit strategy requiring a bullish trend.",
+        {
+            "DEFENSIVE": (
+                BLOCKED,
+                (),
+                (),
+                "High volatility crushes LEAPS value; bad time to buy premium.",
+            ),
+            "NORMAL": (
+                LIMITED,
+                ("growth",),
+                ("C", "D"),
+                "Needs confirmed uptrend (ADX > 25) to work well.",
+            ),
+            "GROWTH": (
+                AVAILABLE,
+                ("growth",),
+                ("C", "D"),
+                "Bullish regime with strong trend — ideal setup.",
+            ),
+        },
+    ),
     "Iron Condor": (
         "Short call and put spreads around the price; profits if it stays in a range.",
         {
