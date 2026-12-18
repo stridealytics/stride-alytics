@@ -45,6 +45,34 @@ interface StrategyDef {
 
 const STRATEGIES: StrategyDef[] = [
   {
+    slug: "cash-secured-put",
+    name: "Cash-Secured Put",
+    tagline: "Sell a put, keep the cash ready to buy the stock if assigned.",
+    description:
+      "Sell a single put and hold enough cash to buy 100 shares at the strike price if assigned. You collect a premium upfront. If the stock stays above the strike at expiry, the put expires worthless and you keep the cash. If assigned, you buy the stock at the strike — effectively entering at a discount equal to the premium received. This is the classic first step of the wheel strategy.",
+    structure: "Sell 1× put  +  Hold (strike × 100) in cash as collateral",
+    legs: [
+      { action: "Sell", contract: "AAPL 180P (45 DTE)", price: "$2.40" },
+    ],
+    sample: {
+      underlying: "AAPL",
+      underlyingPrice: "$192",
+      credit: "$2.40 / contract  ($240 total)",
+      maxProfit: "$240  (put expires worthless above $180)",
+      maxLoss: "$17,760  (assigned at $180, stock goes to $0 — minus $240 credit)",
+      breakeven: "$177.60  (strike − credit)",
+      note: "If assigned at $180 with $2.40 credit, effective cost basis is $177.60. You now own 100 shares and can sell covered calls.",
+    },
+    regimes: {
+      DEFENSIVE: { availability: "limited", note: "Far OTM only; full cash reserve required." },
+      NORMAL:    { availability: "available", note: "Core wheel-entry strategy." },
+      GROWTH:    { availability: "available", note: "Bullish tilt suits it." },
+    },
+    layers: ["Base", "Growth"],
+    bands: ["A", "B", "C"],
+    tip: "Target delta 0.10–0.20 so assignment is unlikely but premium is worthwhile. Have a plan for assignment — either sell covered calls or exit the shares.",
+  },
+  {
     slug: "put-credit-spread",
     name: "Put Credit Spread",
     tagline: "Collect premium. Keep it if the stock stays up.",

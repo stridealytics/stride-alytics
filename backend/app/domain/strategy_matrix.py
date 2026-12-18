@@ -23,6 +23,19 @@ _STRATEGIES: dict[str, tuple[str, dict[str, tuple[str, tuple[str, ...], tuple[st
             "GROWTH": (LIMITED, ("base",), ("B", "C"), "Trends can run through the range."),
         },
     ),
+    "Cash-Secured Put": (
+        "Sell a put with enough cash reserved to buy the shares; profits if the price stays above the strike.",
+        {
+            "DEFENSIVE": (LIMITED, ("base",), ("A",), "Far OTM only; full cash reserve required."),
+            "NORMAL": (
+                AVAILABLE,
+                ("base", "growth"),
+                ("A", "B", "C"),
+                "Core wheel-entry strategy.",
+            ),
+            "GROWTH": (AVAILABLE, ("base", "growth"), ("B", "C", "D"), "Bullish tilt suits it."),
+        },
+    ),
     "Put Credit Spread": (
         "Sell a put, buy a lower put; profits if the price stays above the short strike.",
         {
