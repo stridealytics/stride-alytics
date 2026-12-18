@@ -120,6 +120,9 @@ def weekly_watchlist(df: pd.DataFrame, regime_state: str | None = None) -> pd.Da
 
     weekly["Strategy Tag"] = weekly.apply(lambda r: _compute_strategy_tag(r, regime_state), axis=1)
 
+    if "Sector" not in weekly.columns:
+        weekly["Sector"] = None
+
     # Normalize date column to "Date"
     if "date" in weekly.columns and "Date" not in weekly.columns:
         weekly = weekly.rename(columns={"date": "Date"})
