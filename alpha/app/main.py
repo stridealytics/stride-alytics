@@ -163,6 +163,31 @@ def _after_load(df: pd.DataFrame) -> None:
         print(f"[WARNING] Could not update the universe bookkeeping ({e}). Is the schema applied?")
 
 
+def _fetch_regime_state() -> str | None:
+    """Return the latest regime state string (e.g. ``"DEFENSIVE"``) from Supabase, or None.
+
+    Queries the market_regime_scores table if present. Failures are non-fatal so the pipeline
+    still runs without regime data when the table is missing or the query fails.
+    """
+    try:
+        from app.database.supabase_client import get_supabase_client
+
+        client = get_supabase_client()
+        result = (
+            client.table("market_regime_scores")
+            .select("state")
+            .order("created_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+        rows = result.data or []
+        if rows and isinstance(rows[0], dict):
+            return str(rows[0].get("state") or "").upper() or None
+    except Exception as e:  # noqa: BLE001
+        print(f"[INFO] Could not fetch regime state ({e}); strategy tags won't be regime-adjusted.")
+    return None
+
+
 def _add_contracts(weekly: pd.DataFrame) -> None:
     """Choose each pick's contract. Failures are warnings; the day's data is already written."""
     try:
@@ -172,7 +197,9 @@ def _add_contracts(weekly: pd.DataFrame) -> None:
         if not dry_run():
             save_contracts(contracts)
     except Exception as e:  # noqa: BLE001
-        print(f"[WARNING] Could not store the pick contracts ({e}). Is migration 019 applied?")
+        print(
+            f"[WARNING] Could not store the pick contracts ({e}). Are migrations 019 and 021 applied?"
+        )
         send_alert(f"Alpha: pick contracts not stored: {e}")
 
 
@@ -208,7 +235,10 @@ def run_system(allow_sample: bool | None = None) -> None:
 
     # 4. Compute strategy for all tickers (needed for option_scores table)
     print("Computing strategy tags...")
-    df_bands = compute_strategy_for_all(df_bands)
+    regime_state = _fetch_regime_state()
+    if regime_state:
+        print(f"[INFO] Regime state: {regime_state} — strategy tags adjusted for regime.")
+    df_bands = compute_strategy_for_all(df_bands, regime_state)
 
     # 5. Apply daily filters
     print("Applying daily filters...")
@@ -216,7 +246,7 @@ def run_system(allow_sample: bool | None = None) -> None:
 
     # 6. Generate weekly watchlist
     print("Generating weekly watchlist...")
-    weekly = weekly_watchlist(df_bands)
+    weekly = weekly_watchlist(df_bands, regime_state)
 
     if df_bands.empty:
         raise NoDataError("Pipeline produced no rows after scoring.")

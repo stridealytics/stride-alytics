@@ -18,6 +18,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from typing import Any
 
+from app.domain import downtrend as dt
 from app.domain.thresholds import DEFAULTS, Thresholds
 
 SEVERITIES = ("normal", "watch", "warning", "critical")
@@ -58,6 +59,7 @@ class PositionInput:
     band: str | None = None
     risk_amount: float | None = None
     credit: float | None = None
+    long_strike: float | None = None
 
 
 @dataclass
@@ -70,6 +72,7 @@ class MarketInput:
     delta: float | None = None  # per contract, signed (calls +, puts -)
     theta: float | None = None  # per contract per day
     iv: float | None = None
+    long_delta: float | None = None  # bought leg of a spread; ``mark`` and ``theta`` are net
 
 
 @dataclass
@@ -140,6 +143,15 @@ def evaluate_position(
     dte = (pos.expiry - today).days if (option and pos.expiry) else None
 
     # ---- time (dates only: always evaluated)
+    if pos.trade_type == "call" and short and pos.long_strike is not None:
+        if dte is not None and 0 <= dte <= dt.EXIT_DTE:
+            add(
+                "time_exit",
+                "warning",
+                f"{dte} days to expiry: call spreads are closed at {dt.EXIT_DTE}.",
+                "close",
+                "BR-116",
+            )
     if dte is not None:
         if dte < 0:
             add(
@@ -156,6 +168,7 @@ def evaluate_position(
 
     # ---- live data rules
     spot, mark, delta = market.spot, market.mark, market.delta
+    call_spread = pos.trade_type == "call" and short and pos.long_strike is not None
     itm: bool | None = None
     pnl = pnl_pct = None
 
@@ -212,7 +225,24 @@ def evaluate_position(
                 "BR-053",
             )
 
-    if pnl_pct is not None and pnl is not None:
+    if call_spread and pnl_pct is not None:
+        if pnl_pct >= PROFIT_WATCH:
+            add(
+                "profit_target",
+                "warning",
+                f"{pnl_pct:.0%} of the credit is captured: take profits.",
+                "close",
+                "BR-116",
+            )
+        elif pnl_pct <= -1:
+            add(
+                "stop_loss",
+                "critical",
+                f"Loss is {-pnl_pct:.0%} of the credit: stop-loss breached.",
+                "close",
+                "BR-116",
+            )
+    elif pnl_pct is not None and pnl is not None:
         if short and pnl_pct >= PROFIT_WARNING:
             add(
                 "profit_target",
@@ -291,6 +321,7 @@ def evaluate_position(
         quantity=pos.quantity,
         strategy_detail={
             "strike": pos.strike,
+            "long_strike": pos.long_strike,
             "expiry": pos.expiry.isoformat() if pos.expiry else None,
             "layer": pos.layer,
             "band": pos.band,
@@ -307,7 +338,13 @@ def evaluate_position(
         position_delta=(
             None
             if delta is None
-            else round(delta * pos.quantity * CONTRACT_MULTIPLIER * (-1 if short else 1), 2)
+            else round(
+                (delta - (market.long_delta or 0))
+                * pos.quantity
+                * CONTRACT_MULTIPLIER
+                * (-1 if short else 1),
+                2,
+            )
         ),
         theta=market.theta,
         spot=spot,

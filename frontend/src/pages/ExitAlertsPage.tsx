@@ -4,6 +4,8 @@ import { AlertCard } from "../components/alerts";
 import { Badge, Card, PageHeader, Select, SeverityBadge, Table } from "../components/ui";
 import { useAlertHistory, useExitAlerts } from "../hooks/queries";
 import type { AckRecord, Severity } from "../types";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
 
 const FILTERS: { value: Severity; label: string }[] = [
   { value: "watch", label: "Watch and above" },
@@ -51,11 +53,9 @@ export function ExitAlertsPage() {
       </div>
 
       {alerts.isLoading ? (
-        <p className="text-sm text-gray-500">Loading alerts…</p>
+        <Spinner page label="Loading alerts…" />
       ) : alerts.isError || !data ? (
-        <p role="alert" className="text-sm text-red-600">
-          Could not load alerts. Try refreshing.
-        </p>
+        <ErrorState page onRetry={() => void alerts.refetch()}>Could not load alerts.</ErrorState>
       ) : data.alerts.length === 0 ? (
         <Card>
           <p className="text-sm text-gray-600">
@@ -76,6 +76,7 @@ export function ExitAlertsPage() {
         <Table<AckRecord>
           loading={history.isLoading}
           error={history.isError && "Could not load the acknowledgement history."}
+          onRetry={() => void history.refetch()}
           rows={history.data?.data ?? []}
           rowKey={(r) => r.id}
           empty="Nothing acknowledged yet."

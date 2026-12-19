@@ -174,7 +174,7 @@ def test_strategy_tag_reads_live_above_below_trend() -> None:
 
     assert tag(row(60, "Above 20 / Above 50 / Above 200")) == "Short Put / Bull Put Spread"
     assert tag(row(60, "Below 20 / Below 50")) == "Bear Call Spread / Iron Condor"
-    assert tag(row(60, "Above 20 / Below 50")) == "Iron Condor / Short Strangle"
+    assert tag(row(60, "Above 20 / Below 50")) == "Iron Condor"
     assert tag(row(60, "Above 20, 50, 200 (Bullish)")) == "Short Put / Bull Put Spread"
 
 
@@ -186,10 +186,7 @@ def test_strategy_tag_survives_missing_iv_rank_and_trend() -> None:
         == "Directional Spread"
     )
     assert tag({"IV Rank (1y)": float("nan")}) == "Directional Spread"
-    assert (
-        tag({"IV Rank (1y)": 60, "Trend (Above/Below 20/50/200 EMA)": None})
-        == "Iron Condor / Short Strangle"
-    )
+    assert tag({"IV Rank (1y)": 60, "Trend (Above/Below 20/50/200 EMA)": None}) == "Iron Condor"
 
 
 def test_too_many_failed_tickers_raises(monkeypatch) -> None:

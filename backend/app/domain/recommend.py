@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Literal
 
+from app.domain import downtrend as dt
 from app.domain.allocation import growth_locked
 from app.domain.regime_score import UNKNOWN
 from app.domain.strategy_matrix import BLOCKED, build_matrix
@@ -89,6 +90,8 @@ def rank(
     regime_state: str,
     premium_ratio: float | None,
     relative_points: float | None,
+    market_mode: str | None = None,
+    symbol: str = "",
 ) -> Ranking:
     missing = [
         name
@@ -100,6 +103,9 @@ def rank(
     ]
     if missing:
         return Ranking("insufficient_data", f"Ranking needs {' and '.join(missing)}.")
+    # A blocked market still ranks ideas, for review only. Where a trade is actually possible
+    # (SPY, QQQ, IWM in a downtrend) only the call credit spread is offered.
+    downtrend = market_mode == dt.DOWNTREND and symbol.upper() in dt.ALLOWED_UNDERLYINGS
     if layer == "growth" and growth_locked(regime_state):
         return Ranking("none_suitable", f"The Growth layer is locked in a {regime_state} regime.")
 
@@ -109,7 +115,7 @@ def rank(
     }
     ideas: list[Idea] = []
     short_of_data = False
-    for strategy in STRATEGIES:
+    for strategy in (CALL_SPREAD,) if downtrend else STRATEGIES:
         cell = cells[strategy]
         if cell["base_availability"] == BLOCKED or layer not in cell["layers"]:
             continue

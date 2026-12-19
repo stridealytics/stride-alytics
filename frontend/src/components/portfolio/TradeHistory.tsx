@@ -1,6 +1,7 @@
 import toast from "react-hot-toast";
 
 import { downloadFile } from "../../api/download";
+import { TITLES } from "../../constants/titles";
 import { useAllTrades, useTrades } from "../../hooks/queries";
 import type { TradeOut } from "../../types";
 import { fmtDate, fmtSignedUsd, fmtUsd, pnlClass } from "../../utils";
@@ -17,7 +18,7 @@ export function TradeHistory({ portfolioId }: { portfolioId?: string }) {
 
   return (
     <Card
-      title="Trades"
+      title={TITLES.PORTFOLIO.TRADES}
       subtitle={trades.length < total ? `Showing ${trades.length} of ${total}. Export CSV for all of them.` : `${total} total`}
       actions={
         <Button
@@ -37,6 +38,7 @@ export function TradeHistory({ portfolioId }: { portfolioId?: string }) {
       <Table<TradeOut>
         loading={query.isLoading}
         error={query.isError && "Could not load trades. Try refreshing."}
+          onRetry={() => void query.refetch()}
         rows={trades}
         rowKey={(t) => t.trade_id}
         empty="No trades yet. Add one on the Add tab."
@@ -45,7 +47,7 @@ export function TradeHistory({ portfolioId }: { portfolioId?: string }) {
           { key: "type", header: "Type", render: (t) => <Badge tone={t.trade_type === "call" ? "indigo" : t.trade_type === "put" ? "purple" : "gray"}>{t.trade_type}</Badge> },
           { key: "direction", header: "Dir" },
           { key: "quantity", header: "Qty", align: "right" },
-          { key: "strike", header: "Strike", align: "right", render: (t) => t.strike ?? "—" },
+          { key: "strike", header: "Strike", align: "right", render: (t) => (t.long_strike ? `${t.strike}/${t.long_strike}` : t.strike ?? "—") },
           { key: "expiry", header: "Expiry", render: (t) => t.expiry ?? "—" },
           { key: "entry", header: "Entry", align: "right", render: (t) => fmtUsd(t.entry_price) },
           { key: "exit", header: "Exit", align: "right", render: (t) => fmtUsd(t.exit_price) },

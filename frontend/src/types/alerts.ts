@@ -23,6 +23,7 @@ export interface PositionAlert {
   quantity: number;
   strategy_detail: {
     strike: number | null;
+    long_strike?: number | null;
     expiry: string | null;
     layer: string | null;
     band: string | null;
@@ -75,8 +76,16 @@ export interface WeeklyPick {
   symbol: string;
   /** Company name shown beside the ticker; null for older picks or a failed lookup. */
   company_name?: string | null;
+  /** GICS sector from the weekly_watchlist row; null for older picks (migration 020). */
+  sector?: string | null;
   side: "call" | "put" | "stock";
   strike: number | null;
+  /** Bought call of a call credit spread; entry_price is then the net credit. */
+  long_strike?: number | null;
+  /** Why the market block rules this pick out; null or absent when it does not. */
+  blocked_reason?: string | null;
+  /** Short labels for the failed rules; ``banned`` marks a never-allowed kind. */
+  blocked_tags?: { label: string; banned: boolean; rule?: string }[];
   expiry: string | null;
   entry_price: number;
   target_price: number | null;
@@ -89,6 +98,8 @@ export interface WeeklyPick {
   rationale: string;
   confidence: number;
   week_of: string;
+  /** ISO timestamp when the scheduler built this pick. */
+  generated_at?: string | null;
   /** Expected value per contract in dollars, from delta (else confidence) and target/stop; null if missing. */
   ev?: number | null;
 }

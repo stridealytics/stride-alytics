@@ -6,6 +6,8 @@ import { Badge, Card, PageHeader, Select } from "../components/ui";
 import { useStrategyMatrix } from "../hooks/queries";
 import type { Availability, MatrixCell } from "../types";
 import { classNames } from "../utils";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
 
 const LABEL: Record<Availability, string> = {
   available: "Available",
@@ -80,11 +82,9 @@ export function StrategyMatrixPage() {
       </div>
 
       {matrix.isLoading ? (
-        <p className="text-sm text-gray-500">Loading the matrix…</p>
+        <Spinner page label="Loading the matrix…" />
       ) : matrix.isError || !data ? (
-        <p role="alert" className="text-sm text-red-600">
-          Could not load the matrix. Try refreshing.
-        </p>
+        <ErrorState page onRetry={() => void matrix.refetch()}>Could not load the matrix.</ErrorState>
       ) : (
         <Card
           title={

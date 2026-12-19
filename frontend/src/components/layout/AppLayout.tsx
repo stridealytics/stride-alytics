@@ -5,6 +5,7 @@ import { Header } from "./Header";
 import { DisclaimerModal } from "./DisclaimerModal";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Toaster } from "../ui/Toaster";
+import { Spinner } from "../ui/Spinner";
 
 export function AppLayout() {
   const [open, setOpen] = useState(false);
@@ -16,7 +17,7 @@ export function AppLayout() {
         <Header onMenu={() => setOpen((o) => !o)} />
         <main className="flex-1 py-4 px-3 lg:px-4">
           <ErrorBoundary resetKey={pathname}>
-            <Suspense fallback={<p role="status" className="text-sm text-gray-500">Loading…</p>}>
+            <Suspense fallback={<Spinner page />}>
               <Outlet />
             </Suspense>
           </ErrorBoundary>

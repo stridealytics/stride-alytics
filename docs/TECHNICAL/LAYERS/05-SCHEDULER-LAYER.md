@@ -37,7 +37,7 @@ The **Scheduler Layer** automates recurring tasks like data collection, analysis
 ├── alpha-daily-run.yml               # Alpha pipeline, Mon–Fri 15:30 UTC (started by Supabase pg_cron)
 ├── fetch-market-data.yml       # Market data collection, Mon–Fri 20:00 UTC
 ├── calculate-greeks.yml        # Greeks calculation, Mon–Fri 21:00 UTC
-├── generate-weekly-picks.yml   # Weekly picks, Sunday 23:00 UTC
+├── generate-weekly-picks.yml   # Weekly picks, Friday 22:00 UTC (Saturday backup); implemented in weekly.yml
 ├── generate-regime.yml         # Daily regime score, Mon–Fri 21:30 UTC (Slack alert on a state change)
 ├── health-check.yml            # Health monitoring, every 6 hours
 ├── database-backup.yml         # Encrypted pg_dump, weekly (Sunday 06:00 UTC)
@@ -138,7 +138,7 @@ jobs:
 
 ### Generate Weekly Picks
 
-Current workflow: `.github/workflows/weekly.yml`. `generate_picks.py` copies alpha's latest `weekly_watchlist`, including the chosen contract, and sets the target at 50% of the credit and the stop at twice the credit. Symbols already published for the week are not rewritten. The sample below is the original design.
+Current workflow: `.github/workflows/weekly.yml`. `generate_picks.py` copies alpha's latest `weekly_watchlist`, including the chosen contract, and sets the target at 50% of the credit and the stop at twice the credit. It publishes up to 30 picks (`PICKS_LIMIT`), ranks a chosen contract first and liquid before thin, drops a spread above 15% and marks a spread above 10% or volume under 2,000 as thin liquidity. Symbols already published for the week are not rewritten, except that a pick published without a contract gets the chosen one added. The sample below is the original design.
 
 ```yaml
 # .github/workflows/generate-weekly-picks.yml
@@ -146,8 +146,9 @@ name: Generate Weekly Picks
 
 on:
   schedule:
-    # Sundays 23:00 UTC
-    - cron: '0 23 * * 0'
+    # Fridays 22:00 UTC, Saturdays 12:00 UTC as backup (see .github/workflows/weekly.yml)
+    - cron: '0 22 * * 5'
+    - cron: '0 12 * * 6'
   workflow_dispatch:
 
 jobs:

@@ -9,7 +9,7 @@ totals, never assumed to be unchanged.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 
@@ -47,6 +47,14 @@ def _option_value(pos: PositionInput, spot: float, iv: float, days_left: float) 
     )
 
 
+def _position_value(pos: PositionInput, spot: float, iv: float, days_left: float) -> float:
+    """The option's value, net of the bought leg for a spread (same volatility for both)."""
+    value = _option_value(pos, spot, iv, days_left)
+    if pos.long_strike is not None:
+        value -= _option_value(replace(pos, strike=pos.long_strike), spot, iv, days_left)
+    return value
+
+
 def reprice_position(
     pos: PositionInput, market: MarketInput, shock: Shock, *, today: date
 ) -> dict[str, Any]:
@@ -80,10 +88,10 @@ def reprice_position(
             return {**base, "reason": "no implied volatility"}
         days_now = (pos.expiry - today).days
         new_iv = max(iv + shock.iv_shift, 0.01)
-        model_now = _option_value(pos, market.spot, iv, days_now)
+        model_now = _position_value(pos, market.spot, iv, days_now)
         current_value = market.mark if market.mark is not None else model_now
         days_left = days_now - shock.days_forward
-        new_value = _option_value(pos, new_spot, new_iv, days_left)
+        new_value = _position_value(pos, new_spot, new_iv, days_left)
         if days_left > 0 and market.mark is not None:
             # Apply the model's *change* to the market mark, so a zero shock changes nothing
             # even when the mark differs from the model price.

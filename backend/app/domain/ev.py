@@ -68,11 +68,11 @@ def pick_ev(pick: dict[str, Any]) -> float | None:
 
 
 def rank_picks(picks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Add ``ev`` to each pick and sort by it (picks without an EV go last, by confidence)."""
+    """Add ``ev`` to each pick and sort by confidence desc, using EV as a tiebreaker."""
     scored = [{**p, "ev": pick_ev(p)} for p in picks]
     return sorted(
         scored,
-        key=lambda p: (p["ev"] is None, -(p["ev"] or 0.0), -(p.get("confidence") or 0.0)),
+        key=lambda p: (-(p.get("confidence") or 0.0), p["ev"] is None, -(p["ev"] or 0.0)),
     )
 
 

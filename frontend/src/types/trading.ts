@@ -40,7 +40,11 @@ export interface RegimeScoreData {
   spy_date?: string | null;
 }
 
+/** BR-110: "caution" allows nothing new; "downtrend" allows only call credit spreads. */
+export type MarketMode = "normal" | "caution" | "downtrend";
+
 export interface MasterGate extends GateData {
+  market_mode?: MarketMode | null;
   regime: RegimeScoreData;
   equity: number;
   min_equity: number;
@@ -66,6 +70,10 @@ export interface GateCheckRequest {
   strike?: number | null;
   expiry?: string | null;
   entry_date?: string | null;
+  direction?: "long" | "short";
+  long_strike?: number | null;
+  credit?: number | null;
+  strategy?: string | null;
 }
 
 export interface SizingRequest {

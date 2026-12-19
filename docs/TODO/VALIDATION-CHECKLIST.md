@@ -156,3 +156,9 @@ uv run ruff check . && uv run black --check .
 - Remove one ticker from `alpha/universe/*.csv` (or add a new one) and run again: the new ticker gets one row; the dropped one stays in `ticker_universe` with `status = 'removed'`, and its old rows remain.
 - Run `uv run python reset_and_run.py`: it must refuse with "the data has been loaded and is protected" and delete nothing.
 - Check the next day: new `daily_metrics` rows for the new date, yesterday's rows untouched.
+
+### V22. Downtrend mode (migration 021, needs your database and market hours)
+- With SPY below its 200-day average, the Home banner shows either the block (caution) or "Downtrend mode: only call credit spreads".
+- Adding a short put, a call with no long strike, or a leveraged inverse ETF is refused, also with gate enforcement off.
+- In a confirmed downtrend, a conforming SPY call credit spread is accepted; its capital at risk equals (width - credit) x 100 x quantity.
+- The open spread shows net P&L, and alerts at 50% profit, a loss equal to the credit, and 21 days to expiry.

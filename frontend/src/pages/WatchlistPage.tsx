@@ -16,6 +16,8 @@ import {
   useWatchlists,
 } from "../hooks/queries";
 import type { RawTicker } from "../types/market";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
 
 interface Row {
   symbol: string;
@@ -23,7 +25,7 @@ interface Row {
 }
 
 export function WatchlistPage() {
-  const { data: watchlists = [], isLoading, isError } = useWatchlists();
+  const { data: watchlists = [], isLoading, isError, refetch } = useWatchlists();
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const selected = watchlists.find((w) => w.id === selectedId) ?? watchlists[0];
 
@@ -52,11 +54,9 @@ export function WatchlistPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card title="Watchlists" className="lg:col-span-1">
           {isLoading ? (
-            <p className="text-sm text-gray-500">Loading…</p>
+            <Spinner page label="Loading…" />
           ) : isError ? (
-            <p role="alert" className="text-sm text-red-600 mb-3">
-              Could not load your watchlists. Try refreshing.
-            </p>
+            <ErrorState page onRetry={() => void refetch()}>Could not load your watchlists.</ErrorState>
           ) : watchlists.length === 0 ? (
             <p className="text-sm text-gray-500 mb-3">No watchlists yet. Create one below.</p>
           ) : (

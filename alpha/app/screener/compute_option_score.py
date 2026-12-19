@@ -49,6 +49,7 @@ def compute_option_score(df: pd.DataFrame) -> pd.DataFrame:
     def score_row(row):
         score = 0
         gaps = []
+        flags = []
 
         def rule(name, value, passes):
             nonlocal score
@@ -57,8 +58,11 @@ def compute_option_score(df: pd.DataFrame) -> pd.DataFrame:
             elif passes(value):
                 score += 1
 
-        rule("Option Volume", _number(row.get("Option Volume")), lambda v: v > 2000)
-        rule("Max OI (Near Exp)", _number(row.get("Max OI (Near Exp)")), lambda v: v > 500)
+        opt_vol = _number(row.get("Option Volume"))
+        max_oi = _number(row.get("Max OI (Near Exp)"))
+
+        rule("Option Volume", opt_vol, lambda v: v > 2000)
+        rule("Max OI (Near Exp)", max_oi, lambda v: v > 500)
         rule("Bid-Ask Spread %", _number(row.get("Bid-Ask Spread %")), lambda v: v < 8)
         rule("IV 30d", _number(row.get("IV 30d")), lambda v: v > 0.25)
         rule("IV Rank (1y)", _number(row.get("IV Rank (1y)")), lambda v: v >= 40)
@@ -72,10 +76,18 @@ def compute_option_score(df: pd.DataFrame) -> pd.DataFrame:
         rule("Next Earnings Date", _earnings(row), lambda v: v > today + pd.Timedelta(days=14))
         rule("Short Interest %", _number(row.get("Short Interest %")), lambda v: v < 15)
         rule("Quality Score", _quality(row), lambda v: v >= 3)
-        return pd.Series({"Option Score": score, "Data Gaps": ", ".join(gaps)})
+
+        # Vol/OI > 2× signals unusual activity — not a scorer, but visible as a flag
+        if opt_vol is not None and max_oi is not None and max_oi > 0 and opt_vol / max_oi > 2:
+            flags.append("High Vol/OI")
+
+        return pd.Series(
+            {"Option Score": score, "Data Gaps": ", ".join(gaps), "Flags": ", ".join(flags)}
+        )
 
     df = df.copy()
     result = df.apply(score_row, axis=1)
     df["Option Score"] = result["Option Score"].astype(int)
     df["Data Gaps"] = result["Data Gaps"]
+    df["Flags"] = result["Flags"]
     return df.sort_values("Option Score", ascending=False)

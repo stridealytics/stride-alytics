@@ -100,6 +100,15 @@ Alpha computes a 9‑point score based on liquidity, volatility, fundamentals, a
 | Short Interest < 15% | +1 |
 | Quality Score ≥ 3 | +1 |
 
+### Non-scoring Flags (Flags column)
+In addition to the score, `compute_option_score` outputs a **Flags** column with informational signals that do not affect the score but are visible in the dashboard and pipeline output:
+
+| Flag | Condition | Meaning |
+|------|-----------|---------|
+| High Vol/OI | Option Volume / Max OI > 2× | Unusual buying activity — not a blocker, but signals elevated market interest |
+
+Missing scoring inputs are listed in the **Data Gaps** column.
+
 ### Purpose
 Higher score = safer, more liquid, more predictable underlying.
 
@@ -115,9 +124,24 @@ Higher score = safer, more liquid, more predictable underlying.
 | D | 2–3 | High risk |
 | E | 0–1 | Avoid |
 
+### Market Cap Gate (BR-019 extension)
+When the data source provides a **Market Cap** column, bands are capped to prevent small-cap volatility from reaching the premium-selling tier:
+
+| Market Cap | Maximum band allowed |
+|-----------|---------------------|
+| > $10 B | A (unrestricted) |
+| $5 B – $10 B | C (scores that earn A/B are capped at C) |
+| < $5 B | D (scores that earn A/B/C are capped at D) |
+
+When market cap data is absent the score-only band is kept (graceful degradation).
+
+### Layer Assignment (Base / Growth)
+- **Base layer** (bands A/B, score ≥ 6): larger, more liquid names. DTE preferred window: 45–60 days.
+- **Growth layer** (bands C/D, score 4–5): smaller or higher-volatility names. DTE preferred window: 30–45 days.
+
 ### Purpose
-- Band A/B → weekly watchlist  
-- Band C → conditional trades (blocked in a DEFENSIVE regime by the backend gate)  
+- Band A/B → weekly watchlist (Base layer)
+- Band C → conditional trades (blocked in a DEFENSIVE regime by the backend gate); Growth layer
 - Band D/E → excluded from selling premium  
 - Enforcement: `apply_daily_filters` keeps only bands A–C; the backend gate (BR-024) rejects band E always and band D unless `allow_band_d` is set  
 
@@ -170,24 +194,29 @@ Range → Mixed signals
 
 # 8. Weekly Watchlist Logic
 
+A call pick is always a **call credit spread** (BR-111): alpha buys a call about $5 above the short strike, and the credit is net of it. With no quoted higher call the pick has no contract. During a market block the backend marks picks that break BR-110–117; strategy tags themselves are unchanged.
+
 ### Inclusion Rules
-- Option Score ≥ 6  
+- Option Score ≥ 5  
 - Earnings > 14 days  
-- Band A/B preferred  
+- Band A/B preferred (Base layer); Band C conditional (Growth layer)
 - Trend + Volatility must align  
 
 ### Strategy Tag Logic
 
-| IV Rank | Trend | Strategy |
-|--------|--------|----------|
-| ≥ 50 | Bullish | Short Put / Bull Put Spread |
-| ≥ 50 | Bearish | Bear Call Spread / Iron Condor |
-| ≥ 50 | Range | Iron Condor / Short Strangle |
-| ≤ 30 | Bullish | Call Debit Spread / Calendar |
-| ≤ 30 | Bearish | Put Debit Spread / Calendar |
-| ≤ 30 | Range | Straddle / Strangle |
-| 30–50 | Range | Iron Condor / Butterfly |
-| 30–50 | Trend | Directional Spread |
+Tags are assigned at run time and are **regime-aware**. When the market regime is `DEFENSIVE`, aggressive undefined-risk strategies are replaced with defined-risk alternatives or a hold signal (BR-103/BR-104).
+
+| IV Rank | Trend | Normal Tag | DEFENSIVE Tag |
+|--------|--------|-----------|---------------|
+| ≥ 50 | Bullish | Short Put / Bull Put Spread | Short Put / Bull Put Spread |
+| ≥ 50 | Bearish | Bear Call Spread / Iron Condor | Bear Call Spread |
+| ≥ 50 | Range | Iron Condor | Bull Put Spread only |
+| ≤ 30 | Bullish | Bull Call Debit Spread / Call Calendar | Bull Call Debit Spread / Call Calendar |
+| ≤ 30 | Bearish | Bear Put Debit Spread / Put Calendar | Bear Put Debit Spread / Put Calendar |
+| ≤ 30 | Range | Straddle / Strangle / Calendar | Wait — market is DEFENSIVE |
+| 30–50 | Range | Iron Condor / Butterfly | Bull Put Spread only |
+| 30–50 | Trend | Directional Spread | Wait — market is DEFENSIVE |
+| Any | Any | (IV Rank unknown) | Wait — market is DEFENSIVE |
 
 ---
 
@@ -212,17 +241,22 @@ Range → Mixed signals
 ---
 
 ### Weekly Pick Contract (`app/screener/pick_contract.py`)
-Picks tagged as premium selling get one short contract, using the Base layer:
+Picks tagged as premium selling get one short contract. The preferred DTE window is **layer-aware**:
 
-| Item | Rule |
-|------|------|
-| Contract | Short put ("Short Put / Bull Put Spread") or short call ("Bear Call Spread / Iron Condor") |
-| Delta and expiry | 0.10 to 0.18, 45 to 60 days; delta closest to 0.14 wins |
-| Liquidity | Bid/ask spread 10% or less, open interest 500 or more |
-| Entry | Credit at the mid price |
-| Target | Buy back at 50% of the credit |
-| Stop | Loss of 100% of the credit (buy back at twice the credit) |
-| Expected value | Chance of profit = 1 - delta |
+| Item | Base layer (score ≥ 6, bands A/B) | Growth layer (score 4–5, bands C/D) |
+|------|-----------------------------------|--------------------------------------|
+| Contract | Short put or short call | Short put or short call |
+| Delta | 0.10 to 0.18 (closest to 0.14 wins) | 0.10 to 0.18 (same) |
+| Preferred expiry | 45–60 DTE | 30–45 DTE |
+| Allowed fallback | 28–65 DTE | 28–65 DTE |
+| Liquidity | Spread ≤ 10%, OI ≥ 500 | Spread ≤ 10%, OI ≥ 500 |
+| Entry | Credit at mid price | Credit at mid price |
+| Target | Buy back at 50% of the credit | Buy back at 50% of the credit |
+| Stop | Loss of 100% of the credit | Loss of 100% of the credit |
+
+Layer is derived at pick time from Option Score when no explicit Layer column is present (score ≥ 6 → base; < 6 → growth).
+
+| Publishing | `generate_picks.py` publishes up to 30 picks: a chosen contract first, then liquid before thin, then option score, then IV rank. Sector label is included from the watchlist row. A spread above 15% is left out; above 10% or option volume under 2,000 is marked "thin liquidity" |
 
 Debit and neutral tags, stock picks, and tickers with no passing contract stay blank with a reason.
 A short call has no defined maximum loss; the stop does not protect against an overnight gap.

@@ -29,7 +29,7 @@ def test_defaults_are_the_documented_values() -> None:
         14,
     )
     assert (d.max_capital_at_risk_pct, d.max_sector_risk_pct, d.max_net_delta_pct) == (50, 25, 100)
-    assert (d.dte_watch, d.dte_warning, d.delta_assignment) == (7, 3, 0.70)
+    assert (d.dte_watch, d.dte_warning, d.delta_assignment) == (21, 7, 0.70)
 
 
 def test_every_default_is_inside_its_own_bounds() -> None:
@@ -47,8 +47,8 @@ def test_every_default_is_inside_its_own_bounds() -> None:
         {"spread_max_pct": True},
         {"spread_max_pct": 0.5},
         {"spread_max_pct": 26},
-        {"dte_warning": 9},  # not below the default watch of 7
-        {"dte_watch": 2},  # not above the default warning of 3
+        {"dte_warning": 25},  # not below the default dte_watch of 21
+        {"dte_watch": 2},  # below the lower bound of 8
     ],
 )
 def test_bad_values_are_rejected(bad) -> None:
@@ -65,7 +65,7 @@ def test_bounds_are_inclusive_and_values_become_floats() -> None:
 
 def test_resolve_applies_overrides_and_ignores_junk() -> None:
     t = th.resolve({"spread_max_pct": 15, "open_interest_min": "x", "bogus": 1, "dte_watch": 999})
-    assert t.spread_max_pct == 15 and t.open_interest_min == 500 and t.dte_watch == 7
+    assert t.spread_max_pct == 15 and t.open_interest_min == 500 and t.dte_watch == 21
     assert th.resolve(None) == th.DEFAULTS
 
 
@@ -150,8 +150,8 @@ def _codes(alert) -> list[str]:
 
 
 def test_alert_timing_and_assignment_delta_follow_the_users_values() -> None:
-    assert _alert(-0.2, 10).severity == "normal"
-    assert _alert(-0.2, 10, th.resolve({"dte_watch": 14})).severity == "watch"
+    assert _alert(-0.2, 25).severity == "normal"  # 25 > dte_watch default (21) → no alert
+    assert _alert(-0.2, 25, th.resolve({"dte_watch": 30})).severity == "watch"  # 25 ≤ 30 → watch
     assert "assignment_risk" in _codes(_alert(-0.75, 20))
     assert "assignment_risk" not in _codes(_alert(-0.75, 20, th.resolve({"delta_assignment": 0.9})))
     assert _alert(-0.2, 5, th.resolve({"dte_warning": 5, "dte_watch": 10})).severity == "warning"
@@ -196,7 +196,7 @@ def test_a_change_is_written_to_the_audit_log(client: TestClient) -> None:
 
 
 def test_invalid_thresholds_are_rejected_and_nothing_changes(client: TestClient) -> None:
-    for body in ({"spread_max_pct": 99}, {"unknown": 1}, {"dte_warning": 20}):
+    for body in ({"spread_max_pct": 99}, {"unknown": 1}, {"dte_warning": 25}):
         assert _put(client, ALICE, {"thresholds": body}).status_code == 422
     assert client.get("/api/v1/settings", headers=ALICE).json()["data"]["thresholds"] == {}
 

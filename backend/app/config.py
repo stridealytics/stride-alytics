@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # --- Notifications ---
     SLACK_WEBHOOK: str | None = None
 
+    # --- Pipeline triggers ---
+    # Fine-grained GitHub token with Actions read+write for stridealytics/stride-alytics.
+    GITHUB_DISPATCH_TOKEN: str | None = None
+
     # --- App ---
     # Defaults to production so dev-only shortcuts (dev auth tokens) are off
     # unless ENVIRONMENT=development is set explicitly (see .env.example).
@@ -46,7 +50,11 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "*"
 
     # `.env.local` can safely override machine-specific settings without changing `.env`.
-    model_config = {"env_file": (".env", ".env.local"), "env_file_encoding": "utf-8"}
+    model_config = {
+        "env_file": (".env", ".env.local"),
+        "env_file_encoding": "utf-8",
+        "extra": "ignore",
+    }
 
 
 settings = Settings()

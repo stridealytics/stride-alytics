@@ -13,12 +13,14 @@ export function Card({ title, subtitle, actions, className, bodyClassName, child
   return (
     <section className={classNames("bg-white rounded-lg shadow-sm border border-gray-200", className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-4 px-5 py-4 border-b border-gray-200">
-          <div>
-            {title && <h2 className="text-base font-semibold text-gray-900">{title}</h2>}
-            {subtitle && <p className="text-sm text-gray-500 mt-0.5">{subtitle}</p>}
+        <header className="px-5 py-4 border-b border-gray-200">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              {title && <h2 className="text-base font-semibold text-gray-900">{title}</h2>}
+            </div>
+            {actions && <div className="flex flex-shrink-0 items-center gap-2">{actions}</div>}
           </div>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {subtitle && <p className="text-sm text-gray-500 mt-0.5">{subtitle}</p>}
         </header>
       )}
       <div className={classNames("p-5", bodyClassName)}>{children}</div>

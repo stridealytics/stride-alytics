@@ -123,12 +123,13 @@ def select_expirations(
 
 
 def _load_chain_from_yfinance(
-    symbol: str, spot: float, max_dte: int = DEFAULT_CHAIN_DAYS
+    symbol: str, spot: float, max_dte: int = DEFAULT_CHAIN_DAYS, include: str | None = None
 ) -> list[dict[str, Any]] | None:
     """Fetch the option chain from yfinance.
 
     Returns ``None`` if nothing usable could be fetched (callers decide
-    whether to fall back). ``spot`` is used to compute the Greeks.
+    whether to fall back). ``spot`` is used to compute the Greeks. ``include`` is an expiry to
+    load even when the spread-out selection would leave it out.
     """
     try:
         ticker = yf.Ticker(symbol)
@@ -143,7 +144,10 @@ def _load_chain_from_yfinance(
             return None
 
         today = date.today()
-        for expiry_str in select_expirations(list(expirations), today, max_dte):
+        selected = select_expirations(list(expirations), today, max_dte)
+        if include and include in expirations and include not in selected:
+            selected.append(include)
+        for expiry_str in selected:
             try:
                 opt_chain = ticker.option_chain(expiry_str)
                 dte = (date.fromisoformat(expiry_str) - today).days
@@ -308,11 +312,15 @@ def _get_spot(symbol: str) -> tuple[float, bool]:
 
 
 def _load_chain(
-    symbol: str, spot: float, max_dte: int = DEFAULT_CHAIN_DAYS
+    symbol: str, spot: float, max_dte: int = DEFAULT_CHAIN_DAYS, include: str | None = None
 ) -> tuple[list[dict[str, Any]], bool]:
     """Return ``(chain, is_live)``; falls back to a synthetic chain."""
     symbol = normalize_symbol(symbol)
-    chain = _load_chain_from_yfinance(symbol, spot)
+    chain = (
+        _load_chain_from_yfinance(symbol, spot, include=include)
+        if include
+        else _load_chain_from_yfinance(symbol, spot)
+    )
     if chain:
         log.info("screener.using_yfinance", symbol=symbol, contracts=len(chain))
         return chain, True
@@ -320,14 +328,14 @@ def _load_chain(
     return _load_chain_synthetic(symbol, spot), False
 
 
-ChainProvider = Callable[[str], tuple[float, list[dict[str, Any]], str]]
+ChainProvider = Callable[..., tuple[float, list[dict[str, Any]], str]]
 
 
-def load_chain(symbol: str) -> tuple[float, list[dict[str, Any]], str]:
+def load_chain(symbol: str, expiry: str | None = None) -> tuple[float, list[dict[str, Any]], str]:
     """(spot, chain rows, source). ``source`` is ``live`` only when both came from yfinance."""
     sym = normalize_symbol(symbol)
     spot, spot_live = _get_spot(sym)
-    chain, chain_live = _load_chain(sym, spot)
+    chain, chain_live = _load_chain(sym, spot, include=expiry)
     return spot, chain, "live" if (spot_live and chain_live) else "synthetic"
 
 

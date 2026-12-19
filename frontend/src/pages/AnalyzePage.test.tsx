@@ -9,9 +9,11 @@ import { AnalyzePage } from "./AnalyzePage";
 vi.mock("../api/endpoints", () => ({
   analysisApi: { get: vi.fn() },
   watchlistApi: { list: vi.fn().mockResolvedValue([]) },
+  analyticsApi: { chain: vi.fn() },
+  picksApi: { list: vi.fn().mockResolvedValue({ success: true, data: [], week_of: null }) },
 }));
 
-import { analysisApi } from "../api/endpoints";
+import { analysisApi, analyticsApi, picksApi } from "../api/endpoints";
 
 const ok: DataStatus = { status: "available", source: "live", as_of: "2026-12-11", missing_fields: [] };
 const gone: DataStatus = { status: "unavailable", source: "unavailable", as_of: null, missing_fields: [] };
@@ -94,7 +96,7 @@ describe("AnalyzePage", () => {
     expect(screen.getByText(/You already hold ACME/)).toBeInTheDocument();
     expect(screen.getByText("Blocked")).toBeInTheDocument();
     expect(screen.getByText("Unavailable right now.")).toBeInTheDocument();
-    expect(screen.getByText("Earnings: Jan 28")).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === "Earnings: Jan 28")).toBeInTheDocument();
   });
 
   it("ranks strategies for review only while the gate is blocked", async () => {
@@ -119,8 +121,69 @@ describe("AnalyzePage", () => {
       })),
     });
     open("/analyze/ACME");
-    expect(await screen.findByText("72 / 100")).toBeInTheDocument();
+    expect(await screen.findByText("72/100")).toBeInTheDocument();
     expect(screen.getByText(/IV Rank 42, which meets the minimum/)).toBeInTheDocument();
+  });
+
+  it("shows a real trade with its expiry for each recommended strategy", async () => {
+    const day = new Date();
+    day.setDate(day.getDate() + 52);
+    const expiry = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    const side = (mid: number, delta: number) => ({ bid: mid - 0.05, ask: mid + 0.05, last: mid, delta, open_interest: 900 });
+    vi.mocked(analysisApi.get).mockResolvedValue(analysis);
+    vi.mocked(analyticsApi.chain).mockResolvedValue({
+      symbol: "ACME", spot: 142, source: "live", expiry, dte: 52, expiries: [expiry],
+      strikes: [
+        { strike: 125, call: null, put: side(0.8, -0.07) },
+        { strike: 130, call: null, put: side(1.8, -0.14) },
+        { strike: 155, call: side(1.7, 0.14), put: null },
+        { strike: 160, call: side(0.7, 0.07), put: null },
+      ],
+    } as never);
+    open("/analyze/ACME");
+    // Ranked Iron Condor, then the other three as unranked examples.
+    expect(await screen.findAllByText("ACME 130P")).toHaveLength(3);
+    expect(screen.getAllByText("ACME 160C")).toHaveLength(2);
+    expect(screen.getAllByText("Not ranked for this ticker.")).toHaveLength(3);
+    expect(screen.getByText("$200.00")).toBeInTheDocument(); // net credit
+    expect(screen.getByText("$300.00")).toBeInTheDocument(); // max loss
+    expect(screen.getAllByText(/52 days/)).toHaveLength(4);
+    expect(analyticsApi.chain).toHaveBeenLastCalledWith("ACME", expiry);
+  });
+
+  it("shows this week's pick for the ticker with its contract", async () => {
+    vi.mocked(analysisApi.get).mockResolvedValue(analysis);
+    vi.mocked(picksApi.list).mockResolvedValue({
+      success: true,
+      week_of: "2026-12-14",
+      data: [
+        {
+          id: "p1", symbol: "ACME", side: "call", strike: 155, expiry: "2027-01-15", entry_price: 1.7,
+          rationale: "Bear Call Spread / Iron Condor; option score 7/9", week_of: "2026-12-14",
+        },
+      ],
+    } as never);
+    const side = (mid: number, delta: number) => ({ bid: mid - 0.05, ask: mid + 0.05, last: mid, delta, open_interest: 900 });
+    vi.mocked(analyticsApi.chain).mockResolvedValue({
+      symbol: "ACME", spot: 142, source: "live", expiry: "2027-01-15", dte: 27, expiries: ["2027-01-15"],
+      strikes: [
+        { strike: 125, call: null, put: side(0.8, -0.07) },
+        { strike: 130, call: null, put: side(1.8, -0.14) },
+        { strike: 155, call: side(1.7, 0.14), put: null },
+        { strike: 160, call: side(0.7, 0.07), put: null },
+      ],
+    } as never);
+    open("/analyze/ACME");
+    expect(await screen.findByRole("link", { name: "Bear Call Spread" })).toHaveAttribute(
+      "href",
+      "/strategies/call-credit-spread?pick=p1",
+    );
+    expect(screen.getByText(/Sell the 155 call expiring Jan 15, 2027/)).toBeInTheDocument();
+    // Both of the pick's strategies show their own legs and expiry.
+    expect(screen.getAllByText("Expires 2027-01-15")).toHaveLength(2);
+    expect(await screen.findAllByText("ACME 155C")).toHaveLength(2);
+    expect(screen.getAllByText("ACME 160C")).toHaveLength(2);
+    expect(screen.getByText("ACME 130P")).toBeInTheDocument();
   });
 
   it("explains a failure and offers a retry", async () => {

@@ -42,7 +42,8 @@ async def chain(
 ) -> dict[str, Any]:
     """Calls and puts per strike for one expiry. ``source`` is ``live`` or ``synthetic``."""
     sym = normalize_symbol(symbol)
-    spot, rows, source = await run_in_threadpool(provider, sym)
+    wanted = (expiry.isoformat(),) if expiry else ()
+    spot, rows, source = await run_in_threadpool(provider, sym, *wanted)
     if not rows:
         raise HTTPException(status_code=404, detail=f"No option chain found for {sym}")
 

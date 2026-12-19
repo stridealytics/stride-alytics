@@ -1,4 +1,5 @@
 import { Card, Input, Select, Button } from "../ui";
+import { TITLES } from "../../constants/titles";
 import { useScreenerLimits } from "../../hooks/queries";
 import { useScreenerStore } from "../../store";
 import type { OptionType } from "../../types";
@@ -10,7 +11,7 @@ export function FilterPanel({ onRun, running }: { onRun: () => void; running: bo
   const max = useScreenerLimits().data?.data.max_results_per_call;
 
   return (
-    <Card title="Filters" subtitle="Narrow the options chain">
+    <Card title={TITLES.SCREENER.FILTERS} subtitle="Narrow the options chain">
       <form
         className="space-y-4"
         onSubmit={(e) => {

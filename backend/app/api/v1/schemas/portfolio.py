@@ -6,7 +6,7 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 # --- Portfolios ---
 
@@ -56,6 +56,23 @@ class TradeCreate(BaseModel):
     band: Band | None = None
     risk_amount: float | None = Field(default=None, ge=0)
     credit: float | None = Field(default=None, ge=0)
+    # Bought leg: makes a short option a vertical credit spread, entry_price being the net credit.
+    long_strike: float | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def _check_spread(self) -> TradeCreate:
+        if self.long_strike is None:
+            return self
+        if self.trade_type == "stock" or self.direction != "short":
+            raise ValueError("long_strike is only for a short (credit) option spread")
+        if self.strike is None or self.expiry is None:
+            raise ValueError("a spread needs a strike and an expiry")
+        width = (self.long_strike - self.strike) * (1 if self.trade_type == "call" else -1)
+        if width <= 0:
+            raise ValueError("the bought leg must be further out of the money than the sold one")
+        if self.entry_price >= width:
+            raise ValueError("the net credit must be below the spread width")
+        return self
 
 
 class TradeClose(BaseModel):
@@ -82,6 +99,7 @@ class TradeOut(BaseModel):
     open: bool
     notes: str | None = None
     strike: float | None = None
+    long_strike: float | None = None
     expiry: str | None = None
     strategy: str | None = None
     layer: Layer | None = None
