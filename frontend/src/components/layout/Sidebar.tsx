@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
+  BookOpen,
   Briefcase,
   Calculator,
   ChevronDown,
@@ -41,6 +42,7 @@ const PRIMARY: NavItem[] = [
   { to: "/analyze", label: "Analyze Ticker", icon: Search },
   { to: "/portfolio", label: "Portfolio", icon: Briefcase },
   { to: "/strategy-matrix", label: "Strategy Matrix", icon: LayoutDashboard },
+  { to: "/strategies", label: "Strategy Guide", icon: BookOpen },
 ];
 
 const TOOLS: NavItem[] = [

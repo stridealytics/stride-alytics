@@ -272,7 +272,7 @@ def chain_provider():
     ]
     state = {"source": "live", "rows": rows, "symbols": []}
 
-    def provider(symbol: str):
+    def provider(symbol: str, expiry: str | None = None):
         state["symbols"].append(symbol)
         return 201.0, state["rows"], state["source"]
 

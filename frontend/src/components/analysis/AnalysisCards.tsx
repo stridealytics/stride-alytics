@@ -29,7 +29,7 @@ function MiniBar({ value, min = 0, max = 100, lowEnd = 30, highEnd = 70 }: {
 }
 function Section({ title, data, children }: { title: ReactNode; data?: DataStatus; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm tabular-nums">
+    <section className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm tabular-nums shadow-sm">
       <h2 className="mb-2 text-base font-semibold">{title}</h2>
       {data?.status === "unavailable" ? (
         <p className="text-slate-600">Unavailable right now.</p>
@@ -163,6 +163,29 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
 
   return (
     <Section title={title} data={t.data}>
+      {/* Support / resistance */}
+      <div className="mb-3">
+        <p className="mb-1 text-xs font-medium text-slate-500 uppercase tracking-wide">Levels</p>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <p className="mb-1 text-xs text-slate-500">Support</p>
+            <div className="flex flex-wrap gap-1">
+              {t.support.length ? t.support.map((s) => (
+                <span key={s} className="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-800">${s.toFixed(2)}</span>
+              )) : <span className="text-slate-400 text-xs">None found</span>}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1 text-xs text-slate-500">Resistance</p>
+            <div className="flex flex-wrap gap-1">
+              {t.resistance.length ? t.resistance.map((r) => (
+                <span key={r} className="rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800">${r.toFixed(2)}</span>
+              )) : <span className="text-slate-400 text-xs">None found</span>}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Moving averages */}
       <div className="mb-3">
         <p className="mb-1 text-xs font-medium text-slate-500 uppercase tracking-wide">Moving averages vs price</p>
@@ -177,13 +200,14 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
         </div>
       </div>
 
+      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
       {/* Momentum */}
-      <div className="mb-3">
+      <div>
         <p className="mb-1 text-xs font-medium text-slate-500 uppercase tracking-wide">Momentum</p>
         <div className="space-y-1">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
             <span className="text-slate-900">RSI 14</span>
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2">
               {rsi !== null && <MiniBar value={rsi} lowEnd={30} highEnd={70} />}
               <span className={classNames("text-right", rsiColor)}>
                 {num(rsi, 1)}{rsiLabel}
@@ -208,12 +232,12 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
       </div>
 
       {/* Volatility & bands */}
-      <div className="mb-3">
+      <div>
         <p className="mb-1 text-xs font-medium text-slate-500 uppercase tracking-wide">Volatility &amp; bands</p>
         <div className="space-y-1">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
             <span className="text-slate-900">Bollinger position</span>
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2">
               {boll !== null && <MiniBar value={Math.min(1, Math.max(0, boll))} min={0} max={1} lowEnd={0.2} highEnd={0.8} />}
               <span className="text-right">{bollLabel}</span>
             </div>
@@ -229,27 +253,6 @@ export function TechnicalsCard({ a }: { a: TickerAnalysis }) {
         </div>
       </div>
 
-      {/* Support / resistance */}
-      <div>
-        <p className="mb-1 text-xs font-medium text-slate-500 uppercase tracking-wide">Levels</p>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <p className="mb-1 text-xs text-slate-500">Support</p>
-            <div className="flex flex-wrap gap-1">
-              {t.support.length ? t.support.map((s) => (
-                <span key={s} className="rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-800">${s.toFixed(2)}</span>
-              )) : <span className="text-slate-400 text-xs">None found</span>}
-            </div>
-          </div>
-          <div>
-            <p className="mb-1 text-xs text-slate-500">Resistance</p>
-            <div className="flex flex-wrap gap-1">
-              {t.resistance.length ? t.resistance.map((r) => (
-                <span key={r} className="rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800">${r.toFixed(2)}</span>
-              )) : <span className="text-slate-400 text-xs">None found</span>}
-            </div>
-          </div>
-        </div>
       </div>
     </Section>
   );
@@ -366,15 +369,15 @@ export function StrategyCard({ a }: { a: TickerAnalysis }) {
           : "The match score compares conditions. It is not a win probability."}
       </p>
       {a.recommendations_reason && <p className="mt-2">{a.recommendations_reason}</p>}
-      <ol className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <ol className="mt-2 grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))]">
         {ideas.map((idea) => (
-          <li key={idea.strategy} className="rounded border border-slate-200 px-3 py-2 list-none">
+          <li key={idea.strategy} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 list-none">
             <div className="flex items-start justify-between gap-1 mb-1">
               <p className="font-semibold leading-snug">
                 {idea.rank}. {idea.strategy}
               </p>
               {!paused && (
-                <span className="flex-shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700">
+                <span className="flex-shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-medium text-indigo-800">
                   {Math.round(idea.match_score)}/100
                 </span>
               )}
@@ -412,6 +415,22 @@ export function StrategyCard({ a }: { a: TickerAnalysis }) {
   );
 }
 
+const REGIME_TONE: Record<string, string> = {
+  DEFENSIVE: "bg-amber-100 text-amber-800",
+  NORMAL: "bg-blue-100 text-blue-800",
+  GROWTH: "bg-green-100 text-green-800",
+};
+
+function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="font-medium">{children}</dd>
+    </div>
+  );
+}
+
+/** Market regime as a one-row strip that sits beside the ticker. */
 export function RegimeCard({ a }: { a: TickerAnalysis }) {
   const r = a.regime;
   const spyGapPct =
@@ -419,28 +438,43 @@ export function RegimeCard({ a }: { a: TickerAnalysis }) {
       ? (r.spy_price / r.spy_ma200 - 1) * 100
       : null;
   return (
-    <Section title={TITLES.ANALYSIS.MARKET_REGIME} data={r.data}>
-      <p>
-        <strong>{r.state}</strong>
-        {r.score !== null && ` (score ${r.score})`}
-      </p>
-      <p>VIX {num(r.vix, 1)}</p>
-      {spyGapPct !== null && (
-        <p>
-          SPY {r.spy_price!.toFixed(2)} ·{" "}
-          <span className={spyGapPct >= 0 ? "text-green-700" : "text-red-600"}>
-            {spyGapPct >= 0 ? "+" : ""}
-            {spyGapPct.toFixed(1)}% vs 200-day MA
-          </span>{" "}
-          ({r.spy_ma200!.toFixed(2)})
-        </p>
+    <section className="text-sm tabular-nums">
+      <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        {TITLES.ANALYSIS.MARKET_REGIME}
+      </h2>
+      {r.data.status === "unavailable" ? (
+        <p className="text-slate-600">Unavailable right now.</p>
+      ) : (
+        <>
+          <dl className="flex flex-wrap gap-x-6 gap-y-2">
+            <Stat label="State">
+              <span className={classNames("rounded-full px-2 py-0.5 text-xs font-semibold", REGIME_TONE[r.state] ?? "bg-slate-100 text-slate-700")}>
+                {r.state}
+              </span>
+              {r.score !== null && <span className="ml-1">score {r.score}</span>}
+            </Stat>
+            <Stat label="VIX">{num(r.vix, 1)}</Stat>
+            {spyGapPct !== null && (
+              <Stat label={`SPY vs 200-day MA (${r.spy_ma200!.toFixed(2)})`}>
+                {r.spy_price!.toFixed(2)}{" "}
+                <span className={spyGapPct >= 0 ? "text-green-700" : "text-red-600"}>
+                  {spyGapPct >= 0 ? "+" : ""}
+                  {spyGapPct.toFixed(1)}%
+                </span>
+              </Stat>
+            )}
+            {r.layer_split && (
+              <Stat label="Base/Growth split">
+                {r.layer_split.base}/{r.layer_split.growth}
+              </Stat>
+            )}
+            <Stat label="Layer for this ticker">{a.layer === "base" ? "Base" : "Growth"}</Stat>
+          </dl>
+          {r.data.status === "partial" && (
+            <p className="mt-1 text-xs text-slate-500">Some values are unavailable.</p>
+          )}
+        </>
       )}
-      {r.layer_split && (
-        <p>
-          Base/Growth split {r.layer_split.base}/{r.layer_split.growth}
-        </p>
-      )}
-      <p>Layer used for this ticker: {a.layer === "base" ? "Base" : "Growth"}</p>
-    </Section>
+    </section>
   );
 }

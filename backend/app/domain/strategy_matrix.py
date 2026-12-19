@@ -15,12 +15,48 @@ AVAILABLE, LIMITED, BLOCKED = "available", "limited", "blocked"
 
 # strategy -> (description, {regime: (availability, layers, bands, note)})
 _STRATEGIES: dict[str, tuple[str, dict[str, tuple[str, tuple[str, ...], tuple[str, ...], str]]]] = {
+    "Poor Man's Covered Call (PMCC)": (
+        "Buy a deep ITM LEAPS call and sell near-term OTM calls against it; a debit strategy requiring a bullish trend.",
+        {
+            "DEFENSIVE": (
+                BLOCKED,
+                (),
+                (),
+                "High volatility crushes LEAPS value; bad time to buy premium.",
+            ),
+            "NORMAL": (
+                LIMITED,
+                ("growth",),
+                ("C", "D"),
+                "Needs confirmed uptrend (ADX > 25) to work well.",
+            ),
+            "GROWTH": (
+                AVAILABLE,
+                ("growth",),
+                ("C", "D"),
+                "Bullish regime with strong trend — ideal setup.",
+            ),
+        },
+    ),
     "Iron Condor": (
         "Short call and put spreads around the price; profits if it stays in a range.",
         {
             "DEFENSIVE": (LIMITED, ("base",), ("A", "B"), "Wide wings only; halved size."),
             "NORMAL": (AVAILABLE, ("base", "growth"), ("A", "B", "C"), "Core range strategy."),
             "GROWTH": (LIMITED, ("base",), ("B", "C"), "Trends can run through the range."),
+        },
+    ),
+    "Cash-Secured Put": (
+        "Sell a put with enough cash reserved to buy the shares; profits if the price stays above the strike.",
+        {
+            "DEFENSIVE": (LIMITED, ("base",), ("A",), "Far OTM only; full cash reserve required."),
+            "NORMAL": (
+                AVAILABLE,
+                ("base", "growth"),
+                ("A", "B", "C"),
+                "Core wheel-entry strategy.",
+            ),
+            "GROWTH": (AVAILABLE, ("base", "growth"), ("B", "C", "D"), "Bullish tilt suits it."),
         },
     ),
     "Put Credit Spread": (

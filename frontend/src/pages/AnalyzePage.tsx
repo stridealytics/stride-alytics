@@ -10,6 +10,7 @@ import {
   StrategyCard,
   TechnicalsCard,
 } from "../components/analysis/AnalysisCards";
+import { RecommendedTrades } from "../components/analysis/RecommendedTrades";
 import { TickerSearch } from "../components/search/TickerSearch";
 import { Button } from "../components/ui";
 import { useTickerAnalysis } from "../hooks/queries";
@@ -112,15 +113,18 @@ export function AnalyzePage() {
       )}
       {query.data && (
         <>
-          <Quote a={query.data} />
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <Quote a={query.data} />
+            <RegimeCard a={query.data} />
+          </div>
           <GateCard a={query.data} />
           <div className="grid gap-3 lg:grid-cols-2">
-            <TechnicalsCard a={query.data} />
             <div className="space-y-3">
+              <TechnicalsCard a={query.data} />
               <RelativeStrengthCard a={query.data} />
-              <RegimeCard a={query.data} />
               <PortfolioCard a={query.data} />
             </div>
+            <RecommendedTrades a={query.data} />
           </div>
           <StrategyCard a={query.data} />
         </>
