@@ -216,7 +216,7 @@ def test_saving_needs_a_name(client: TestClient) -> None:
 
 def test_matrix_shape_and_current_regime(client: TestClient) -> None:
     d = client.get("/api/v1/strategy-matrix", headers=ALICE).json()["data"]
-    assert d["regimes"] == ["DEFENSIVE", "NORMAL", "GROWTH"] and len(d["rows"]) == 6
+    assert d["regimes"] == ["DEFENSIVE", "NORMAL", "GROWTH"] and len(d["rows"]) == 8
     assert d["current_regime"] == "GROWTH" and d["gate_clear"] is True
     assert all(r["cells"]["GROWTH"]["gate"] == "clear" for r in d["rows"])
 
