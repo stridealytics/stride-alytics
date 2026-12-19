@@ -123,6 +123,12 @@ def add_long_leg(chain: pd.DataFrame, short: dict) -> dict | None:
     return {**short, "contract_credit": credit, "contract_long_strike": float(wing["strike"])}
 
 
+IRON_CONDOR_NOTE = (
+    "Alpha doesn't choose contracts for Iron Condors yet. "
+    "It needs both a put spread and a call spread."
+)
+
+
 def choose(
     ticker: str,
     spot: float,
@@ -137,6 +143,8 @@ def choose(
     """
     side = short_side(strategy)
     if side is None:
+        if "iron condor" in (strategy or "").lower():
+            return _blank(IRON_CONDOR_NOTE)
         return _blank("This strategy is not a single short put or call.")
     today = today or date.today()
     p_min, p_max = _DTE_PREFERRED.get(layer, (DTE_PREFERRED_MIN, DTE_PREFERRED_MAX))

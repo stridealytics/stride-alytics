@@ -292,6 +292,15 @@ def test_pick_tags_tell_the_cards_apart() -> None:
     assert waiting["label"] == "Waiting for Recovery" and "BR-110" in waiting["rule"]
 
 
+def test_stored_picks_no_longer_name_the_short_strangle() -> None:
+    old = "This strategy is not a single short put or call."
+    rationale, note = dt.pick_text("Iron Condor / Short Strangle; IV rank 65", old)
+    assert rationale == "Iron Condor; IV rank 65"
+    assert note is not None and note.startswith("Alpha doesn't choose contracts for Iron Condors")
+    assert dt.pick_text("Directional Spread", old) == ("Directional Spread", old)
+    assert dt.pick_text(None, None) == (None, None)
+
+
 def _alert_codes(mark: float, days: int = 38) -> dict[str, str]:
     pos = PositionInput(
         trade_id="t",

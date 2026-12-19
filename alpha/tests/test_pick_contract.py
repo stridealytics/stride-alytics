@@ -15,7 +15,7 @@ def test_only_premium_selling_tags_get_a_side():
     for tag in (
         "Bull Call Debit Spread / Call Calendar",
         "Bear Put Debit Spread / Put Calendar",
-        "Iron Condor / Short Strangle",
+        "Iron Condor",
         "Directional Spread",
         None,
     ):
@@ -105,6 +105,7 @@ def test_no_contract_leaves_fields_blank_with_a_reason(monkeypatch):
     got = pc.choose("AAA", 100, "Short Put / Bull Put Spread")
     assert got["contract_strike"] is None and "No expiry" in got["contract_note"]
     assert "not a single short" in pc.choose("AAA", 100, "Directional Spread")["contract_note"]
+    assert pc.choose("AAA", 100, "Iron Condor")["contract_note"] == pc.IRON_CONDOR_NOTE
 
 
 def test_a_call_is_only_offered_as_a_spread():

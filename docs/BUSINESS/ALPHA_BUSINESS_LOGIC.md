@@ -210,7 +210,7 @@ Tags are assigned at run time and are **regime-aware**. When the market regime i
 |--------|--------|-----------|---------------|
 | ≥ 50 | Bullish | Short Put / Bull Put Spread | Short Put / Bull Put Spread |
 | ≥ 50 | Bearish | Bear Call Spread / Iron Condor | Bear Call Spread |
-| ≥ 50 | Range | Iron Condor / Short Strangle | Bull Put Spread only |
+| ≥ 50 | Range | Iron Condor | Bull Put Spread only |
 | ≤ 30 | Bullish | Bull Call Debit Spread / Call Calendar | Bull Call Debit Spread / Call Calendar |
 | ≤ 30 | Bearish | Bear Put Debit Spread / Put Calendar | Bear Put Debit Spread / Put Calendar |
 | ≤ 30 | Range | Straddle / Strangle / Calendar | Wait — market is DEFENSIVE |

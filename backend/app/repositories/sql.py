@@ -24,6 +24,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
 from app import models as m
+from app.domain.downtrend import pick_text
 from app.domain.regime_score import RegimeScore
 from app.domain.thresholds import resolve as resolve_thresholds
 from app.services.portfolio import Portfolio, Trade, calculate_pnl
@@ -883,6 +884,7 @@ class Repo:
 
     @staticmethod
     def _pick_dict(row: m.WeeklyPick) -> dict[str, Any]:
+        rationale, note = pick_text(row.rationale, row.contract_note)
         return {
             "id": str(row.id),
             "symbol": row.symbol,
@@ -897,8 +899,8 @@ class Repo:
             "stop_loss": _num(row.stop_loss),
             "underlying_price": _num(row.underlying_price),
             "delta": _num(row.delta),
-            "contract_note": row.contract_note,
-            "rationale": row.rationale,
+            "contract_note": note,
+            "rationale": rationale,
             "confidence": _num(row.confidence),
             "week_of": row.week_of.isoformat(),
             "generated_at": _iso(row.generated_at),
