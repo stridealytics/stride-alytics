@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import Ctx, get_ctx
 from app.domain.alerts import rank, summarize
 from app.domain.allocation import growth_locked, layer_split
+from app.api.v1.endpoints.picks import flag_picks
 from app.domain.ev import rank_picks
 from app.services.position_data import PositionDataProvider, get_position_data_provider
 from app.services.positions import annotate_acks, evaluate_open_positions
@@ -45,6 +46,7 @@ async def summary(
     state = account.regime.state
 
     all_picks, picks_week = await ctx.repo.list_picks(limit=50)
+    await flag_picks(all_picks)
     picks = rank_picks(all_picks)[:TOP_N_PICKS]
     return {
         "success": True,

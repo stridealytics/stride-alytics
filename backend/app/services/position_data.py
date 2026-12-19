@@ -10,6 +10,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 
 from app.domain.alerts import CONTRACT_MULTIPLIER, MarketInput
@@ -24,7 +25,7 @@ CACHE_TTL_SECONDS = 60
 NEGATIVE_TTL_SECONDS = 30
 CACHE_MAX_ENTRIES = 256
 PositionDataProvider = Callable[..., MarketInput]
-PositionCacheKey = tuple[str, str, float | None, date | None]
+PositionCacheKey = tuple[str, str, float | None, date | None, float | None]
 
 _lock = threading.Lock()
 _cache: dict[PositionCacheKey, tuple[float, MarketInput]] = {}
@@ -77,8 +78,16 @@ def fetch_position_market(
     trade_type: str,
     strike: float | None = None,
     expiry: date | None = None,
+    long_strike: float | None = None,
 ) -> MarketInput:
-    key = (symbol, trade_type, strike, expiry)
+    """With ``long_strike`` the mark and theta are net of the bought leg; delta is the short leg's."""
+    if long_strike is not None:
+        short = fetch_position_market(symbol, trade_type=trade_type, strike=strike, expiry=expiry)
+        long = fetch_position_market(
+            symbol, trade_type=trade_type, strike=long_strike, expiry=expiry
+        )
+        return _net(short, long)
+    key = (symbol, trade_type, strike, expiry, long_strike)
     now = time.monotonic()
     with _lock:
         hit = _cache.get(key)
@@ -128,6 +137,17 @@ def fetch_position_market(
                 del _cache[stale]
         _cache[key] = (now, result)
     return result
+
+
+def _net(short: MarketInput, long: MarketInput) -> MarketInput:
+    """A spread's market. Without both marks there is no spread price (never just one leg's)."""
+    mark = None
+    if short.mark is not None and long.mark is not None:
+        mark = max(short.mark - long.mark, 0.0)
+    theta = None
+    if short.theta is not None and long.theta is not None:
+        theta = round(short.theta - long.theta, 2)
+    return replace(short, mark=mark, theta=theta, long_delta=long.delta)
 
 
 def get_position_data_provider() -> PositionDataProvider:

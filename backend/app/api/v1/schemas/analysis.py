@@ -70,6 +70,7 @@ class RegimeContext(BaseModel):
     score: float | None
     state: Literal["DEFENSIVE", "NORMAL", "GROWTH", "UNKNOWN"]
     market_down: bool | None
+    market_mode: Literal["normal", "caution", "downtrend"] | None = None
     vix: float | None
     vix_percentile: float | None
     spy_price: float | None

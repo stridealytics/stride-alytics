@@ -12,11 +12,12 @@ import {
 } from "../components/analysis/AnalysisCards";
 import { RecommendedTrades } from "../components/analysis/RecommendedTrades";
 import { TickerSearch } from "../components/search/TickerSearch";
-import { Button } from "../components/ui";
 import { useTickerAnalysis } from "../hooks/queries";
 import type { TickerAnalysis } from "../types";
 import { fmtCompactUsd, fmtDay } from "../utils";
 import { toSymbol } from "../utils/symbolSearch";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
 
 function Quote({ a }: { a: TickerAnalysis }) {
   const { price, change_percent: change, market_cap: cap, sector, data } = a.quote;
@@ -99,17 +100,10 @@ export function AnalyzePage() {
         {query.data && <AddToWatchlist symbol={query.data.symbol} />}
       </div>
       {query.isLoading && (
-        <p role="status" className="text-sm text-slate-600">
-          Analyzing {symbol}… This can take up to a minute if the server was asleep.
-        </p>
+        <Spinner page label={`Analyzing ${symbol}…`} />
       )}
       {query.isError && (
-        <div role="alert" className="space-y-2 rounded-lg border border-gray-300 bg-gray-100 px-4 py-3 text-sm">
-          <p>{extractErrorMessage(query.error)}</p>
-          <Button variant="secondary" onClick={() => void query.refetch()}>
-            Retry
-          </Button>
-        </div>
+        <ErrorState page onRetry={() => void query.refetch()}>{extractErrorMessage(query.error)}</ErrorState>
       )}
       {query.data && (
         <>

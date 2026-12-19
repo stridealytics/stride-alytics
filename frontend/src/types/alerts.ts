@@ -23,6 +23,7 @@ export interface PositionAlert {
   quantity: number;
   strategy_detail: {
     strike: number | null;
+    long_strike?: number | null;
     expiry: string | null;
     layer: string | null;
     band: string | null;
@@ -79,6 +80,12 @@ export interface WeeklyPick {
   sector?: string | null;
   side: "call" | "put" | "stock";
   strike: number | null;
+  /** Bought call of a call credit spread; entry_price is then the net credit. */
+  long_strike?: number | null;
+  /** Why the market block rules this pick out; null or absent when it does not. */
+  blocked_reason?: string | null;
+  /** Short labels for the failed rules; ``banned`` marks a never-allowed kind. */
+  blocked_tags?: { label: string; banned: boolean; rule?: string }[];
   expiry: string | null;
   entry_price: number;
   target_price: number | null;

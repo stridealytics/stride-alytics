@@ -122,6 +122,6 @@ describe("Weekly Picks page", () => {
   it("shows an error when picks cannot load", async () => {
     vi.mocked(picksApi.list).mockRejectedValue(new Error("boom"));
     renderWithRouter(<PicksPage />);
-    expect(await screen.findByText("Could not load the picks. Try refreshing.")).toBeInTheDocument();
+    expect(await screen.findByText("Could not load the picks.")).toBeInTheDocument();
   });
 });

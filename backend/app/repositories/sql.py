@@ -102,6 +102,7 @@ def _to_trade(row: m.Trade) -> Trade:
         risk_amount=_num(row.risk_amount),
         credit=_num(row.credit),
         entry_ev=_num(row.entry_ev),
+        long_strike=_num(row.long_strike),
     )
 
 
@@ -127,6 +128,7 @@ def trade_snapshot(t: Trade) -> dict[str, Any]:
         "entry_date": t.entry_date.isoformat() if t.entry_date else None,
         "exit_date": t.exit_date.isoformat() if t.exit_date else None,
         "strike": t.strike,
+        "long_strike": t.long_strike,
         "expiry": t.expiry.isoformat() if t.expiry else None,
         "strategy": t.strategy,
         "layer": t.layer,
@@ -270,6 +272,7 @@ class Repo:
             risk_amount=trade.risk_amount,
             credit=trade.credit,
             entry_ev=trade.entry_ev,
+            long_strike=trade.long_strike,
         )
         self.s.add(row)
         await self.s.flush()
@@ -887,6 +890,7 @@ class Repo:
             "sector": row.sector,
             "side": row.side,
             "strike": _num(row.strike),
+            "long_strike": _num(row.long_strike),
             "expiry": row.expiry.isoformat() if row.expiry else None,
             "entry_price": _num(row.entry_price),
             "target_price": _num(row.target_price),

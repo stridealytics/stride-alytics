@@ -1,6 +1,7 @@
 import { useOptionChain } from "../hooks/queries";
 import type { WeeklyPick } from "../types";
 import { buildPickTrade, fmtUsd } from "../utils";
+import { Spinner } from "./ui/Spinner";
 
 /** One strategy's legs and totals around a weekly pick's short strike, at current prices. */
 export function PickLegs({ slug, pick }: { slug: string; pick: WeeklyPick }) {
@@ -8,7 +9,7 @@ export function PickLegs({ slug, pick }: { slug: string; pick: WeeklyPick }) {
   // Synthetic chains are placeholder data and must never be shown as trade values.
   const trade = chain.data?.source === "live" ? buildPickTrade(slug, pick, chain.data) : null;
 
-  if (chain.isLoading) return <p className="text-gray-500">Loading current prices…</p>;
+  if (chain.isLoading) return <Spinner label="Loading current prices…" />;
   if (!trade) {
     return <p className="text-gray-500">Live prices for every leg of this strategy are not available right now.</p>;
   }

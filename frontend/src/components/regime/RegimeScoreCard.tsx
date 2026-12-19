@@ -2,6 +2,8 @@ import { Badge, Card, Table } from "../ui";
 import { TITLES } from "../../constants/titles";
 import { useRegimeHistory, useRegimeScore } from "../../hooks/queries";
 import type { RegimeHistoryRow, RegimeState } from "../../types";
+import { Spinner } from "../ui/Spinner";
+import { ErrorState } from "../ui/ErrorState";
 
 const TONE: Record<RegimeState, "red" | "blue" | "green" | "gray"> = {
   DEFENSIVE: "red",
@@ -43,9 +45,9 @@ export function RegimeScoreCard() {
       subtitle="0–100 from trend, VIX and IV rank. DEFENSIVE below 40, NORMAL 40–70, GROWTH 70 and above."
     >
       {score.isLoading ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <Spinner label="Loading…" />
       ) : score.isError || !score.data ? (
-        <p className="text-sm text-red-600">Could not load the regime score.</p>
+        <ErrorState onRetry={() => void score.refetch()}>Could not load the regime score.</ErrorState>
       ) : (
         <div className="space-y-4">
           <div className="flex items-center gap-3">
@@ -92,6 +94,7 @@ export function RegimeScoreCard() {
         <Table<RegimeHistoryRow>
           loading={history.isLoading}
           error={history.isError && "Could not load the history."}
+          onRetry={() => void history.refetch()}
           rows={history.data ?? []}
           rowKey={(r) => r.as_of}
           empty="History builds up as the score is recorded each day."

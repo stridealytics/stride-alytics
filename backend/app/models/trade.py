@@ -41,6 +41,8 @@ class Trade(Base):
     # --- Fields added in migration 007 (needed for DTE, Greeks, risk and band caps) ---
     strike: Mapped[float | None] = mapped_column(DECIMAL(10, 2), nullable=True)
     expiry: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Migration 021: the bought leg of a credit spread; prices are then net of both legs.
+    long_strike: Mapped[float | None] = mapped_column(DECIMAL(10, 2), nullable=True)
     strategy: Mapped[str | None] = mapped_column(String(64), nullable=True)
     layer: Mapped[str | None] = mapped_column(String(8), nullable=True)  # 'base' | 'growth'
     band: Mapped[str | None] = mapped_column(String(1), nullable=True)  # 'A'..'E'

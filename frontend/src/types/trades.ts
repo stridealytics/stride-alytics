@@ -20,6 +20,8 @@ export interface TradeOut {
   open: boolean;
   notes?: string | null;
   strike?: number | null;
+  /** Bought leg of a credit spread; prices are then net of both legs. */
+  long_strike?: number | null;
   expiry?: string | null;
   strategy?: string | null;
   layer?: Layer | null;
@@ -39,6 +41,7 @@ export interface TradeCreate {
   entry_date: string;
   notes?: string | null;
   strike?: number | null;
+  long_strike?: number | null;
   expiry?: string | null;
   strategy?: string | null;
   layer?: Layer | null;

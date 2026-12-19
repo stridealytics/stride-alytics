@@ -84,6 +84,6 @@ describe("Exit Alerts page", () => {
   it("shows an error when alerts cannot load", async () => {
     vi.mocked(alertsApi.exits).mockRejectedValue(new Error("boom"));
     renderWithRouter(<ExitAlertsPage />);
-    expect(await screen.findByText("Could not load alerts. Try refreshing.")).toBeInTheDocument();
+    expect(await screen.findByText("Could not load alerts.")).toBeInTheDocument();
   });
 });

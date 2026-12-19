@@ -10,6 +10,9 @@ one from 28 to 65 days is used; the pick shows its actual days to expiry. Credit
 When no contract passes the pick keeps its blank values and ``contract_note`` says why; nothing is
 estimated.
 
+A call is only ever offered as a call credit spread (BR-111): a higher call is bought, as close to
+$5 above the short strike as is quoted, and the credit is net of it. Without one the pick is blank.
+
 Yahoo publishes no delta, so it is computed with Black-Scholes from the contract's implied
 volatility (dividends ignored).
 """
@@ -36,6 +39,7 @@ SPREAD_MAX_PCT = 10.0  # BR-017
 OPEN_INTEREST_MIN = 500  # BR-018
 RISK_FREE_RATE = 0.05
 MIN_IV = 0.01  # Yahoo reports about 0 for a contract with no quote
+SPREAD_WIDTH = 5.0  # dollars between the sold and the bought call
 
 FIELDS = (
     "contract_expiry",
@@ -43,6 +47,7 @@ FIELDS = (
     "contract_credit",
     "contract_delta",
     "contract_note",
+    "contract_long_strike",
 )
 
 
@@ -97,9 +102,25 @@ def candidates(chain: pd.DataFrame, spot: float, expiry: str, days: int, side: s
                     "contract_credit": round(float(mid), 2),
                     "contract_delta": round(float(delta), 4),
                     "contract_note": None,
+                    "contract_long_strike": None,
                 }
             )
     return found
+
+
+def add_long_leg(chain: pd.DataFrame, short: dict) -> dict | None:
+    """``short`` turned into a spread by buying a higher call, or None when none is quoted."""
+    strike = short["contract_strike"]
+    numbers = chain[["strike", "bid", "ask"]].apply(pd.to_numeric, errors="coerce").dropna()
+    quoted = numbers[(numbers["strike"] > strike) & (numbers["ask"] >= numbers["bid"])]
+    quoted = quoted[quoted["ask"] > 0]
+    if quoted.empty:
+        return None
+    wing = quoted.loc[(quoted["strike"] - strike - SPREAD_WIDTH).abs().idxmin()]
+    credit = round(short["contract_credit"] - float(wing["bid"] + wing["ask"]) / 2, 2)
+    if not 0 < credit < float(wing["strike"]) - strike:
+        return None
+    return {**short, "contract_credit": credit, "contract_long_strike": float(wing["strike"])}
 
 
 def choose(
@@ -129,7 +150,11 @@ def choose(
         for expiry, days in window:
             chain = source.option_chain(expiry)
             table = chain.puts if side == "put" else chain.calls
-            found += candidates(table, spot, expiry, days, side)
+            passing = candidates(table, spot, expiry, days, side)
+            if side == "call":
+                spreads = (add_long_leg(table, c) for c in passing)
+                passing = [s for s in spreads if s is not None]
+            found += passing
     except Exception as exc:  # noqa: BLE001 - yfinance is unofficial: leave the pick blank
         print(f"[INFO] no contract for {ticker}: {exc}")
         return _blank("The option chain could not be read.")

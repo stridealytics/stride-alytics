@@ -194,6 +194,8 @@ Range → Mixed signals
 
 # 8. Weekly Watchlist Logic
 
+A call pick is always a **call credit spread** (BR-111): alpha buys a call about $5 above the short strike, and the credit is net of it. With no quoted higher call the pick has no contract. During a market block the backend marks picks that break BR-110–117; strategy tags themselves are unchanged.
+
 ### Inclusion Rules
 - Option Score ≥ 5  
 - Earnings > 14 days  

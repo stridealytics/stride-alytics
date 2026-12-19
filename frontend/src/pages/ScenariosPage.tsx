@@ -166,6 +166,7 @@ export function ScenariosPage() {
         <Table<SavedScenario>
           loading={saved.isLoading}
           error={saved.isError && "Could not load saved scenarios."}
+          onRetry={() => void saved.refetch()}
           rows={saved.data ?? []}
           rowKey={(r) => r.id}
           empty="No saved scenarios yet."

@@ -4,6 +4,8 @@ import { TITLES } from "../../constants/titles";
 import { useMasterGate } from "../../hooks/queries";
 import type { GateReason, MasterGate } from "../../types";
 import { fmtUsd } from "../../utils";
+import { ErrorState } from "../ui/ErrorState";
+import { Spinner } from "../ui/Spinner";
 
 /** Warn (without blocking) when SPY is less than this far above its 200-day average. */
 const WARNING_MARGIN_PCT = 2;
@@ -138,7 +140,7 @@ function BlockedCard({ gate, onRetry }: { gate: MasterGate; onRetry: () => void 
       <div className="flex flex-wrap gap-x-8 gap-y-1">
         {downtrend && (
           <p>
-            <strong>Clears when:</strong> SPY is back above its 200-day average
+            <strong>Clears when:</strong> SPY closes above its 200-day average 3 days in a row
             {listed.length > 0 && " and the items above are resolved"}.
           </p>
         )}
@@ -147,6 +149,29 @@ function BlockedCard({ gate, onRetry }: { gate: MasterGate; onRetry: () => void 
         </p>
       </div>
       {reasons.some((r) => r.kind === "data") && <RetryButton onRetry={onRetry} />}
+    </Card>
+  );
+}
+
+/** The rules that allow one thing only in a confirmed downtrend (BR-110–117). */
+function DowntrendCard({ gate }: { gate: MasterGate }) {
+  return (
+    <Card
+      tone="warning"
+      title="Downtrend mode: only call credit spreads"
+      aside={<Details reasons={[]} notEvaluated={gate.not_evaluated} />}
+    >
+      <p className="rounded border-l-4 border-green-600 bg-green-50 text-green-900 px-3 py-1.5">
+        <strong>Allowed:</strong> Call credit spreads on SPY, QQQ, or IWM that expire in 30–45 days, with a sold-call
+        delta of 0.15–0.20, at half your usual size.
+      </p>
+      <p className="rounded border-l-4 border-red-600 bg-red-50 text-red-900 px-3 py-1.5">
+        <strong>Never:</strong> Naked calls, leveraged inverse ETFs, or new bullish trades (such as short puts
+        and PMCC).
+      </p>
+      <p className="rounded border-l-4 border-blue-600 bg-blue-50 text-blue-900 px-3 py-1.5">
+        <strong>Clears when:</strong> SPY closes above its 200-day average three days in a row.
+      </p>
     </Card>
   );
 }
@@ -187,24 +212,27 @@ export function GateBanner() {
 
   if (gate.isLoading) {
     return (
-      <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500">
-        Checking the Do-Not-Trade gate…
-      </div>
+      <Spinner label="Checking the Do-Not-Trade gate…" />
     );
   }
   if (gate.isError || !gate.data) {
     return (
-      <Card tone="unknown" title={TITLES.GATE.NEW_TRADES_PAUSED_GATE_UNAVAILABLE}>
-        <p>The gate could not be determined, so trading is treated as blocked.</p>
-        <RetryButton onRetry={retry} />
-      </Card>
+      <ErrorState page title={TITLES.GATE.NEW_TRADES_PAUSED_GATE_UNAVAILABLE} onRetry={retry}>
+        The gate could not be determined, so trading is treated as blocked.
+      </ErrorState>
     );
   }
 
   const g = gate.data;
   return (
     <div className="space-y-1">
-      {g.clear ? <ClearCard gate={g} /> : <BlockedCard gate={g} onRetry={retry} />}
+      {!g.clear ? (
+        <BlockedCard gate={g} onRetry={retry} />
+      ) : g.market_mode === "downtrend" ? (
+        <DowntrendCard gate={g} />
+      ) : (
+        <ClearCard gate={g} />
+      )}
       <p className="text-xs text-gray-500">
         Regime{" "}
         <strong>

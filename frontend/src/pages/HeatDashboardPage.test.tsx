@@ -107,7 +107,7 @@ describe("Heat Dashboard page", () => {
   it("shows an error when risk cannot load, but the rest of the page still renders", async () => {
     vi.mocked(analyticsApi.risk).mockRejectedValue(new Error("boom"));
     renderWithRouter(<HeatDashboardPage />);
-    expect(await screen.findByText("Could not load the portfolio risk. Try refreshing.")).toBeInTheDocument();
+    expect(await screen.findByText("Could not load the portfolio risk.")).toBeInTheDocument();
     expect(await screen.findByText("Capital bands")).toBeInTheDocument();
   });
 });

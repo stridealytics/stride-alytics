@@ -18,7 +18,8 @@ const ACTION_TONE: Record<SuggestedAction, "gray" | "green" | "yellow" | "blue">
 function contract(a: PositionAlert): string {
   if (a.trade_type === "stock") return "stock";
   const d = a.strategy_detail;
-  return `${a.trade_type} ${d.strike ?? ""}${d.expiry ? ` · ${d.expiry}` : ""}`;
+  const bought = d.long_strike ? `/${d.long_strike}` : "";
+  return `${a.trade_type} ${d.strike ?? ""}${bought}${d.expiry ? ` · ${d.expiry}` : ""}`;
 }
 
 /** Close button that asks for the exit price before recording anything. */
@@ -98,6 +99,10 @@ export function OpenPositions({ portfolioId }: { portfolioId?: string }) {
         <Table<PositionAlert>
           loading={loading}
           error={failed && "Could not load your positions. Try refreshing."}
+          onRetry={() => {
+            void alerts.refetch();
+            if (portfolioId) void trades.refetch();
+          }}
           rows={rows}
           rowKey={(r) => r.trade_id}
           empty="No open positions. Add a trade on the Add tab."

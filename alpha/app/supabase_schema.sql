@@ -99,6 +99,7 @@ alter table weekly_watchlist add column if not exists contract_strike numeric;
 alter table weekly_watchlist add column if not exists contract_credit numeric;
 alter table weekly_watchlist add column if not exists contract_delta numeric;
 alter table weekly_watchlist add column if not exists contract_note text;
+alter table weekly_watchlist add column if not exists contract_long_strike numeric;
 
 create index if not exists idx_weekly_watchlist_ticker on weekly_watchlist(ticker);
 create index if not exists idx_weekly_watchlist_date on weekly_watchlist(date);

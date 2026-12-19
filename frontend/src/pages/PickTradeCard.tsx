@@ -1,8 +1,11 @@
 import { PickLegs } from "../components/PickLegs";
+import { WatchOnlyNotice } from "../components/WatchOnlyNotice";
 import { Card } from "../components/ui";
+import { ErrorState } from "../components/ui/ErrorState";
 import { useOptionChain, usePicks } from "../hooks/queries";
 import type { WeeklyPick } from "../types";
 import { fmtUsd } from "../utils";
+import { Spinner } from "../components/ui/Spinner";
 
 /** The guide strategy with the values of one weekly pick. */
 export function PickTradeCard({ slug, pickId }: { slug: string; pickId: string }) {
@@ -10,14 +13,12 @@ export function PickTradeCard({ slug, pickId }: { slug: string; pickId: string }
   const pick = picks.data?.data.find((p) => p.id === pickId);
 
   if (pick) return <PickTrade slug={slug} pick={pick} />;
+  if (picks.isLoading) return <Spinner label="Loading your pick…" />;
+  if (picks.isError) return <ErrorState onRetry={() => void picks.refetch()}>Could not load the picks.</ErrorState>;
   return (
     <Card title="Your pick">
       <p className="text-sm text-gray-600">
-        {picks.isLoading
-          ? "Loading your pick…"
-          : picks.isError
-            ? "Could not load the picks. Try refreshing."
-            : "This pick is no longer in the latest weekly list."}
+        This pick is no longer in the latest weekly list.
       </p>
     </Card>
   );
@@ -47,9 +48,14 @@ function PickTrade({ slug, pick }: { slug: string; pick: WeeklyPick }) {
           </p>
           <PickLegs slug={slug} pick={pick} />
           <p className="text-xs text-gray-500">
-            Per one contract of each leg, before fees. The pick chooses only the short {pick.side}; other legs are
+            Per one contract of each leg, before fees. {pick.long_strike ? "The pick chooses both call strikes" : `The pick chooses only the short ${pick.side}`}; other legs are
             filled in like the example. Check the gate before trading.
           </p>
+        </div>
+      )}
+      {pick.blocked_reason && (
+        <div className="mt-3">
+          <WatchOnlyNotice reason={pick.blocked_reason} tags={pick.blocked_tags} />
         </div>
       )}
     </Card>

@@ -5,6 +5,8 @@ import { CompanyName } from "../components/ui/CompanyName";
 import { useOptionChain } from "../hooks/queries";
 import type { ChainSide } from "../types";
 import { classNames } from "../utils";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
 
 const num = (v: number | null | undefined, digits = 2) => (v === null || v === undefined ? "—" : v.toFixed(digits));
 const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
@@ -66,11 +68,9 @@ export function OptionChainPage() {
       </Card>
 
       {chain.isLoading ? (
-        <p className="text-sm text-gray-500">Loading the chain…</p>
+        <Spinner page label="Loading the chain…" />
       ) : chain.isError || !data ? (
-        <p role="alert" className="text-sm text-red-600">
-          Could not load a chain for {symbol}. Check the symbol and try again.
-        </p>
+        <ErrorState page onRetry={() => void chain.refetch()}>Could not load a chain for {symbol}. Check the symbol and try again.</ErrorState>
       ) : (
         <Card
           title={<>{`${data.symbol} · spot ${data.spot.toFixed(2)}`}<CompanyName symbol={data.symbol} /></>}

@@ -133,6 +133,10 @@ class RegimeInputs:
         self.spy = [200 - i * 0.5 for i in range(250)]
         self.vix = [20.0] * 200 + [20 + i for i in range(50)]
 
+    def just_below(self) -> None:
+        """SPY closes 0.5% under its 200-day average: unconfirmed, so "caution"."""
+        self.spy = [100.0] * 249 + [99.5]
+
     def unavailable(self) -> None:
         self.spy = self.vix = None
 
@@ -186,7 +190,9 @@ class FakePositionData:
         self.unavailable = False
         self.calls: list[str] = []
 
-    def __call__(self, symbol: str, *, trade_type: str, strike=None, expiry=None) -> MarketInput:
+    def __call__(
+        self, symbol: str, *, trade_type: str, strike=None, expiry=None, long_strike=None
+    ) -> MarketInput:
         self.calls.append(symbol)
         if self.unavailable:
             return MarketInput(available=False)

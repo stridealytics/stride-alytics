@@ -177,9 +177,16 @@ Delete an item when it is done and validated (see [README](README.md)). Last upd
 ### 25. Weekly pick contracts
 - [ ] Apply `019_pick_contracts.sql` to production before deploying the backend that reads it. Run it in the Supabase SQL Editor: the Database Migrate workflow has no access token or production project secrets, so it skips the migration and still passes.
 - [ ] On a weekday, count how many picks get a contract. The 45–60 day window can hold only weekly expiries with open interest under 500, leaving picks blank; widening it is a rule change.
-- [ ] A short call has no defined maximum loss. Decide whether bear picks should be call spreads instead.
+- [x] Bear picks are call credit spreads (BR-111).
 - [ ] Share picks have no target or stop rule.
 - [ ] The pre-commit hook's clean step deletes `frontend/node_modules/.vite`, which blanks pages on a running `.\dev` until it is restarted. Decide whether to keep that cache.
+
+### 26. Downtrend mode (BR-110–117)
+- [ ] Apply `021_credit_spreads.sql` in the Supabase SQL Editor **before** deploying the backend. The backend reads the new columns and fails without them.
+- [ ] Add SPY, QQQ and IWM to alpha's universe if you want picks for them; otherwise find the spread on the Analyze page.
+- [ ] Paper trade for 4 to 8 weeks: the thresholds are untested.
+- [ ] Check the position limit against your account size: at 0.625% per trade, a $50,000 account allows a maximum loss of $312, so a $5 wide spread does not fit; use a $3 wide one.
+- [ ] Decide whether alpha should pick contracts inside the BR-114 window during a downtrend.
 
 ## P3
 

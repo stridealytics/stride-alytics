@@ -8,6 +8,7 @@ import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { useAuthStore } from "./store";
 import { LoginPage } from "./pages/LoginPage";
 import { SignupPage } from "./pages/SignupPage";
+import { Spinner } from "./components/ui/Spinner";
 
 // Every other page is loaded on demand so the first paint ships only the login + layout code
 // (Recharts and the heavy pages download when first visited).
@@ -63,7 +64,7 @@ function AuthBootstrap({ children }: { children: React.ReactNode }) {
     hydrate();
   }, [devAdminLogin, devAuthBypass, hydrate]);
 
-  if (!ready) return <div className="p-6 text-sm text-gray-500">Loading…</div>;
+  if (!ready) return <Spinner page />;
   return <>{children}</>;
 }
 
@@ -81,7 +82,7 @@ export default function App() {
         <AuthBootstrap>
           <HotToaster position="top-right" />
           <ErrorBoundary>
-          <Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading…</div>}>
+          <Suspense fallback={<Spinner page />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
