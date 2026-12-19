@@ -1,7 +1,8 @@
 ---
-description: Review all pending changes, then commit and push after approval.
+name: commit-and-push
+description: "Review all pending changes, then commit and push after approval."
+disable-model-invocation: true
 ---
-
 Review and prepare all changes in the current Git repository for a commit and push.
 
 1. Inspect the current branch and complete worktree state, including staged, unstaged, and untracked files. Read the full diffs and inspect untracked files that would be included. Do not discard, overwrite, or amend any existing work.
