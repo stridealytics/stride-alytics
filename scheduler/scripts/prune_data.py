@@ -1,6 +1,6 @@
 """
 Retention job: keep the free Supabase database (500 MB) from filling up.
-Scheduled: weekly (Sunday), see .github/workflows/weekly.yml.
+Scheduled: Fridays and Saturdays, see .github/workflows/weekly.yml.
 
 Deletes only data that is no longer useful:
   * ``options``            contracts whose expiry has passed

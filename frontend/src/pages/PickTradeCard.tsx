@@ -1,0 +1,57 @@
+import { PickLegs } from "../components/PickLegs";
+import { Card } from "../components/ui";
+import { useOptionChain, usePicks } from "../hooks/queries";
+import type { WeeklyPick } from "../types";
+import { fmtUsd } from "../utils";
+
+/** The guide strategy with the values of one weekly pick. */
+export function PickTradeCard({ slug, pickId }: { slug: string; pickId: string }) {
+  const picks = usePicks();
+  const pick = picks.data?.data.find((p) => p.id === pickId);
+
+  if (pick) return <PickTrade slug={slug} pick={pick} />;
+  return (
+    <Card title="Your pick">
+      <p className="text-sm text-gray-600">
+        {picks.isLoading
+          ? "Loading your pick…"
+          : picks.isError
+            ? "Could not load the picks. Try refreshing."
+            : "This pick is no longer in the latest weekly list."}
+      </p>
+    </Card>
+  );
+}
+
+function PickTrade({ slug, pick }: { slug: string; pick: WeeklyPick }) {
+  const hasContract = pick.side !== "stock" && pick.strike !== null && !!pick.expiry;
+  const chain = useOptionChain(hasContract ? pick.symbol : "", pick.expiry ?? undefined);
+  // Synthetic chains are placeholder data and must never be shown as trade values.
+  const live = chain.data?.source === "live" ? chain.data : null;
+  const price = live?.spot ?? pick.underlying_price;
+
+  return (
+    <Card
+      title={`Your pick — ${pick.symbol}${price != null ? ` @ ${fmtUsd(price)}` : ""}`}
+      subtitle={hasContract ? `Expires ${pick.expiry}` : undefined}
+    >
+      {!hasContract ? (
+        <p className="text-sm text-gray-600">
+          No contract was chosen for this pick, so there are no trade values. {pick.contract_note}
+        </p>
+      ) : (
+        <div className="space-y-3 text-sm">
+          <p className="text-gray-700">
+            Weekly pick: sell the {pick.strike} {pick.side} for a {fmtUsd(pick.entry_price)} credit per share
+            {pick.generated_at && `, quoted ${new Date(pick.generated_at).toLocaleDateString()}`}.
+          </p>
+          <PickLegs slug={slug} pick={pick} />
+          <p className="text-xs text-gray-500">
+            Per one contract of each leg, before fees. The pick chooses only the short {pick.side}; other legs are
+            filled in like the example. Check the gate before trading.
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}

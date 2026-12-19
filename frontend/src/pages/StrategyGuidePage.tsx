@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 
 import { useMasterGate } from "../hooks/queries";
@@ -7,6 +7,7 @@ import type { RegimeState } from "../types";
 
 import { Card, PageHeader } from "../components/ui";
 import { classNames } from "../utils";
+import { PickTradeCard } from "./PickTradeCard";
 
 type Availability = "available" | "limited" | "blocked";
 
@@ -464,6 +465,8 @@ function StrategyDetail({ s, compact = false }: { s: StrategyDef; compact?: bool
 export function StrategyDetailPage() {
   const { strategy: slug } = useParams<{ strategy: string }>();
   const s = STRATEGIES.find((x) => x.slug === slug);
+  const [search] = useSearchParams();
+  const pickId = search.get("pick");
 
   if (!s) {
     return (
@@ -482,7 +485,8 @@ export function StrategyDetailPage() {
         <ArrowLeft className="w-4 h-4" /> Back to Strategy Guide
       </Link>
       <PageHeader title={s.name} subtitle={s.tagline} />
-      <Card>
+      {pickId && <PickTradeCard key={`${s.slug}-${pickId}`} slug={s.slug} pickId={pickId} />}
+      <Card title={pickId ? "Example" : undefined}>
         <StrategyDetail s={s} />
       </Card>
     </div>

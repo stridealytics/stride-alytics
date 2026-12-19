@@ -263,3 +263,18 @@ def test_iv_recording_skips_tickers_without_a_quote():
     assert record_iv.collect(["AAA", "BAD", "CCC"], Data(), pause=0) == [
         {"ticker": "AAA", "as_of": "2026-12-11", "atm_iv": 0.25, "dte": 27}
     ]
+
+
+def test_picks_are_for_next_week_once_friday_has_closed():
+    import generate_picks as gp
+
+    def monday(day: int, hour: int) -> str:
+        return gp.week_start(datetime(2026, 11, day, hour, tzinfo=timezone.utc)).isoformat()
+
+    assert monday(19, 23) == "2026-11-16"  # Thursday
+    assert monday(20, 15) == "2026-11-16"  # Friday, market open
+    assert monday(20, 22) == "2026-11-23"  # Friday's scheduled run
+    assert monday(21, 3) == "2026-11-23"  # that run started late, on Saturday
+    assert monday(21, 12) == "2026-11-23"  # Saturday backup
+    assert monday(22, 23) == "2026-11-23"  # Sunday, by hand
+    assert monday(23, 1) == "2026-11-23"  # Sunday run started late, on Monday

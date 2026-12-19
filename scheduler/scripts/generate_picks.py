@@ -1,5 +1,6 @@
 """
-Publish the weekly picks. Scheduled: Sundays @ 6:00 PM EST (23:00 UTC)
+Publish next week's picks. Scheduled: Fridays 22:00 UTC, after the market close, with a second run
+Saturdays 12:00 UTC in case Friday's failed (a re-run adds no duplicates).
 
 Alpha (``alpha/app/main.py``) is the single place that decides what a pick is: its option score,
 14-day earnings buffer and band rules produce the ``weekly_watchlist`` table every weekday. This
@@ -22,7 +23,7 @@ or stale, instead of publishing an empty or outdated week.
 import os
 import re
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import httpx
 from dotenv import load_dotenv
@@ -34,7 +35,7 @@ SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY", "")
 
 PICKS_LIMIT = int(os.getenv("PICKS_LIMIT", "30"))
-# Sunday publishes Friday's list (2 days old); allow a long weekend or a missed day on top.
+# A weekend run publishes Friday's list (1 or 2 days old); allow a long weekend or a missed day on top.
 MAX_LIST_AGE_DAYS = int(os.getenv("PICKS_MAX_LIST_AGE_DAYS", "5"))
 TARGET_OF_CREDIT = 0.5  # buy back at half the credit
 STOP_OF_CREDIT = 2.0  # buy back at twice the credit: a loss of 100% of it
@@ -212,6 +213,18 @@ def check_fresh(day: str, today: date, max_age_days: int = MAX_LIST_AGE_DAYS) ->
         )
 
 
+# 21:00 UTC on Friday is at or after the 4 PM New York close, in summer and in winter.
+FRIDAY_CLOSE_HOUR_UTC = 21
+
+
+def week_start(now: datetime) -> date:
+    """Monday of the week the picks are for: next week once Friday's market has closed."""
+    today = now.date()
+    monday = today - timedelta(days=today.weekday())
+    closed = today.weekday() > 4 or (today.weekday() == 4 and now.hour >= FRIDAY_CLOSE_HOUR_UTC)
+    return monday + timedelta(days=7) if closed else monday
+
+
 def _headers() -> dict:
     return {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
 
@@ -337,8 +350,9 @@ def main() -> None:
         print("✗ SUPABASE_URL and SUPABASE_KEY must be set")
         sys.exit(1)
 
-    today = date.today()
-    week_of = (today - timedelta(days=today.weekday())).isoformat()
+    now = datetime.now(timezone.utc)
+    today = now.date()
+    week_of = week_start(now).isoformat()
 
     with httpx.Client(timeout=15) as client:
         day, rows = fetch_latest_watchlist(client)
