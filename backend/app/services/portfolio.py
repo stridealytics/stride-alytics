@@ -38,6 +38,7 @@ class Trade:
     risk_amount: float | None = None
     credit: float | None = None
     entry_ev: float | None = None  # expected value in dollars when the trade was opened (FR-920)
+    long_strike: float | None = None  # bought leg of a credit spread
 
 
 @dataclass
@@ -115,6 +116,7 @@ def portfolio_trade_breakdown(trades: Iterable[Trade]) -> list[dict[str, Any]]:
                 "open": t.exit_price is None,
                 "notes": t.notes,
                 "strike": t.strike,
+                "long_strike": t.long_strike,
                 "expiry": t.expiry.isoformat() if t.expiry else None,
                 "strategy": t.strategy,
                 "layer": t.layer,

@@ -28,6 +28,22 @@ export function splitStrategies(rationale: string): {
   };
 }
 
+const DETAIL_LABELS = ["Option Score", "IV Rank", "Next Earnings"];
+
+/** The "; " details after the strategy tag, as label and value pairs ("IV rank 65"). */
+export function pickDetails(rest: string): { label: string; value: string }[] {
+  return rest
+    .split(";")
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .map((text) => {
+      const label = DETAIL_LABELS.find((l) => text.toLowerCase().startsWith(`${l.toLowerCase()} `));
+      return label
+        ? { label, value: text.slice(label.length).trim() }
+        : { label: "", value: text.charAt(0).toUpperCase() + text.slice(1) };
+    });
+}
+
 export interface TradeLeg {
   action: "Sell" | "Buy";
   type: "put" | "call";
@@ -81,6 +97,11 @@ function condorPut(chain: OptionChain, call: number, delta: number) {
   return rows.length ? leg(chain, "Sell", "put", rows[0].strike) : null;
 }
 
+/** The pick's own bought call when it has one, else a wing about WIDTH out. */
+function callWing(chain: OptionChain, pick: WeeklyPick, strike: number) {
+  return pick.long_strike ? leg(chain, "Buy", "call", pick.long_strike) : wing(chain, "call", strike);
+}
+
 /**
  * The strategy's legs around the pick's short strike, priced from the chain. Null when the pick has
  * no contract, the strategy does not fit its option type, or a leg has no price.
@@ -93,10 +114,11 @@ export function buildPickTrade(slug: string, pick: WeeklyPick, chain: OptionChai
   if (slug === "cash-secured-put" && side === "put") {
     legs = [leg(chain, "Sell", "put", strike)];
   } else if ((slug === "put-credit-spread" && side === "put") || (slug === "call-credit-spread" && side === "call")) {
-    legs = [leg(chain, "Sell", side, strike), wing(chain, side, strike)];
+    const bought = side === "call" ? callWing(chain, pick, strike) : wing(chain, side, strike);
+    legs = [leg(chain, "Sell", side, strike), bought];
   } else if (slug === "iron-condor" && side === "call") {
     const put = condorPut(chain, strike, Math.abs(pick.delta ?? DEFAULT_DELTA));
-    legs = [put && wing(chain, "put", put.strike), put, leg(chain, "Sell", "call", strike), wing(chain, "call", strike)];
+    legs = [put && wing(chain, "put", put.strike), put, leg(chain, "Sell", "call", strike), callWing(chain, pick, strike)];
   } else {
     return null;
   }

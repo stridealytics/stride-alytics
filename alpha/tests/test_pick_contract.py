@@ -15,7 +15,7 @@ def test_only_premium_selling_tags_get_a_side():
     for tag in (
         "Bull Call Debit Spread / Call Calendar",
         "Bear Put Debit Spread / Put Calendar",
-        "Iron Condor / Short Strangle",
+        "Iron Condor",
         "Directional Spread",
         None,
     ):
@@ -105,3 +105,15 @@ def test_no_contract_leaves_fields_blank_with_a_reason(monkeypatch):
     got = pc.choose("AAA", 100, "Short Put / Bull Put Spread")
     assert got["contract_strike"] is None and "No expiry" in got["contract_note"]
     assert "not a single short" in pc.choose("AAA", 100, "Directional Spread")["contract_note"]
+    assert pc.choose("AAA", 100, "Iron Condor")["contract_note"] == pc.IRON_CONDOR_NOTE
+
+
+def test_a_call_is_only_offered_as_a_spread():
+    chain = pd.DataFrame(
+        [[105, 1.90, 2.10], [110, 0.90, 1.10], [115, 0.30, 0.50]], columns=["strike", "bid", "ask"]
+    )
+    short = {"contract_strike": 105.0, "contract_credit": 2.0}
+    spread = pc.add_long_leg(chain, short)
+    assert (spread["contract_long_strike"], spread["contract_credit"]) == (110.0, 1.0)
+    # No higher call quoted: no pick, never a naked call.
+    assert pc.add_long_leg(chain.head(1), short) is None

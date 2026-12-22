@@ -536,12 +536,12 @@ export function StrategyGuidePage() {
       <div className="rounded-lg border border-slate-200 bg-white px-5 py-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           {/* title + subtitle */}
-          <div>
+          <div className="flex flex-wrap items-baseline gap-x-3">
             <h1 className="text-xl font-bold text-slate-900">Strategy Guide</h1>
-            <p className="mt-0.5 text-sm text-slate-500">
+            <p className="text-sm text-slate-500">
               How each strategy works, when the app recommends it, and a worked example with real numbers.
             </p>
-            <p className="mt-1 text-xs text-slate-400 italic">
+            <p className="mt-1 w-full text-xs text-slate-400 italic">
               Sample numbers are illustrative — always check the gate and use the Screener for live contracts.
             </p>
           </div>

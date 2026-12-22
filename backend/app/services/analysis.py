@@ -9,12 +9,14 @@ import asyncio
 import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from functools import partial
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from functools import partial
 from typing import Any, Literal, TypeVar
 
 from app.api.deps import Ctx
 from app.api.v1.schemas import analysis as s
+from app.domain import downtrend as dt
 from app.domain import gate as g
 from app.domain import indicators as ind
 from app.domain import iv_rank
@@ -222,6 +224,7 @@ def _regime(account: Account) -> s.RegimeContext:
         score=r.score,
         state=r.state,  # type: ignore[arg-type]
         market_down=r.market_down,
+        market_mode=r.mode,  # type: ignore[arg-type]
         vix=r.vix,
         vix_percentile=r.iv_rank,
         spy_price=r.spy_price,
@@ -253,6 +256,8 @@ def _recommendations(
     volatility: s.VolatilityAnalysis,
     strength: s.RelativeStrength,
     regime_state: str,
+    market_mode: str | None,
+    symbol: str,
 ) -> tuple[list[s.StrategyRecommendation], recommend.Status, str | None]:
     iv, realized = volatility.current_iv, technicals.realized_vol_30d
     quarter = next(p for p in strength.periods if p.period == "3m")
@@ -264,8 +269,18 @@ def _recommendations(
         regime_state=regime_state,
         premium_ratio=iv / realized if iv and realized else None,
         relative_points=None if mine is None or spy is None else mine - spy,
+        market_mode=market_mode,
+        symbol=symbol,
     )
     profile = recommend.PROFILES[layer]
+    if market_mode == dt.DOWNTREND and symbol in dt.ALLOWED_UNDERLYINGS:
+        profile = replace(
+            profile,
+            dte_min=dt.DTE_MIN,
+            dte_max=dt.DTE_MAX,
+            delta_min=dt.DELTA_MIN,
+            delta_max=dt.DELTA_MAX,
+        )
     setup = s.StrategySetup(
         layer=layer,
         target_dte_min=profile.dte_min,
@@ -339,7 +354,10 @@ def parse_held(symbol: str) -> str:
 def _gate(account: Account, entry: g.GateResult) -> s.GateSummary:
     master = master_gate(account)
     market: Literal["clear", "blocked", "unknown"] = "clear"
-    if any(r.kind == "block" for r in master.reasons):
+    # BR-010 can come from the ticker alone: in a downtrend most symbols are closed (BR-110).
+    if any(r.kind == "block" for r in master.reasons) or any(
+        r.rule_id == "BR-010" for r in entry.reasons
+    ):
         market = "blocked"
     elif master.reasons:
         market = "unknown"
@@ -431,10 +449,15 @@ async def analyze_ticker(
     quote_type = profile.quote_type if profile else None
     is_equity = quote_type == "EQUITY"
     market_cap = profile.market_cap if profile else None
-    used_layer: s.Layer = layer or (
-        "growth"
-        if is_equity and market_cap is not None and market_cap <= g.BASE_MARKET_CAP_MIN
-        else "base"
+    used_layer: s.Layer = (
+        "base"
+        if account.regime.mode == dt.DOWNTREND and symbol in dt.ALLOWED_UNDERLYINGS
+        else layer
+        or (
+            "growth"
+            if is_equity and market_cap is not None and market_cap <= g.BASE_MARKET_CAP_MIN
+            else "base"
+        )
     )
     entry = g.evaluate_entry(
         regime=account.regime,
@@ -461,7 +484,13 @@ async def analyze_ticker(
     volatility = _volatility(iv, iv_past)
     strength = _relative_strength(bars, spy, qqq, sector_etf, sector)
     ideas, ideas_status, ideas_reason = _recommendations(
-        used_layer, technicals, volatility, strength, account.regime.state
+        used_layer,
+        technicals,
+        volatility,
+        strength,
+        account.regime.state,
+        account.regime.mode,
+        symbol,
     )
     return s.TickerAnalysis(
         symbol=symbol,

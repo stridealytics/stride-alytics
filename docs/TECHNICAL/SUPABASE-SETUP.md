@@ -92,6 +92,7 @@ node scripts/load-secrets.mjs local
    - `015_security_hardening.sql`
    - `018_iv_history.sql` (daily implied volatility for IV Rank)
    - `019_pick_contracts.sql` (contract, delta and share price for weekly picks; apply before deploying the backend that reads them)
+   - `021_credit_spreads.sql` (bought leg of credit spreads; apply after the earlier files and before deploying the backend that reads it)
 3. Run each one in sequence. Skip `*_down.sql` files.
 
 If you apply them by hand, record each one afterwards so the scripts and CI know it is done (see Option C):

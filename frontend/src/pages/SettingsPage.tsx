@@ -6,6 +6,8 @@ import { useScreenerLimits, useSettings, useTriggerPipeline, useUpdateSettings }
 import { useAuthStore } from "../store";
 import type { BandCaps, RegimeWeights } from "../types";
 import { BANDS, WEIGHTS, toForm, validateForm, type SettingsForm } from "../utils/settingsForm";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
 
 export function SettingsPage() {
   const user = useAuthStore((s) => s.user);
@@ -74,7 +76,7 @@ export function SettingsPage() {
       <form onSubmit={save} className="space-y-4" aria-label="Risk and rules">
         <Card title="Risk budget" subtitle="Used for position sizing and the equity guardrail.">
           {!form ? (
-            <p className="text-sm text-gray-500">{settings.isError ? "Could not load settings." : "Loading…"}</p>
+            settings.isError ? <ErrorState onRetry={() => void settings.refetch()}>Could not load settings.</ErrorState> : <Spinner />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input

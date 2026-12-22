@@ -14,7 +14,8 @@ spread above 15% is left out; one above 10% (or under 2,000 contracts of volume)
 "thin liquidity" in its rationale and ranked below the liquid ones. Missing metrics are never a
 reason to drop a pick.
 
-Alpha chooses the short contract (``alpha/app/screener/pick_contract.py``). A pick with one gets its
+Alpha chooses the short contract (``alpha/app/screener/pick_contract.py``), and for a call also the
+bought leg: a call is never published without one. A pick with one gets its
 strike, expiry and credit, plus exit levels: buy back at 50% of the credit, stop at a loss of 100%
 of the credit. Without one those columns are left empty rather than invented. The run fails (non-zero exit, so the workflow alerts) when alpha's list is missing, empty
 or stale, instead of publishing an empty or outdated week.
@@ -126,9 +127,19 @@ def contract_fields(row: dict, side: str) -> dict:
         "delta": None,
         "contract_note": row.get("contract_note"),
     }
+    # Only when the watchlist has the column, so publishing works before migration 021. Every pick
+    # then carries the key: a bulk insert needs the same keys on every row.
+    has_long_leg = "contract_long_strike" in row
+    if has_long_leg:
+        fields["long_strike"] = None
     strike, credit = _number(row.get("contract_strike")), _number(row.get("contract_credit"))
     if side == "stock" or strike is None or not credit or not row.get("contract_expiry"):
         return fields
+    if side == "call":
+        long_strike = _number(row.get("contract_long_strike"))
+        if long_strike is None:
+            return fields  # never publish a naked call (BR-111)
+        fields["long_strike"] = long_strike
     return {
         **fields,
         "delta": _number(row.get("contract_delta")),
@@ -313,6 +324,7 @@ CONTRACT_COLUMNS = (
     "delta",
     "underlying_price",
     "contract_note",
+    "long_strike",
 )
 
 
@@ -338,7 +350,8 @@ def backfill_contracts(client: httpx.Client, week_of: str, picks: list[dict]) ->
             f"{SUPABASE_URL}/rest/v1/weekly_picks",
             headers={**_headers(), "Content-Type": "application/json"},
             params={"symbol": f"eq.{pick['symbol']}", "week_of": f"eq.{week_of}", "strike": "is.null"},
-            json={k: pick.get(k) for k in CONTRACT_COLUMNS},
+            # long_strike is sent only when the pick has it (migration 021 applied).
+            json={k: pick.get(k) for k in CONTRACT_COLUMNS if k in pick},
         )
         resp.raise_for_status()
         updated += 1

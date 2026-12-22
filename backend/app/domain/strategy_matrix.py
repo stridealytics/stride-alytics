@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.domain import downtrend as dt
+
 REGIMES = ("DEFENSIVE", "NORMAL", "GROWTH")
 AVAILABLE, LIMITED, BLOCKED = "available", "limited", "blocked"
 
@@ -114,6 +116,7 @@ def build_matrix(
     gate_clear: bool | None,
     layer: str | None = None,
     band: str | None = None,
+    market_mode: str | None = None,
 ) -> dict[str, Any]:
     """The matrix, with the current regime marked and the gate overlaid on it.
 
@@ -130,6 +133,9 @@ def build_matrix(
             effective = availability
             if is_current and gate_clear is False:
                 effective = BLOCKED
+            if is_current and market_mode in (dt.CAUTION, dt.DOWNTREND):
+                if market_mode == dt.CAUTION or name != "Call Credit Spread":
+                    effective = BLOCKED
             filtered = (
                 bool((layer and layer not in layers) or (band and band not in bands))
                 and availability != BLOCKED
@@ -149,6 +155,7 @@ def build_matrix(
         "regimes": list(REGIMES),
         "current_regime": current_regime,
         "gate_clear": gate_clear,
+        "market_mode": market_mode,
         "rows": rows,
     }
 

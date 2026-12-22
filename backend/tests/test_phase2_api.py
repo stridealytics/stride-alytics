@@ -70,9 +70,17 @@ def test_master_gate_is_clear_in_a_calm_uptrend(client: TestClient) -> None:
 
 
 def test_master_gate_blocks_a_down_market(client: TestClient, regime_inputs) -> None:
-    regime_inputs.falling_market()
+    regime_inputs.just_below()
     data = _gate(client)
     assert data["status"] == "BLOCKED" and "BR-010" in _rules(data)
+    assert data["market_mode"] == "caution"
+
+
+def test_master_gate_in_a_confirmed_downtrend(client: TestClient, regime_inputs) -> None:
+    regime_inputs.falling_market()
+    data = _gate(client)
+    # Entries are judged trade by trade (BR-114); the account-level gate does not stop them all.
+    assert data["market_mode"] == "downtrend" and "BR-010" not in _rules(data)
     assert data["regime"]["state"] == "DEFENSIVE" and data["growth_locked"] is True
 
 
@@ -207,13 +215,12 @@ def test_a_down_market_blocks_every_new_entry(client: TestClient, regime_inputs)
     regime_inputs.falling_market()
     r = _post_trade(client, _portfolio(client))
     assert r.status_code == 409
-    assert "BR-010" in {x["rule_id"] for x in r.json()["error"]["details"]["reasons"]}
+    assert {"BR-113", "BR-114"} <= {x["rule_id"] for x in r.json()["error"]["details"]["reasons"]}
 
 
 def test_enforcement_can_be_switched_off_in_settings(
     client: TestClient, symbol_data, regime_inputs
 ) -> None:
-    regime_inputs.falling_market()
     symbol_data.data.spread_pct = 50.0
     client.put("/api/v1/settings", headers=ALICE, json={"enforce_gate": False})
     r = _post_trade(client, _portfolio(client))

@@ -5,6 +5,8 @@ import { CompanyName } from "../ui/CompanyName";
 import { useRegime } from "../../hooks/queries";
 import { fmtPct } from "../../utils";
 import type { Regime } from "../../types";
+import { Spinner } from "../ui/Spinner";
+import { ErrorState } from "../ui/ErrorState";
 
 const tone: Record<Regime, "green" | "red" | "gray"> = {
   bull: "green",
@@ -39,9 +41,9 @@ export function RegimePanel() {
       }
     >
       {q.isLoading ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <Spinner label="Loading…" />
       ) : q.isError ? (
-        <p className="text-sm text-red-600">Failed to load regime.</p>
+        <ErrorState onRetry={() => void q.refetch()}>Failed to load regime.</ErrorState>
       ) : q.data ? (
         <div className="space-y-4">
           <div className="flex items-center gap-3">

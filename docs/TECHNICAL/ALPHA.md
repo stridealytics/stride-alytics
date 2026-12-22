@@ -154,7 +154,7 @@ Additional computed columns:
 |---------|-------------|-------------------------------------------|
 | ≥ 50    | Bull        | Short Put / Bull Put Spread               |
 | ≥ 50    | Bear        | Bear Call Spread / Iron Condor            |
-| ≥ 50    | Other       | Iron Condor / Short Strangle              |
+| ≥ 50    | Other       | Iron Condor              |
 | ≤ 30    | Bull        | Bull Call Debit Spread / Call Calendar    |
 | ≤ 30    | Bear        | Bear Put Debit Spread / Put Calendar      |
 | ≤ 30    | Other       | Straddle / Strangle / Calendar            |

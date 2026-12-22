@@ -278,3 +278,25 @@ def test_picks_are_for_next_week_once_friday_has_closed():
     assert monday(21, 12) == "2026-11-23"  # Saturday backup
     assert monday(22, 23) == "2026-11-23"  # Sunday, by hand
     assert monday(23, 1) == "2026-11-23"  # Sunday run started late, on Monday
+
+
+def test_a_call_pick_is_never_published_without_its_bought_leg():
+    import generate_picks as gp
+
+    row = {
+        "price": 100,
+        "contract_note": None,
+        "contract_strike": 105,
+        "contract_credit": 1.0,
+        "contract_delta": 0.17,
+        "contract_expiry": "2027-01-15",
+        "contract_long_strike": 110,
+    }
+    spread = gp.contract_fields(row, "call")
+    assert (spread["strike"], spread["long_strike"]) == (105.0, 110.0)
+    naked = gp.contract_fields({**row, "contract_long_strike": None}, "call")
+    assert "strike" not in naked and naked["long_strike"] is None
+    # Before migration 021 the column is absent: still no naked call.
+    old = {k: v for k, v in row.items() if k != "contract_long_strike"}
+    assert "strike" not in gp.contract_fields(old, "call")
+    assert gp.contract_fields(old, "put")["strike"] == 105.0

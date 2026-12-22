@@ -6,6 +6,8 @@ import { CompanyName } from "../components/ui/CompanyName";
 import { useDashboardSummary } from "../hooks/queries";
 import { fmtSignedUsd, fmtUsd, pickBadgeTone, pnlClass } from "../utils";
 import type { RegimeState, Severity } from "../types";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
 
 const REGIME_TONE: Record<RegimeState, "red" | "blue" | "green" | "gray"> = {
   DEFENSIVE: "red",
@@ -45,11 +47,9 @@ export function DashboardPage() {
       <GateBanner />
 
       {summary.isLoading ? (
-        <p className="text-sm text-gray-500">Loading your summary…</p>
+        <Spinner page label="Loading your summary…" />
       ) : summary.isError || !d ? (
-        <p role="alert" className="text-sm text-red-600">
-          Could not load your summary. Try refreshing.
-        </p>
+        <ErrorState page onRetry={() => void summary.refetch()}>Could not load your summary.</ErrorState>
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -96,7 +96,10 @@ export function DashboardPage() {
                           </span>
                         )}
                       </span>
-                      <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>
+                      <span className="flex shrink-0 items-center gap-1">
+                        {p.blocked_reason && <Badge tone="yellow">Watch only</Badge>}
+                        <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>
+                      </span>
                     </div>
                   ))}
                 </div>

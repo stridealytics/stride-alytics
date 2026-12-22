@@ -36,7 +36,7 @@ Last updated: 2026-11-14, after **Phase 4 (analytics)**.
 | **FR-900–930** Trade flow, EV scoring, correlation | Trade flow, EV scoring, correlation **Built** | Picks are ranked by expected value (PoP x gain - (1 - PoP) x loss). A new short option with a credit, risk amount and live delta stores its EV at entry, and the calibration report compares it with realised results. Correlation is the gate rule BR-013. Backtesting and broker integration: **Planned** |
 | **FR-1000–1050** Home hub, metric cards, grouped sidebar | **Built** | Home = 3 metric cards + 2x2 grid; sidebar HOME / PRIMARY / collapsible TOOLS & ANALYTICS (collapsed by default, red badge for unacknowledged critical alerts) |
 | **FR-1100–1160** Strategy Design Matrix | **Built** (grid, filters, gate overlay); strategy detail page **Planned** | Six strategies x three regimes with availability, layers, bands and gate status; each cell links to the Screener, not a dedicated strategy page (FR-1140 / BR-093) |
-| **FR-1200–1240** Dedicated section pages on real data | **Built** | Exit Alerts, Weekly Picks, Portfolio (Active Holdings and Active Trades are its tabs) and Strategy Matrix. Weekly Picks stay empty until the scheduler has written `weekly_picks` rows; short put and call picks carry a contract, target and stop (migration 019) when one passes the limits in [ALPHA_BUSINESS_LOGIC](ALPHA_BUSINESS_LOGIC.md) |
+| **FR-1200–1240** Dedicated section pages on real data | **Built** | Exit Alerts, Weekly Picks, Portfolio (Active Holdings and Active Trades are its tabs) and Strategy Matrix. Weekly Picks stay empty until the scheduler has written `weekly_picks` rows; short put and call spread picks carry a contract, target and stop (migrations 019 and 021) when one passes the limits in [ALPHA_BUSINESS_LOGIC](ALPHA_BUSINESS_LOGIC.md) |
 
 ## Business rules
 
@@ -75,13 +75,19 @@ PRO plan, pricing, billing, multi-user / RIA features, admin console, mobile app
 
 Backtesting, broker API and streaming/WebSocket data, smart rolling engine, paid news feed (NewsFlag is manual), push notifications, API-latency and quota alerts.
 
+## Downtrend mode (BR-110–117)
+
+**Built:** market mode, the entry rules and bans, spreads stored as one trade (`trades.long_strike`, migration 021), sizing, spread exit alerts, pick blocking, the gate banner, strategy matrix and analysis page.
+
+**Not built:** backtesting of these numbers; put debit spreads and SPY hedges (blocked in a downtrend); delta-based pick selection for the BR-114 window (alpha still uses delta 0.10–0.18 and 28–65 days, so many picks are blocked in a downtrend); SPY, QQQ and IWM picks if they are not in alpha's universe.
+
 ## Phase 2 assumptions (defaults you can change)
 
 The docs leave these open; the code uses these documented defaults.
 
 | Topic | Default |
 |---|---|
-| "Market is down" (BR-010) | SPY closes below its 200-day average |
+| "Market is down" (BR-010) | SPY closes below its 200-day average; BR-110 then decides between caution (nothing new) and a confirmed downtrend (call credit spreads only) |
 | Regime "deteriorated" (BR-015) | Score below 25 blocks all new entries; a DEFENSIVE score of 25–40 still allows Base-layer trades |
 | Regime sub-scores | Trend 0–100 (50 above the 200-day, +30 above the 50-day, +20 if 50-day over 200-day); VIX 100 at 12 or lower down to 0 at 40 or higher; IV rank = percentile of today's VIX within its last year. Weights 40/30/30, tunable in Settings |
 | Spread (BR-017) | Above 10% of the mid price blocks. Alpha's screener uses 8% as a *quality* score; the gate's 10% is the hard stop |

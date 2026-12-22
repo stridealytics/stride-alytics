@@ -194,6 +194,8 @@ Range → Mixed signals
 
 # 8. Weekly Watchlist Logic
 
+A call pick is always a **call credit spread** (BR-111): alpha buys a call about $5 above the short strike, and the credit is net of it. With no quoted higher call the pick has no contract. During a market block the backend marks picks that break BR-110–117; strategy tags themselves are unchanged.
+
 ### Inclusion Rules
 - Option Score ≥ 5  
 - Earnings > 14 days  
@@ -208,7 +210,7 @@ Tags are assigned at run time and are **regime-aware**. When the market regime i
 |--------|--------|-----------|---------------|
 | ≥ 50 | Bullish | Short Put / Bull Put Spread | Short Put / Bull Put Spread |
 | ≥ 50 | Bearish | Bear Call Spread / Iron Condor | Bear Call Spread |
-| ≥ 50 | Range | Iron Condor / Short Strangle | Bull Put Spread only |
+| ≥ 50 | Range | Iron Condor | Bull Put Spread only |
 | ≤ 30 | Bullish | Bull Call Debit Spread / Call Calendar | Bull Call Debit Spread / Call Calendar |
 | ≤ 30 | Bearish | Bear Put Debit Spread / Put Calendar | Bear Put Debit Spread / Put Calendar |
 | ≤ 30 | Range | Straddle / Strangle / Calendar | Wait — market is DEFENSIVE |

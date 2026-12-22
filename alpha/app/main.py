@@ -197,7 +197,9 @@ def _add_contracts(weekly: pd.DataFrame) -> None:
         if not dry_run():
             save_contracts(contracts)
     except Exception as e:  # noqa: BLE001
-        print(f"[WARNING] Could not store the pick contracts ({e}). Is migration 019 applied?")
+        print(
+            f"[WARNING] Could not store the pick contracts ({e}). Are migrations 019 and 021 applied?"
+        )
         send_alert(f"Alpha: pick contracts not stored: {e}")
 
 

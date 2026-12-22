@@ -20,6 +20,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from typing import Any
 
+from app.domain import downtrend as dt
+
 DEFENSIVE_BELOW = 40.0
 GROWTH_AT = 70.0
 VIX_BEST = 12.0  # sub-score 100 at or below this
@@ -47,6 +49,15 @@ class RegimeScore:
     spy_price: float | None = None
     spy_ma200: float | None = None
     spy_date: str | None = None  # date of ``spy_price``
+    # normal | caution | downtrend (BR-110). Not stored in ``market_regime``.
+    market_mode: str | None = None
+
+    @property
+    def mode(self) -> str | None:
+        """``market_mode``, falling back to ``market_down`` (a bare "down" is only caution)."""
+        if self.market_mode or self.market_down is None:
+            return self.market_mode
+        return dt.CAUTION if self.market_down else dt.NORMAL
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -160,6 +171,7 @@ def compute_regime(
         weights=w,
         missing=missing,
         market_down=market_down,
+        market_mode=dt.market_mode(spy_closes),
         vix=None if vix is None else round(vix, 2),
         iv_rank=None if iv_rank is None else round(iv_rank, 1),
         as_of=(as_of or date.today()).isoformat(),

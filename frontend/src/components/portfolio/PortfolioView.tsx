@@ -9,6 +9,7 @@ import { Button, Card, Input, Select, Textarea } from "../ui";
 import { NewTradeCard } from "./NewTradeCard";
 import { OpenPositions } from "./OpenPositions";
 import { TradeHistory } from "./TradeHistory";
+import { ErrorState } from "../ui/ErrorState";
 
 const TABS = [
   { id: "open", label: "Open positions" },
@@ -38,9 +39,14 @@ export function PortfolioView() {
     <div className="space-y-4">
       <GateBanner />
       {(list.isError || summary.isError) && (
-        <p role="alert" className="text-sm text-red-600">
-          Could not load your portfolio data. Try refreshing.
-        </p>
+        <ErrorState
+          onRetry={() => {
+            void list.refetch();
+            void summary.refetch();
+          }}
+        >
+          Could not load your portfolio data.
+        </ErrorState>
       )}
 
       <div className="flex flex-wrap items-end justify-between gap-3">

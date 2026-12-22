@@ -1,6 +1,7 @@
 /** Mirrors `backend/app/api/v1/schemas/analysis.py`. Unavailable values are null. */
 
 import type { Layer } from "./trades";
+import type { MarketMode } from "./trading";
 import type { RegimeState } from "./trading";
 
 export interface DataStatus {
@@ -61,6 +62,7 @@ export interface RegimeContext {
   score: number | null;
   state: RegimeState;
   market_down: boolean | null;
+  market_mode?: MarketMode | null;
   vix: number | null;
   vix_percentile: number | null;
   spy_price: number | null;

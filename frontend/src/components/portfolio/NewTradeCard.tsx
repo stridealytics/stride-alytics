@@ -30,6 +30,7 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
   const [band, setBand] = useState<"" | Band>("");
   const [strike, setStrike] = useState("");
   const [expiry, setExpiry] = useState("");
+  const [longStrike, setLongStrike] = useState("");
   const [credit, setCredit] = useState("");
   const [maxLoss, setMaxLoss] = useState("");
   const [riskAmount, setRiskAmount] = useState("");
@@ -40,6 +41,10 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
   const sizing = useSizing();
 
   const isOption = tradeType !== "stock";
+  const canSpread = isOption && direction === "short";
+  const boughtStrike = canSpread ? num(longStrike) : null;
+  // A spread's credit is its net entry price.
+  const netCredit = boughtStrike === null ? num(credit) : Number(entryPrice);
   const blockedReasons = add.isError ? extractGateReasons(add.error) : [];
 
   const check = () => {
@@ -50,6 +55,9 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
       strike: isOption ? num(strike) : null,
       expiry: isOption && expiry ? expiry : null,
       entry_date: entryDate,
+      direction,
+      long_strike: boughtStrike,
+      credit: netCredit,
     });
   };
 
@@ -83,10 +91,11 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
             entry_date: entryDate,
             notes: notes || null,
             strike: isOption ? num(strike) : null,
+            long_strike: boughtStrike,
             expiry: isOption && expiry ? expiry : null,
             layer: layer || null,
             band: band || null,
-            credit: num(credit),
+            credit: netCredit,
             risk_amount: num(riskAmount),
           });
         }}
@@ -112,6 +121,16 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
             <Input label="Strike" type="number" step="0.5" value={strike} onChange={(e) => setStrike(e.target.value)} />
             <Input label="Expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
           </div>
+        )}
+        {canSpread && (
+          <Input
+            label="Long strike (spread)"
+            type="number"
+            step="0.5"
+            value={longStrike}
+            onChange={(e) => setLongStrike(e.target.value)}
+            hint="The bought leg. Entry price is then the net credit, and the max loss is calculated."
+          />
         )}
         <div className="grid grid-cols-2 gap-3">
           <Select label="Layer" value={layer} onChange={(e) => setLayer(e.target.value as "" | Layer)}>

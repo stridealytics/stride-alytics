@@ -221,8 +221,18 @@ def test_matrix_shape_and_current_regime(client: TestClient) -> None:
     assert all(r["cells"]["GROWTH"]["gate"] == "clear" for r in d["rows"])
 
 
-def test_matrix_is_blocked_while_the_gate_is_blocked(client: TestClient, regime_inputs) -> None:
+def test_matrix_in_a_downtrend_offers_only_call_credit_spreads(
+    client: TestClient, regime_inputs
+) -> None:
     regime_inputs.falling_market()
+    d = client.get("/api/v1/strategy-matrix", headers=ALICE).json()["data"]
+    cur = d["current_regime"]
+    open_rows = {r["strategy"] for r in d["rows"] if r["cells"][cur]["availability"] != "blocked"}
+    assert open_rows == {"Call Credit Spread"}
+
+
+def test_matrix_is_blocked_while_the_gate_is_blocked(client: TestClient, regime_inputs) -> None:
+    regime_inputs.just_below()
     d = client.get("/api/v1/strategy-matrix", headers=ALICE).json()["data"]
     assert d["gate_clear"] is False and d["gate_reasons"]
     cur = d["current_regime"]

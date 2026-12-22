@@ -41,7 +41,7 @@ def _compute_strategy_tag(row, regime_state: str | None = None) -> str:
         if direction == "bear":
             # In DEFENSIVE, drop the undefined-risk Iron Condor half
             return "Bear Call Spread" if defensive else "Bear Call Spread / Iron Condor"
-        return "Bull Put Spread only" if defensive else "Iron Condor / Short Strangle"
+        return "Bull Put Spread only" if defensive else "Iron Condor"
 
     if iv_rank <= 30:
         if direction == "bull":

@@ -4,6 +4,8 @@ import { useOptionChain, usePicks } from "../../hooks/queries";
 import type { OptionChain, StrategySetup, TickerAnalysis, WeeklyPick } from "../../types";
 import { buildIdeaTrade, chooseExpiry, fmtUsd, splitStrategies } from "../../utils";
 import { PickLegs } from "../PickLegs";
+import { WatchOnlyNotice } from "../WatchOnlyNotice";
+import { Spinner } from "../ui/Spinner";
 
 /** Every strategy an example can be built for; the ones the analysis did not rank follow the ranked. */
 const SLUGS: Record<string, string> = {
@@ -34,9 +36,10 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
     : null;
   const chain = useOptionChain(expiry ? a.symbol : "", expiry ?? undefined);
 
+  const loading = !!setup && (listing.isLoading || chain.isLoading);
   let message: string | null = null;
   if (!setup) message = a.recommendations_reason ?? "No strategy is recommended right now.";
-  else if (listing.isLoading || chain.isLoading) message = "Loading live contracts…";
+  else if (loading) message = null;
   else if (listing.isError || chain.isError) message = "Could not load the option chain. Try refreshing.";
   else if (listing.data?.source !== "live") message = "Live option prices are not available right now.";
   else if (!expiry) message = `No expiry is listed ${setup.target_dte_min}–${setup.target_dte_max} days out.`;
@@ -51,7 +54,9 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
         </p>
       )}
       {pick && <WeeklyPickSummary pick={pick} />}
-      {message || !chain.data ? (
+      {loading ? (
+        <Spinner label="Loading live contracts…" />
+      ) : message || !chain.data ? (
         <p className="text-slate-600">{message}</p>
       ) : (
         <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))]">
@@ -71,8 +76,7 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
       )}
       {((!message && chain.data) || (pick && hasContract(pick))) && (
         <p className="mt-3 text-xs text-slate-500">
-          Per one contract of each leg, before fees. Bought legs are about $5 further out; the weekly pick chooses
-          only its short strike. Check the gate before trading.
+          Per one contract of each leg, before fees. Bought legs are about $5 further out; a call pick names its own. Check the gate before trading.
         </p>
       )}
     </section>
@@ -113,6 +117,11 @@ function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
               </div>
             ),
         )}
+      {pick.blocked_reason && (
+        <div className="mt-2">
+          <WatchOnlyNotice reason={pick.blocked_reason} tags={pick.blocked_tags} />
+        </div>
+      )}
     </div>
   );
 }

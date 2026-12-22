@@ -18,6 +18,10 @@ class GateCheckRequest(BaseModel):
     strike: float | None = Field(default=None, gt=0)
     expiry: date | None = None
     entry_date: date | None = None  # defaults to today
+    direction: Literal["long", "short"] = "short"
+    long_strike: float | None = Field(default=None, gt=0, description="Bought leg of a spread")
+    credit: float | None = Field(default=None, ge=0, description="Net credit per share")
+    strategy: str | None = Field(default=None, max_length=64)
 
 
 class SizingRequest(BaseModel):

@@ -10,6 +10,8 @@ import {
   type ThresholdForm,
 } from "../../utils/thresholds";
 import { Button, Card, Input } from "../ui";
+import { ErrorState } from "../ui/ErrorState";
+import { Spinner } from "../ui/Spinner";
 
 const GROUPS = [
   "Do-Not-Trade gate",
@@ -33,9 +35,11 @@ export function RuleThresholds() {
   if (!info.data || !form) {
     return (
       <Card title={TITLES.SETTINGS.RULE_THRESHOLDS}>
-        <p className="text-sm text-gray-500">
-          {info.isError ? "Could not load thresholds." : "Loading…"}
-        </p>
+        {info.isError ? (
+          <ErrorState onRetry={() => void info.refetch()}>Could not load thresholds.</ErrorState>
+        ) : (
+          <Spinner />
+        )}
       </Card>
     );
   }

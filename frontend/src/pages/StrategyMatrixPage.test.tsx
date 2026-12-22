@@ -113,6 +113,6 @@ describe("Strategy Matrix page", () => {
     unmount();
     vi.mocked(analyticsApi.matrix).mockRejectedValue(new Error("boom"));
     renderWithRouter(<StrategyMatrixPage />);
-    expect(await screen.findByText("Could not load the matrix. Try refreshing.")).toBeInTheDocument();
+    expect(await screen.findByText("Could not load the matrix.")).toBeInTheDocument();
   });
 });
