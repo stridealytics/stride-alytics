@@ -7,27 +7,142 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import Ctx, get_ctx
+from app.domain import downtrend as dt
 from app.domain.ev import rank_picks
+from app.services import regime_service
 
 router = APIRouter()
+
+
+def block_reason(mode: str | None, pick: dict[str, Any], today: date) -> str | None:
+    """Why the market block rules this pick out, or None (BR-117).
+
+    One plain sentence, the most decisive reason first; the gate check lists every broken rule.
+    """
+    if mode == dt.NORMAL:
+        return None
+    if mode == dt.CAUTION:
+        return "The market is below its 200-day average, so no new trades can be opened yet."
+    side, symbol = pick["side"], pick["symbol"]
+    candidate = dt.Candidate(
+        symbol=symbol,
+        trade_type=side,
+        direction="long" if side == "stock" else "short",
+        strike=pick["strike"],
+        long_strike=pick["long_strike"],
+        expiry=date.fromisoformat(pick["expiry"]) if pick["expiry"] else None,
+        credit=pick["entry_price"],
+        delta=pick["delta"],
+        strategy=(pick["rationale"] or "").split(";")[0],
+    )
+    reasons = dt.entry_reasons(mode, candidate, today)
+    if not reasons:
+        return None
+    if mode == dt.DOWNTREND and symbol.upper() not in dt.ALLOWED_UNDERLYINGS:
+        return f"During this downtrend, only call spreads on {_ALLOWED} can be traded."
+    if side == "stock":
+        return "This pick has no option contract, so it cannot be traded as a call spread."
+    if side == "put":
+        return "Selling puts is a bullish trade, which is not allowed while the market is down."
+    if pick["long_strike"] is None:
+        return "This pick has no bought call, so selling it would be a naked call."
+    return reasons[-1][1]
+
+
+_ALLOWED = f"{', '.join(dt.ALLOWED_UNDERLYINGS[:-1])}, and {dt.ALLOWED_UNDERLYINGS[-1]}"
+# Hover text for each kind of tag: the rule it stands for, in plain sentences.
+TAG_RULES = {
+    "waiting": "SPY closed below its 200-day average. Nothing new can be opened until the "
+    "downtrend is confirmed or SPY closes above the average three days in a row. (BR-110)",
+    "put": "Selling a put only works if the price holds up. New bullish trades are not allowed "
+    "while the market is down. (BR-113)",
+    "naked": "A call may be sold only if you also buy a higher call, which limits your loss. "
+    "(BR-111)",
+    "strangle": "This strategy sells a call without buying a higher one, so your loss has no "
+    "limit if the price jumps. (BR-111)",
+    "symbol": f"During a downtrend, new trades are limited to {_ALLOWED}. (BR-114)",
+    "contract": "During a downtrend, only call credit spreads are allowed, and this pick has no "
+    "option contract. (BR-114)",
+    "expiry": f"The spread must expire in {dt.DTE_MIN} to {dt.DTE_MAX} days. (BR-114)",
+    "delta": f"The delta of the sold call must be between {dt.DELTA_MIN:.2f} and "
+    f"{dt.DELTA_MAX:.2f}, which is roughly a 15–20% chance of finishing in the money. (BR-114)",
+}
+
+
+def block_tags(mode: str | None, pick: dict[str, Any], today: date) -> list[dict[str, Any]]:
+    """Short labels for what rules a pick out, so cards can be compared at a glance.
+
+    ``banned`` marks the never-allowed kinds (BR-111, BR-113); the rest are downtrend limits.
+    """
+    if block_reason(mode, pick, today) is None:
+        return []
+    tags: list[dict[str, Any]] = []
+    # Judged from the strategy name: a two-sided pick stores no contract to inspect. Only the sold
+    # versions; a bought straddle or strangle can lose no more than it cost.
+    strategy = (pick["rationale"] or "").split(";")[0].lower()
+    if "short strangle" in strategy or "short straddle" in strategy:
+        tags.append(_tag("Unlimited Loss Risk", "strangle", banned=True))
+    if mode == dt.CAUTION:
+        return [*tags, _tag("Waiting for Recovery", "waiting")]
+    side = pick["side"]
+    if side == "put":
+        tags.append(_tag("Needs Stock to Hold Up", "put", banned=True))
+    elif side == "call" and pick["long_strike"] is None:
+        tags.append(_tag("Unlimited Loss Risk", "naked", banned=True))
+    if mode == dt.DOWNTREND:
+        if pick["symbol"].upper() not in dt.ALLOWED_UNDERLYINGS:
+            tags.append(_tag("Single Stock Not Allowed", "symbol"))
+        if side == "stock":
+            tags.append(_tag("No Trade Details", "contract"))
+        else:
+            expiry, delta = pick["expiry"], pick["delta"]
+            days = (date.fromisoformat(expiry) - today).days if expiry else None
+            if days is None:
+                tags.append(_tag("No Expiry Date", "expiry"))
+            elif not dt.DTE_MIN <= days <= dt.DTE_MAX:
+                tags.append(_tag("Expires Too Soon / Late", "expiry"))
+            if side == "call":
+                if delta is None:
+                    tags.append(_tag("Strike Not Verified", "delta"))
+                elif not dt.DELTA_MIN <= abs(delta) <= dt.DELTA_MAX:
+                    tags.append(_tag("Strike Too Close / Far", "delta"))
+    return tags
+
+
+def _tag(label: str, kind: str, *, banned: bool = False) -> dict[str, Any]:
+    return {"label": label, "banned": banned, "rule": TAG_RULES[kind]}
+
+
+async def flag_picks(picks: list[dict[str, Any]]) -> str | None:
+    """Add ``blocked_reason`` and ``blocked_tags`` to each pick and return the market mode."""
+    mode = (await run_in_threadpool(regime_service.current_regime)).mode
+    today = date.today()
+    for pick in picks:
+        pick["blocked_reason"] = block_reason(mode, pick, today)
+        pick["blocked_tags"] = block_tags(mode, pick, today)
+    return mode
 
 
 @router.get("")
 async def list_picks(
     week_of: date | None = Query(default=None, description="Monday of the week; default latest"),
-    limit: int = Query(default=20, ge=1, le=50),
+    limit: int = Query(default=50, ge=1, le=50),
     ctx: Ctx = Depends(get_ctx),
 ) -> dict[str, Any]:
     """The week's picks, best expected value first. Empty until the weekly job has run."""
     picks, week = await ctx.repo.list_picks(week_of=week_of, limit=limit)
-    return {"success": True, "data": rank_picks(picks), "week_of": week}
+    mode = await flag_picks(picks)
+    return {"success": True, "data": rank_picks(picks), "week_of": week, "market_mode": mode}
 
 
 @router.get("/{pick_id}")
 async def get_pick(pick_id: UUID, ctx: Ctx = Depends(get_ctx)) -> dict[str, Any]:
     try:
-        return {"success": True, "data": await ctx.repo.get_pick(pick_id)}
+        pick = await ctx.repo.get_pick(pick_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Pick not found") from exc
+    await flag_picks([pick])
+    return {"success": True, "data": pick}

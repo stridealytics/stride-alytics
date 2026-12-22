@@ -155,6 +155,7 @@ export function SizingPage() {
             <Table<BandUsage>
               loading={bands.isLoading}
               error={bands.isError && "Could not load band usage."}
+          onRetry={() => void bands.refetch()}
               rows={bands.data ?? []}
               rowKey={(r) => r.band}
               columns={[

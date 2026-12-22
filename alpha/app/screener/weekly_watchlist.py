@@ -19,40 +19,44 @@ def _trend_direction(text: str) -> str:
     return ""
 
 
-def _compute_strategy_tag(row) -> str:
-    """Compute strategy tag for a single row based on IV rank and trend.
+def _compute_strategy_tag(row, regime_state: str | None = None) -> str:
+    """Compute strategy tag for a single row based on IV rank, trend, and market regime.
 
+    When regime_state is ``DEFENSIVE`` the more aggressive undefined-risk strategies are
+    replaced with defined-risk alternatives or a hold signal, matching BR-103/BR-104.
     A missing IV rank (e.g. under a year of history) gets the neutral "Directional Spread".
     """
     iv_rank = pd.to_numeric(row.get("IV Rank (1y)"), errors="coerce")
     raw_trend = row.get("Trend (Above/Below 20/50/200 EMA)")
     trend = "" if raw_trend is None or pd.isna(raw_trend) else str(raw_trend).lower()
     direction = _trend_direction(trend)
+    defensive = str(regime_state or "").upper() == "DEFENSIVE"
 
     if pd.isna(iv_rank):
-        return "Directional Spread"
+        return "Wait — market is DEFENSIVE" if defensive else "Directional Spread"
 
     if iv_rank >= 50:
         if direction == "bull":
             return "Short Put / Bull Put Spread"
         if direction == "bear":
-            return "Bear Call Spread / Iron Condor"
-        return "Iron Condor / Short Strangle"
+            # In DEFENSIVE, drop the undefined-risk Iron Condor half
+            return "Bear Call Spread" if defensive else "Bear Call Spread / Iron Condor"
+        return "Bull Put Spread only" if defensive else "Iron Condor"
 
     if iv_rank <= 30:
         if direction == "bull":
             return "Bull Call Debit Spread / Call Calendar"
         if direction == "bear":
             return "Bear Put Debit Spread / Put Calendar"
-        return "Straddle / Strangle / Calendar"
+        return "Wait — market is DEFENSIVE" if defensive else "Straddle / Strangle / Calendar"
 
     if "range" in trend:
-        return "Iron Condor / Butterfly"
+        return "Bull Put Spread only" if defensive else "Iron Condor / Butterfly"
 
-    return "Directional Spread"
+    return "Wait — market is DEFENSIVE" if defensive else "Directional Spread"
 
 
-def compute_strategy_for_all(df: pd.DataFrame) -> pd.DataFrame:
+def compute_strategy_for_all(df: pd.DataFrame, regime_state: str | None = None) -> pd.DataFrame:
     """
     Compute strategy tags for all tickers in the DataFrame.
 
@@ -60,6 +64,9 @@ def compute_strategy_for_all(df: pd.DataFrame) -> pd.DataFrame:
     ----------
     df : pd.DataFrame
         DataFrame with IV Rank (1y), Trend (Above/Below 20/50/200 EMA), etc.
+    regime_state : str or None
+        Latest market regime state (e.g. ``"DEFENSIVE"``). Suppresses aggressive
+        undefined-risk strategies when DEFENSIVE (BR-103/BR-104).
 
     Returns
     -------
@@ -70,19 +77,21 @@ def compute_strategy_for_all(df: pd.DataFrame) -> pd.DataFrame:
         return df
 
     df = df.copy()
-    df["Strategy Tag"] = df.apply(_compute_strategy_tag, axis=1)
+    df["Strategy Tag"] = df.apply(lambda r: _compute_strategy_tag(r, regime_state), axis=1)
     return df
 
 
-def weekly_watchlist(df: pd.DataFrame) -> pd.DataFrame:
+def weekly_watchlist(df: pd.DataFrame, regime_state: str | None = None) -> pd.DataFrame:
     """
     Generate a weekly watchlist from scored data, applying strategy tags
-    based on IV rank and trend.
+    based on IV rank, trend, and current market regime.
 
     Parameters
     ----------
     df : pd.DataFrame
         DataFrame with Option Score, IV Rank (1y), Trend, etc.
+    regime_state : str or None
+        Latest market regime state passed through to strategy tag computation.
 
     Returns
     -------
@@ -103,13 +112,16 @@ def weekly_watchlist(df: pd.DataFrame) -> pd.DataFrame:
         )
 
     weekly = df[
-        (df["Option Score"] >= 6) & (df["Next Earnings Date"] > today + pd.Timedelta(days=14))
+        (df["Option Score"] >= 5) & (df["Next Earnings Date"] > today + pd.Timedelta(days=14))
     ].copy()
 
     if weekly.empty:
         return weekly
 
-    weekly["Strategy Tag"] = weekly.apply(_compute_strategy_tag, axis=1)
+    weekly["Strategy Tag"] = weekly.apply(lambda r: _compute_strategy_tag(r, regime_state), axis=1)
+
+    if "Sector" not in weekly.columns:
+        weekly["Sector"] = None
 
     # Normalize date column to "Date"
     if "date" in weekly.columns and "Date" not in weekly.columns:

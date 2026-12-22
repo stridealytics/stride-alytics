@@ -9,7 +9,8 @@ Two parts, combined by :func:`evaluate_entry`:
 "data unavailable" reason; it is never waved through on a guess. There is no override (BR-016).
 
 Documented assumptions: the market counts as "down" when SPY is below its 200-day average
-(BR-010); the regime counts as deteriorated below a score of 25 (BR-015). Rules about equities
+(BR-010), and BR-110 decides whether that is unconfirmed (nothing new) or a confirmed downtrend
+(only call credit spreads, see ``downtrend.py``); the regime counts as deteriorated below a score of 25 (BR-015). Rules about equities
 (market cap, earnings) are skipped for ETFs and indices. BR-011 (assignment alarms) is reported
 as *not evaluated* when open positions cannot be priced. BR-013 (correlation with an open
 position) needs a candidate, so the master gate alone lists it as not evaluated; the entry gate
@@ -22,6 +23,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from typing import Any
 
+from app.domain import downtrend as dt
 from app.domain.allocation import growth_locked
 from app.domain.portfolio_risk import entry_risk_reason
 from app.domain.regime_score import UNKNOWN, RegimeScore
@@ -99,12 +101,13 @@ def evaluate_master(
             )
         )
     else:
-        if regime.market_down:
-            reasons.append(
-                GateReason(
-                    "BR-010", "The broader market is down (SPY is below its 200-day average)."
-                )
+        if regime.mode == dt.CAUTION:
+            message = (
+                "The broader market is down (SPY is below its 200-day average)."
+                if regime.market_down
+                else "SPY has not yet closed above its 200-day average 3 days in a row."
             )
+            reasons.append(GateReason("BR-010", message))
         if regime.score < REGIME_BLOCK_SCORE:
             reasons.append(
                 GateReason(
@@ -253,8 +256,13 @@ def evaluate_entry(
     limits: Thresholds = DEFAULTS,
     correlations: dict[str, float | None] | None = None,
     band: str | None = None,
+    candidate: dt.Candidate | None = None,
 ) -> GateResult:
-    """Master gate + symbol gate + layer lock + band rule, merged."""
+    """Master gate + symbol gate + layer lock + band rule + downtrend rules, merged.
+
+    ``candidate`` describes the trade for the downtrend rules. Without one (a ticker-level
+    check) only the allowed underlyings pass in a downtrend.
+    """
     master = evaluate_master(
         regime,
         equity=equity,
@@ -280,10 +288,21 @@ def evaluate_entry(
         checked.append("BR-023")
         if growth_locked(state):
             reasons.append(GateReason("BR-023", f"The Growth layer is locked in a {state} regime."))
+    mode = regime.mode if regime is not None else None
+    if mode == dt.DOWNTREND:
+        checked.append("BR-110")
+        if candidate is None and symbol_data.symbol.upper() not in dt.ALLOWED_UNDERLYINGS:
+            reasons.append(GateReason("BR-010", f"Downtrend: {dt.ONLY_SPREADS}."))
+    if candidate is not None:
+        reasons += downtrend_reasons(mode, candidate, today)
     if band is not None:
         checked.append("BR-024")
         reasons += band_reasons(band, state, limits)
     return _result(reasons, checked, not_evaluated)
+
+
+def downtrend_reasons(mode: str | None, candidate: dt.Candidate, today: date) -> list[GateReason]:
+    return [GateReason(rule, text) for rule, text in dt.entry_reasons(mode, candidate, today)]
 
 
 def band_reasons(band: str, regime_state: str, limits: Thresholds = DEFAULTS) -> list[GateReason]:

@@ -26,9 +26,9 @@ def apply_daily_filters(df: pd.DataFrame) -> pd.DataFrame:
 
     filtered = df[
         in_band
-        & (df["Option Volume"] >= 2000)
+        & (df["Option Volume"] >= 1000)
         & (df["Max OI (Near Exp)"] >= 500)
-        & (df["Bid-Ask Spread %"] <= 8)
+        & (df["Bid-Ask Spread %"] <= 10)
         & (df["Next Earnings Date"] > today + pd.Timedelta(days=14))
         & (df["Short Interest %"] < 15)
     ].copy()

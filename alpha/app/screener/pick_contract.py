@@ -1,8 +1,17 @@
-"""Choose the single short option contract shown on a weekly pick (Base layer).
+"""Choose the single short option contract shown on a weekly pick.
 
-Delta 0.10 to 0.18 and 45 to 60 days to expiry (business rules §4.1), bid/ask spread at most 10%
-(BR-017) and open interest at least 500 (BR-018). Credit is the mid price. When no contract passes,
-the pick keeps its blank values and ``contract_note`` says why; nothing is estimated.
+Preferred DTE window depends on the layer assigned to the pick (BR-019 / §4.1):
+- Base layer (bands A/B, score ≥ 6): 45–60 DTE preferred
+- Growth layer (bands C/D, score < 6): 30–45 DTE preferred
+
+Delta 0.10 to 0.18, bid/ask spread at most 10% (BR-017), open interest at least 500 (BR-018).
+Monthly expiries are 28 to 35 days apart, so when none falls in the preferred window the nearest
+one from 28 to 65 days is used; the pick shows its actual days to expiry. Credit is the mid price.
+When no contract passes the pick keeps its blank values and ``contract_note`` says why; nothing is
+estimated.
+
+A call is only ever offered as a call credit spread (BR-111): a higher call is bought, as close to
+$5 above the short strike as is quoted, and the credit is net of it. Without one the pick is blank.
 
 Yahoo publishes no delta, so it is computed with Black-Scholes from the contract's implied
 volatility (dividends ignored).
@@ -17,12 +26,20 @@ from datetime import date
 import pandas as pd
 import yfinance as yf
 
-DTE_MIN, DTE_MAX = 45, 60
+DTE_MIN, DTE_MAX = 28, 65  # allowed window
+# Preferred windows by layer (BR-019 / §4.1)
+_DTE_PREFERRED: dict[str, tuple[int, int]] = {
+    "base": (45, 60),
+    "growth": (30, 45),
+}
+# Fallback for unknown layer keys
+DTE_PREFERRED_MIN, DTE_PREFERRED_MAX = 45, 60
 DELTA_MIN, DELTA_MAX = 0.10, 0.18
 SPREAD_MAX_PCT = 10.0  # BR-017
 OPEN_INTEREST_MIN = 500  # BR-018
 RISK_FREE_RATE = 0.05
 MIN_IV = 0.01  # Yahoo reports about 0 for a contract with no quote
+SPREAD_WIDTH = 5.0  # dollars between the sold and the bought call
 
 FIELDS = (
     "contract_expiry",
@@ -30,6 +47,7 @@ FIELDS = (
     "contract_credit",
     "contract_delta",
     "contract_note",
+    "contract_long_strike",
 )
 
 
@@ -84,17 +102,52 @@ def candidates(chain: pd.DataFrame, spot: float, expiry: str, days: int, side: s
                     "contract_credit": round(float(mid), 2),
                     "contract_delta": round(float(delta), 4),
                     "contract_note": None,
+                    "contract_long_strike": None,
                 }
             )
     return found
 
 
-def choose(ticker: str, spot: float, strategy: str | None, today: date | None = None) -> dict:
-    """The contract closest to the middle of the delta range, or blank fields with the reason."""
+def add_long_leg(chain: pd.DataFrame, short: dict) -> dict | None:
+    """``short`` turned into a spread by buying a higher call, or None when none is quoted."""
+    strike = short["contract_strike"]
+    numbers = chain[["strike", "bid", "ask"]].apply(pd.to_numeric, errors="coerce").dropna()
+    quoted = numbers[(numbers["strike"] > strike) & (numbers["ask"] >= numbers["bid"])]
+    quoted = quoted[quoted["ask"] > 0]
+    if quoted.empty:
+        return None
+    wing = quoted.loc[(quoted["strike"] - strike - SPREAD_WIDTH).abs().idxmin()]
+    credit = round(short["contract_credit"] - float(wing["bid"] + wing["ask"]) / 2, 2)
+    if not 0 < credit < float(wing["strike"]) - strike:
+        return None
+    return {**short, "contract_credit": credit, "contract_long_strike": float(wing["strike"])}
+
+
+IRON_CONDOR_NOTE = (
+    "Alpha doesn't choose contracts for Iron Condors yet. "
+    "It needs both a put spread and a call spread."
+)
+
+
+def choose(
+    ticker: str,
+    spot: float,
+    strategy: str | None,
+    layer: str = "base",
+    today: date | None = None,
+) -> dict:
+    """The contract closest to the middle of the delta range, or blank fields with the reason.
+
+    ``layer`` shifts the preferred DTE window: ``"base"`` uses 45–60 days (longer premium),
+    ``"growth"`` uses 30–45 days (tighter, faster decay for higher-score names).
+    """
     side = short_side(strategy)
     if side is None:
+        if "iron condor" in (strategy or "").lower():
+            return _blank(IRON_CONDOR_NOTE)
         return _blank("This strategy is not a single short put or call.")
     today = today or date.today()
+    p_min, p_max = _DTE_PREFERRED.get(layer, (DTE_PREFERRED_MIN, DTE_PREFERRED_MAX))
     try:
         source = yf.Ticker(ticker)
         dated = [(e, (date.fromisoformat(e) - today).days) for e in source.options]
@@ -105,7 +158,11 @@ def choose(ticker: str, spot: float, strategy: str | None, today: date | None = 
         for expiry, days in window:
             chain = source.option_chain(expiry)
             table = chain.puts if side == "put" else chain.calls
-            found += candidates(table, spot, expiry, days, side)
+            passing = candidates(table, spot, expiry, days, side)
+            if side == "call":
+                spreads = (add_long_leg(table, c) for c in passing)
+                passing = [s for s in spreads if s is not None]
+            found += passing
     except Exception as exc:  # noqa: BLE001 - yfinance is unofficial: leave the pick blank
         print(f"[INFO] no contract for {ticker}: {exc}")
         return _blank("The option chain could not be read.")
@@ -114,17 +171,28 @@ def choose(ticker: str, spot: float, strategy: str | None, today: date | None = 
             f"No {side} with delta {DELTA_MIN:.2f} to {DELTA_MAX:.2f}, a spread of "
             f"{SPREAD_MAX_PCT:g}% or less and open interest of {OPEN_INTEREST_MIN} or more."
         )
+    days_by_expiry = dict(window)
+    preferred = [c for c in found if p_min <= days_by_expiry[c["contract_expiry"]] <= p_max]
     middle = (DELTA_MIN + DELTA_MAX) / 2
-    return min(found, key=lambda c: abs(abs(c["contract_delta"]) - middle))
+    return min(preferred or found, key=lambda c: abs(abs(c["contract_delta"]) - middle))
 
 
 def select_contracts(weekly: pd.DataFrame, today: date | None = None) -> dict[str, dict]:
-    """``{ticker: contract fields}`` for every row of the weekly watchlist."""
+    """``{ticker: contract fields}`` for every row of the weekly watchlist.
+
+    Layer is derived from Option Score when a "Layer" column is absent:
+    score ≥ 6 → base (bands A/B), score < 6 → growth (bands C/D).
+    """
     contracts = {}
     for row in weekly.to_dict(orient="records"):
         spot = pd.to_numeric(row.get("Price"), errors="coerce")
         if pd.isna(spot) or spot <= 0:
             continue
         ticker = str(row["Ticker"])
-        contracts[ticker] = choose(ticker, float(spot), row.get("Strategy Tag"), today)
+        if "Layer" in row and row["Layer"] in _DTE_PREFERRED:
+            layer = str(row["Layer"])
+        else:
+            score = pd.to_numeric(row.get("Option Score"), errors="coerce")
+            layer = "base" if pd.notna(score) and score >= 6 else "growth"
+        contracts[ticker] = choose(ticker, float(spot), row.get("Strategy Tag"), layer, today)
     return contracts

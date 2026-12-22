@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 
+import { TITLES } from "../../constants/titles";
 import { useMasterGate } from "../../hooks/queries";
 import type { GateReason, MasterGate } from "../../types";
 import { fmtUsd } from "../../utils";
+import { ErrorState } from "../ui/ErrorState";
+import { Spinner } from "../ui/Spinner";
 
 /** Warn (without blocking) when SPY is less than this far above its 200-day average. */
 const WARNING_MARGIN_PCT = 2;
@@ -100,10 +103,10 @@ function BlockedCard({ gate, onRetry }: { gate: MasterGate; onRetry: () => void 
   // The trend rule gets its own wording; every other reason is listed as the server wrote it.
   const listed = reasons.filter((r) => r.rule_id !== TREND_RULE);
 
-  let title = "New trades are paused";
-  if (!gate.enforce_gate) title = "Gate enforcement is off: these rules will not stop a trade";
-  else if (unverified) title = "New trades are paused: market data is unavailable";
-  else if (downtrend) title = "New trades are paused: the market is in a downtrend";
+  let title: string = TITLES.GATE.NEW_TRADES_PAUSED;
+  if (!gate.enforce_gate) title = TITLES.GATE.GATE_ENFORCEMENT_OFF;
+  else if (unverified) title = TITLES.GATE.NEW_TRADES_PAUSED_DATA_UNAVAILABLE;
+  else if (downtrend) title = TITLES.GATE.NEW_TRADES_PAUSED_DOWNTREND;
 
   return (
     <Card
@@ -137,7 +140,7 @@ function BlockedCard({ gate, onRetry }: { gate: MasterGate; onRetry: () => void 
       <div className="flex flex-wrap gap-x-8 gap-y-1">
         {downtrend && (
           <p>
-            <strong>Clears when:</strong> SPY is back above its 200-day average
+            <strong>Clears when:</strong> SPY closes above its 200-day average 3 days in a row
             {listed.length > 0 && " and the items above are resolved"}.
           </p>
         )}
@@ -150,13 +153,36 @@ function BlockedCard({ gate, onRetry }: { gate: MasterGate; onRetry: () => void 
   );
 }
 
+/** The rules that allow one thing only in a confirmed downtrend (BR-110–117). */
+function DowntrendCard({ gate }: { gate: MasterGate }) {
+  return (
+    <Card
+      tone="warning"
+      title="Downtrend mode: only call credit spreads"
+      aside={<Details reasons={[]} notEvaluated={gate.not_evaluated} />}
+    >
+      <p className="rounded border-l-4 border-green-600 bg-green-50 text-green-900 px-3 py-1.5">
+        <strong>Allowed:</strong> Call credit spreads on SPY, QQQ, or IWM that expire in 30–45 days, with a sold-call
+        delta of 0.15–0.20, at half your usual size.
+      </p>
+      <p className="rounded border-l-4 border-red-600 bg-red-50 text-red-900 px-3 py-1.5">
+        <strong>Never:</strong> Naked calls, leveraged inverse ETFs, or new bullish trades (such as short puts
+        and PMCC).
+      </p>
+      <p className="rounded border-l-4 border-blue-600 bg-blue-50 text-blue-900 px-3 py-1.5">
+        <strong>Clears when:</strong> SPY closes above its 200-day average three days in a row.
+      </p>
+    </Card>
+  );
+}
+
 function ClearCard({ gate }: { gate: MasterGate }) {
   const spy = spyOf(gate);
   const details = <Details reasons={[]} notEvaluated={gate.not_evaluated} />;
 
   if (spy && spy.gapPct >= 0 && spy.gapPct < WARNING_MARGIN_PCT) {
     return (
-      <Card tone="warning" title="Trading allowed: the market is weakening" aside={details}>
+      <Card tone="warning" title={TITLES.GATE.TRADING_ALLOWED_WEAKENING} aside={details}>
         <p>
           SPY is at <strong>{spy.price.toFixed(2)}</strong>, only{" "}
           <strong>{spy.gapPct.toFixed(1)}% above</strong> its 200-day average of{" "}
@@ -170,7 +196,7 @@ function ClearCard({ gate }: { gate: MasterGate }) {
     );
   }
   return (
-    <Card tone="clear" title="Clear to trade" aside={details}>
+    <Card tone="clear" title={TITLES.GATE.CLEAR_TO_TRADE} aside={details}>
       {spy && spy.gapPct >= 0 && <p>SPY is {spy.gapPct.toFixed(1)}% above its 200-day average.</p>}
     </Card>
   );
@@ -186,24 +212,27 @@ export function GateBanner() {
 
   if (gate.isLoading) {
     return (
-      <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500">
-        Checking the Do-Not-Trade gate…
-      </div>
+      <Spinner label="Checking the Do-Not-Trade gate…" />
     );
   }
   if (gate.isError || !gate.data) {
     return (
-      <Card tone="unknown" title="New trades are paused: the gate is unavailable">
-        <p>The gate could not be determined, so trading is treated as blocked.</p>
-        <RetryButton onRetry={retry} />
-      </Card>
+      <ErrorState page title={TITLES.GATE.NEW_TRADES_PAUSED_GATE_UNAVAILABLE} onRetry={retry}>
+        The gate could not be determined, so trading is treated as blocked.
+      </ErrorState>
     );
   }
 
   const g = gate.data;
   return (
     <div className="space-y-1">
-      {g.clear ? <ClearCard gate={g} /> : <BlockedCard gate={g} onRetry={retry} />}
+      {!g.clear ? (
+        <BlockedCard gate={g} onRetry={retry} />
+      ) : g.market_mode === "downtrend" ? (
+        <DowntrendCard gate={g} />
+      ) : (
+        <ClearCard gate={g} />
+      )}
       <p className="text-xs text-gray-500">
         Regime{" "}
         <strong>

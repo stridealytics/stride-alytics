@@ -1,4 +1,6 @@
 import { classNames } from "../../utils";
+import { Spinner } from "./Spinner";
+import { ErrorState } from "./ErrorState";
 
 interface Column<T> {
   key: string;
@@ -16,15 +18,20 @@ interface TableProps<T> {
   loading?: boolean;
   /** Shown instead of the rows or the empty text when the request failed. */
   error?: React.ReactNode;
+  onRetry?: () => void;
   className?: string;
 }
 
-export function Table<T>({ columns, rows, rowKey, empty, loading, error, className }: TableProps<T>) {
+export function Table<T>({ columns, rows, rowKey, empty, loading, error, onRetry, className }: TableProps<T>) {
   if (loading) {
-    return <div className="p-4 text-center text-sm text-gray-500">Loading…</div>;
+    return <Spinner />;
   }
   if (error) {
-    return <div role="alert" className="p-4 text-center text-sm text-red-600">{error}</div>;
+    return (
+      <div className="flex justify-center p-4">
+        <ErrorState onRetry={onRetry}>{error}</ErrorState>
+      </div>
+    );
   }
   if (rows.length === 0) {
     return <div className="p-4 text-center text-sm text-gray-500">{empty ?? "No data"}</div>;

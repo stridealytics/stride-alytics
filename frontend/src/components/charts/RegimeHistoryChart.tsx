@@ -1,7 +1,10 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { TITLES } from "../../constants/titles";
 import { useRegimeHistory } from "../../hooks/queries";
 import { Card } from "../ui";
+import { Spinner } from "../ui/Spinner";
+import { ErrorState } from "../ui/ErrorState";
 
 /** Daily regime score with the 40 / 70 state boundaries (DEFENSIVE below 40, GROWTH from 70). */
 export function RegimeHistoryChart({ days = 60 }: { days?: number }) {
@@ -13,13 +16,11 @@ export function RegimeHistoryChart({ days = 60 }: { days?: number }) {
     .map((r) => ({ date: r.as_of, score: r.score as number, state: r.state }));
 
   return (
-    <Card title="Regime score history" subtitle={`Last ${days} days. Lines mark the 40 and 70 boundaries.`}>
+    <Card title={TITLES.REGIME.REGIME_SCORE_HISTORY} subtitle={`Last ${days} days. Lines mark the 40 and 70 boundaries.`}>
       {history.isLoading ? (
-        <p className="text-sm text-gray-500">Loading history…</p>
+        <Spinner label="Loading history…" />
       ) : history.isError ? (
-        <p role="alert" className="text-sm text-red-600">
-          Could not load the regime history.
-        </p>
+        <ErrorState onRetry={() => void history.refetch()}>Could not load the regime history.</ErrorState>
       ) : points.length < 2 ? (
         <p className="text-sm text-gray-600">
           Not enough history yet. A point is stored each day the score is computed.

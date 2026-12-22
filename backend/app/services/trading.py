@@ -9,6 +9,7 @@ from typing import Any
 from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import Ctx
+from app.domain import downtrend as dt
 from app.domain import gate as g
 from app.domain.correlation import correlations_with_held
 from app.domain.regime_score import RegimeScore
@@ -80,6 +81,11 @@ async def entry_gate(
     expiry: date | None,
     returns: ReturnsProvider,
     band: str | None = None,
+    positions: PositionDataProvider,
+    direction: str = "short",
+    long_strike: float | None = None,
+    credit: float | None = None,
+    strategy: str | None = None,
 ) -> g.GateResult:
     """Full gate for a new entry (master + symbol + layer lock + correlation)."""
     option_type = trade_type if trade_type in ("call", "put") else None
@@ -94,6 +100,18 @@ async def entry_gate(
     flags = await ctx.repo.get_symbol_flags(ctx.user_id, [symbol])
     news_flag = bool(flags.get(symbol.upper(), {}).get("news_flag", False))
     correlations = await _correlations(ctx, returns, symbol.upper())
+    candidate = dt.Candidate(
+        symbol=symbol,
+        trade_type=trade_type,
+        direction=direction,
+        strike=strike,
+        long_strike=long_strike,
+        expiry=expiry,
+        credit=credit,
+        strategy=strategy,
+        layer=layer,
+        delta=await _short_delta(account, positions, symbol, trade_type, strike, expiry),
+    )
     return g.evaluate_entry(
         regime=account.regime,
         equity=account.equity,
@@ -108,6 +126,33 @@ async def entry_gate(
         limits=account.limits,
         correlations=correlations,
         band=band,
+        candidate=candidate,
+    )
+
+
+async def _short_delta(
+    account: Account,
+    positions: PositionDataProvider,
+    symbol: str,
+    trade_type: str,
+    strike: float | None,
+    expiry: date | None,
+) -> float | None:
+    """The short leg's delta, fetched only when the downtrend rules need it (BR-114)."""
+    if account.regime.mode != dt.DOWNTREND or trade_type != "call" or not (strike and expiry):
+        return None
+    market = await run_in_threadpool(
+        positions, symbol, trade_type=trade_type, strike=strike, expiry=expiry
+    )
+    return market.delta if market.available else None
+
+
+async def open_bearish_risk(ctx: Ctx) -> float:
+    """Capital at risk in open call credit spreads (BR-115)."""
+    return sum(
+        float(t.risk_amount or 0)
+        for t in await ctx.repo.open_trades(ctx.user_id)
+        if t.trade_type == "call" and t.direction == "short" and t.long_strike is not None
     )
 
 

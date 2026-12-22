@@ -216,13 +216,23 @@ def test_saving_needs_a_name(client: TestClient) -> None:
 
 def test_matrix_shape_and_current_regime(client: TestClient) -> None:
     d = client.get("/api/v1/strategy-matrix", headers=ALICE).json()["data"]
-    assert d["regimes"] == ["DEFENSIVE", "NORMAL", "GROWTH"] and len(d["rows"]) == 6
+    assert d["regimes"] == ["DEFENSIVE", "NORMAL", "GROWTH"] and len(d["rows"]) == 8
     assert d["current_regime"] == "GROWTH" and d["gate_clear"] is True
     assert all(r["cells"]["GROWTH"]["gate"] == "clear" for r in d["rows"])
 
 
-def test_matrix_is_blocked_while_the_gate_is_blocked(client: TestClient, regime_inputs) -> None:
+def test_matrix_in_a_downtrend_offers_only_call_credit_spreads(
+    client: TestClient, regime_inputs
+) -> None:
     regime_inputs.falling_market()
+    d = client.get("/api/v1/strategy-matrix", headers=ALICE).json()["data"]
+    cur = d["current_regime"]
+    open_rows = {r["strategy"] for r in d["rows"] if r["cells"][cur]["availability"] != "blocked"}
+    assert open_rows == {"Call Credit Spread"}
+
+
+def test_matrix_is_blocked_while_the_gate_is_blocked(client: TestClient, regime_inputs) -> None:
+    regime_inputs.just_below()
     d = client.get("/api/v1/strategy-matrix", headers=ALICE).json()["data"]
     assert d["gate_clear"] is False and d["gate_reasons"]
     cur = d["current_regime"]
@@ -272,7 +282,7 @@ def chain_provider():
     ]
     state = {"source": "live", "rows": rows, "symbols": []}
 
-    def provider(symbol: str):
+    def provider(symbol: str, expiry: str | None = None):
         state["symbols"].append(symbol)
         return 201.0, state["rows"], state["source"]
 

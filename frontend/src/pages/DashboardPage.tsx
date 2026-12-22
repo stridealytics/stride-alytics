@@ -4,8 +4,10 @@ import { GateBanner } from "../components/gate";
 import { Badge, Card, PageHeader, SeverityBadge } from "../components/ui";
 import { CompanyName } from "../components/ui/CompanyName";
 import { useDashboardSummary } from "../hooks/queries";
-import { fmtSignedUsd, fmtUsd, pnlClass } from "../utils";
+import { fmtSignedUsd, fmtUsd, pickBadgeTone, pnlClass } from "../utils";
 import type { RegimeState, Severity } from "../types";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
 
 const REGIME_TONE: Record<RegimeState, "red" | "blue" | "green" | "gray"> = {
   DEFENSIVE: "red",
@@ -45,11 +47,9 @@ export function DashboardPage() {
       <GateBanner />
 
       {summary.isLoading ? (
-        <p className="text-sm text-gray-500">Loading your summary…</p>
+        <Spinner page label="Loading your summary…" />
       ) : summary.isError || !d ? (
-        <p role="alert" className="text-sm text-red-600">
-          Could not load your summary. Try refreshing.
-        </p>
+        <ErrorState page onRetry={() => void summary.refetch()}>Could not load your summary.</ErrorState>
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -76,6 +76,36 @@ export function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card
+              title="Top Weekly Picks"
+              subtitle={d.picks.week_of ? `Week of ${d.picks.week_of}` : undefined}
+              actions={<FullScreenLink to="/picks" />}
+            >
+              {d.picks.top.length === 0 ? (
+                <p className="text-sm text-gray-500">No picks yet. They are generated weekly.</p>
+              ) : (
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                  {d.picks.top.map((p) => (
+                    <div key={p.id} className="flex items-center justify-between gap-1 min-w-0">
+                      <span className="min-w-0 truncate">
+                        <strong>{p.symbol}</strong> {p.side.toUpperCase()}
+                        {p.strike ? ` ${p.strike}` : ""}
+                        {p.company_name && (
+                          <span className="block truncate text-xs text-gray-500">
+                            {p.company_name}
+                          </span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1">
+                        {p.blocked_reason && <Badge tone="yellow">Watch only</Badge>}
+                        <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
             <Card title="Exit Alerts & Recommendations" actions={<FullScreenLink to="/exit-alerts" />}>
               <div className="flex flex-wrap gap-2 mb-3">
                 {SEVERITIES.map((s) => (
@@ -100,34 +130,6 @@ export function DashboardPage() {
                         <strong>{a.symbol}</strong> — {a.reasons[0]?.message}
                         <CompanyName symbol={a.symbol} />
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            <Card
-              title="Top Weekly Picks"
-              subtitle={d.picks.week_of ? `Week of ${d.picks.week_of}` : undefined}
-              actions={<FullScreenLink to="/picks" />}
-            >
-              {d.picks.top.length === 0 ? (
-                <p className="text-sm text-gray-500">No picks yet. They are generated weekly.</p>
-              ) : (
-                <ul className="space-y-2 text-sm">
-                  {d.picks.top.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between">
-                      <span className="min-w-0">
-                        <strong>{p.symbol}</strong> {p.side.toUpperCase()}
-                        {p.strike ? ` ${p.strike}` : ""}
-                        {p.expiry ? ` · ${p.expiry}` : ""}
-                        {p.company_name && (
-                          <span className="block truncate text-xs text-gray-600">
-                            {p.company_name}
-                          </span>
-                        )}
-                      </span>
-                      <Badge tone="indigo">{Math.round(p.confidence * 100)}%</Badge>
                     </li>
                   ))}
                 </ul>

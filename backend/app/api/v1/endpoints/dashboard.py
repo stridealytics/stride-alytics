@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import Ctx, get_ctx
 from app.domain.alerts import rank, summarize
 from app.domain.allocation import growth_locked, layer_split
+from app.api.v1.endpoints.picks import flag_picks
 from app.domain.ev import rank_picks
 from app.services.position_data import PositionDataProvider, get_position_data_provider
 from app.services.positions import annotate_acks, evaluate_open_positions
@@ -16,7 +17,8 @@ from app.services.trading import load_account
 
 router = APIRouter()
 
-TOP_N = 3
+TOP_N_PICKS = 10
+TOP_N_SUMMARY = 3
 
 
 @router.get("/summary")
@@ -43,8 +45,9 @@ async def summary(
     buying_power = round(max(0.0, account.equity - committed), 2)
     state = account.regime.state
 
-    all_picks, picks_week = await ctx.repo.list_picks(limit=20)
-    picks = rank_picks(all_picks)[:TOP_N]
+    all_picks, picks_week = await ctx.repo.list_picks(limit=50)
+    await flag_picks(all_picks)
+    picks = rank_picks(all_picks)[:TOP_N_PICKS]
     return {
         "success": True,
         "data": {
@@ -65,9 +68,9 @@ async def summary(
             "alerts": {
                 "summary": summarize(alerts),
                 "unacknowledged_critical": unacknowledged,
-                "top": [d for d in dicts if rank(d["severity"]) >= 1][:TOP_N],
+                "top": [d for d in dicts if rank(d["severity"]) >= 1][:TOP_N_SUMMARY],
             },
-            "holdings": [d for d in dicts][:TOP_N],
+            "holdings": [d for d in dicts][:TOP_N_SUMMARY],
             "picks": {"week_of": picks_week, "top": picks},
             "regime": {
                 "score": account.regime.score,

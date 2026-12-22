@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { TITLES } from "../../constants/titles";
 import { useCreatePortfolio, usePortfolios, usePortfolioSummary } from "../../hooks/queries";
 import { fmtPct, fmtSignedUsd } from "../../utils";
 import { GateBanner } from "../gate";
@@ -8,6 +9,7 @@ import { Button, Card, Input, Select, Textarea } from "../ui";
 import { NewTradeCard } from "./NewTradeCard";
 import { OpenPositions } from "./OpenPositions";
 import { TradeHistory } from "./TradeHistory";
+import { ErrorState } from "../ui/ErrorState";
 
 const TABS = [
   { id: "open", label: "Open positions" },
@@ -37,9 +39,14 @@ export function PortfolioView() {
     <div className="space-y-4">
       <GateBanner />
       {(list.isError || summary.isError) && (
-        <p role="alert" className="text-sm text-red-600">
-          Could not load your portfolio data. Try refreshing.
-        </p>
+        <ErrorState
+          onRetry={() => {
+            void list.refetch();
+            void summary.refetch();
+          }}
+        >
+          Could not load your portfolio data.
+        </ErrorState>
       )}
 
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -67,7 +74,7 @@ export function PortfolioView() {
       </div>
 
       {selectedId && summary.data && (
-        <Card title="Summary" subtitle={summary.data.name}>
+        <Card title={TITLES.PORTFOLIO.SUMMARY} subtitle={summary.data.name}>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
             <Stat label="Total trades" value={summary.data.total_trades} />
             <Stat label="Open" value={summary.data.open_trades} />
@@ -121,7 +128,7 @@ function NewPortfolioCard() {
   const [description, setDescription] = useState("");
   const create = useCreatePortfolio();
   return (
-    <Card title="New portfolio">
+    <Card title={TITLES.PORTFOLIO.NEW_PORTFOLIO}>
       <form
         onSubmit={(e) => {
           e.preventDefault();

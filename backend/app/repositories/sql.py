@@ -24,6 +24,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
 from app import models as m
+from app.domain.downtrend import pick_text
 from app.domain.regime_score import RegimeScore
 from app.domain.thresholds import resolve as resolve_thresholds
 from app.services.portfolio import Portfolio, Trade, calculate_pnl
@@ -102,6 +103,7 @@ def _to_trade(row: m.Trade) -> Trade:
         risk_amount=_num(row.risk_amount),
         credit=_num(row.credit),
         entry_ev=_num(row.entry_ev),
+        long_strike=_num(row.long_strike),
     )
 
 
@@ -127,6 +129,7 @@ def trade_snapshot(t: Trade) -> dict[str, Any]:
         "entry_date": t.entry_date.isoformat() if t.entry_date else None,
         "exit_date": t.exit_date.isoformat() if t.exit_date else None,
         "strike": t.strike,
+        "long_strike": t.long_strike,
         "expiry": t.expiry.isoformat() if t.expiry else None,
         "strategy": t.strategy,
         "layer": t.layer,
@@ -270,6 +273,7 @@ class Repo:
             risk_amount=trade.risk_amount,
             credit=trade.credit,
             entry_ev=trade.entry_ev,
+            long_strike=trade.long_strike,
         )
         self.s.add(row)
         await self.s.flush()
@@ -880,20 +884,23 @@ class Repo:
 
     @staticmethod
     def _pick_dict(row: m.WeeklyPick) -> dict[str, Any]:
+        rationale, note = pick_text(row.rationale, row.contract_note)
         return {
             "id": str(row.id),
             "symbol": row.symbol,
             "company_name": row.company_name,
+            "sector": row.sector,
             "side": row.side,
             "strike": _num(row.strike),
+            "long_strike": _num(row.long_strike),
             "expiry": row.expiry.isoformat() if row.expiry else None,
             "entry_price": _num(row.entry_price),
             "target_price": _num(row.target_price),
             "stop_loss": _num(row.stop_loss),
             "underlying_price": _num(row.underlying_price),
             "delta": _num(row.delta),
-            "contract_note": row.contract_note,
-            "rationale": row.rationale,
+            "contract_note": note,
+            "rationale": rationale,
             "confidence": _num(row.confidence),
             "week_of": row.week_of.isoformat(),
             "generated_at": _iso(row.generated_at),

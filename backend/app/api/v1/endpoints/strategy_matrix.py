@@ -27,7 +27,13 @@ async def strategy_matrix(
     gate = master_gate(account)
     state = account.regime.state
     current = state if state in ("DEFENSIVE", "NORMAL", "GROWTH") else None
-    data = build_matrix(current, gate_clear=gate.clear, layer=layer, band=band)
+    data = build_matrix(
+        current,
+        gate_clear=gate.clear,
+        layer=layer,
+        band=band,
+        market_mode=account.regime.mode,
+    )
     data["gate_reasons"] = [asdict(r) for r in gate.reasons]
     data["regime_score"] = account.regime.score
     return {"success": True, "data": data}

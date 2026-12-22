@@ -35,13 +35,20 @@ def _to_input(t: Trade) -> PositionInput:
         band=t.band,
         risk_amount=t.risk_amount,
         credit=t.credit,
+        long_strike=t.long_strike,
     )
 
 
 async def _market(provider: PositionDataProvider, t: Trade) -> MarketInput:
     try:
+        spread = {} if t.long_strike is None else {"long_strike": t.long_strike}
         return await run_in_threadpool(
-            provider, t.symbol, trade_type=t.trade_type, strike=t.strike, expiry=t.expiry
+            provider,
+            t.symbol,
+            trade_type=t.trade_type,
+            strike=t.strike,
+            expiry=t.expiry,
+            **spread,
         )
     except Exception:  # noqa: BLE001 - a failed lookup must not break the page
         return MarketInput(available=False)
@@ -56,7 +63,7 @@ async def evaluate_open_positions(
     """One alert record per open trade, most urgent first."""
     trades = await ctx.repo.open_trades(ctx.user_id)
     # One lookup per distinct contract, in parallel.
-    keys = {(t.symbol, t.trade_type, t.strike, t.expiry): t for t in trades}
+    keys = {(t.symbol, t.trade_type, t.strike, t.expiry, t.long_strike): t for t in trades}
     results = await asyncio.gather(*[_market(provider, t) for t in keys.values()])
     markets = dict(zip(keys.keys(), results))
 
@@ -64,7 +71,7 @@ async def evaluate_open_positions(
     alerts = [
         evaluate_position(
             _to_input(t),
-            markets[(t.symbol, t.trade_type, t.strike, t.expiry)],
+            markets[(t.symbol, t.trade_type, t.strike, t.expiry, t.long_strike)],
             today=today,
             regime_score=regime_score,
             limits=limits,

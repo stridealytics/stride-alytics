@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import Ctx, get_ctx
 from app.api.v1.schemas.trading import GateCheckRequest
+from app.domain import downtrend as dt
 from app.domain.allocation import growth_locked, layer_split
 from app.services.position_data import PositionDataProvider, get_position_data_provider
 from app.services.returns_data import ReturnsProvider, get_returns_provider
@@ -46,7 +47,8 @@ async def get_master_gate(
             "min_equity": account.settings["min_equity"],
             "enforce_gate": account.settings["enforce_gate"],
             "layer_split": layer_split(state),
-            "growth_locked": growth_locked(state),
+            "growth_locked": growth_locked(state) or account.regime.mode == dt.DOWNTREND,
+            "market_mode": account.regime.mode,
         },
     }
 
@@ -86,6 +88,11 @@ async def check_entry(
         expiry=payload.expiry,
         returns=returns,
         band=payload.band,
+        positions=positions,
+        direction=payload.direction,
+        long_strike=payload.long_strike,
+        credit=payload.credit,
+        strategy=payload.strategy,
     )
     return {
         "success": True,

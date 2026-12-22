@@ -124,8 +124,9 @@ def test_pick_ev_and_ranking() -> None:
             {**base, "symbol": "HIGH", "confidence": 0.8},
         ]
     )
-    assert [p["symbol"] for p in ranked] == ["HIGH", "LOW", "NOEV"]
-    assert ranked[0]["ev"] == 100.0 and ranked[2]["ev"] is None
+    # confidence-first: NOEV(0.99) > HIGH(0.8) > LOW(0.5), EV is tiebreaker only
+    assert [p["symbol"] for p in ranked] == ["NOEV", "HIGH", "LOW"]
+    assert ranked[0]["ev"] is None and ranked[1]["ev"] == 100.0
 
 
 def test_calibration_groups_by_layer() -> None:
@@ -148,6 +149,8 @@ def test_calibration_groups_by_layer() -> None:
 
 def test_matrix_has_the_required_strategies_and_regimes() -> None:
     assert set(strategy_names()) == {
+        "Poor Man's Covered Call (PMCC)",
+        "Cash-Secured Put",
         "Iron Condor",
         "Put Credit Spread",
         "Call Credit Spread",
@@ -156,7 +159,7 @@ def test_matrix_has_the_required_strategies_and_regimes() -> None:
         "Straddle/Strangle",
     }
     m = build_matrix("NORMAL", gate_clear=True)
-    assert m["regimes"] == list(REGIMES) and len(m["rows"]) == 6
+    assert m["regimes"] == list(REGIMES) and len(m["rows"]) == 8
     for row in m["rows"]:
         assert set(row["cells"]) == set(REGIMES)
         assert {c["availability"] for c in row["cells"].values()} <= {

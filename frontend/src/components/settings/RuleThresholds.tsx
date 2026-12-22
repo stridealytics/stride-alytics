@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { TITLES } from "../../constants/titles";
 import { useThresholdInfo, useUpdateSettings } from "../../hooks/queries";
 import {
   THRESHOLD_FIELDS,
@@ -9,6 +10,8 @@ import {
   type ThresholdForm,
 } from "../../utils/thresholds";
 import { Button, Card, Input } from "../ui";
+import { ErrorState } from "../ui/ErrorState";
+import { Spinner } from "../ui/Spinner";
 
 const GROUPS = [
   "Do-Not-Trade gate",
@@ -31,10 +34,12 @@ export function RuleThresholds() {
 
   if (!info.data || !form) {
     return (
-      <Card title="Rule thresholds">
-        <p className="text-sm text-gray-500">
-          {info.isError ? "Could not load thresholds." : "Loading…"}
-        </p>
+      <Card title={TITLES.SETTINGS.RULE_THRESHOLDS}>
+        {info.isError ? (
+          <ErrorState onRetry={() => void info.refetch()}>Could not load thresholds.</ErrorState>
+        ) : (
+          <Spinner />
+        )}
       </Card>
     );
   }
@@ -60,7 +65,7 @@ export function RuleThresholds() {
   return (
     <form onSubmit={submit} aria-label="Rule thresholds" noValidate>
       <Card
-        title="Rule thresholds"
+        title={TITLES.SETTINGS.RULE_THRESHOLDS}
         subtitle="The limits the Do-Not-Trade gate, portfolio checks and exit alerts use. Defaults are the documented values."
       >
         <div className="space-y-5">

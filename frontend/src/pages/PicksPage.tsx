@@ -1,29 +1,101 @@
+import { Fragment } from "react";
+import { Link } from "react-router-dom";
+
 import { Badge, Button, Card, PageHeader } from "../components/ui";
 import { GateResultPanel } from "../components/gate";
+import { WatchOnlyNotice } from "../components/WatchOnlyNotice";
 import { useGateCheck, usePicks } from "../hooks/queries";
 import type { WeeklyPick } from "../types";
-import { fmtUsd } from "../utils";
+import { fmtUsd, pickBadgeTone, pickDetails, splitStrategies } from "../utils";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
+
+/** Whole days from today to an ISO date, or null when the date is missing, invalid or past. */
+function daysUntil(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const end = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(end.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((end.getTime() - today.getTime()) / 86_400_000);
+  return days > 0 ? days : null;
+}
 
 function PickCard({ pick }: { pick: WeeklyPick }) {
   const gate = useGateCheck();
   const option = pick.side !== "stock";
   const contract = option && pick.strike !== null;
+  const blocked = pick.blocked_reason;
   const exits = pick.target_price !== null && pick.stop_loss !== null;
+  const days = daysUntil(pick.expiry);
   const note = !option
     ? "Target and stop are not set for share picks."
     : `${pick.contract_note ?? "No contract was chosen for this pick."} The gate cannot verify the spread or open interest without one.`;
 
   return (
     <Card
-      title={`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}`}
-      subtitle={
-        [pick.company_name, pick.expiry ? `Expires ${pick.expiry}` : null]
-          .filter(Boolean)
-          .join(" · ") || undefined
+      className="flex flex-col"
+      bodyClassName="flex flex-1 flex-col"
+      title={
+        <span>
+          {`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}${pick.long_strike ? `/${pick.long_strike}` : ""}`}
+          {pick.underlying_price != null && (
+            <span className="ml-3 text-sm font-normal text-gray-500">
+              <span className="text-amber-600 font-medium">${pick.underlying_price}</span>
+              {pick.delta != null && ` · Δ${Math.abs(pick.delta).toFixed(2)}`}
+            </span>
+          )}
+        </span>
       }
-      actions={<Badge tone="indigo">{Math.round(pick.confidence * 100)}% confidence</Badge>}
+      subtitle={
+        <span>
+          {pick.company_name ? (
+            <Link to={`/analyze/${pick.symbol}`} className="text-indigo-600 hover:underline">
+              {pick.company_name}
+            </Link>
+          ) : (
+            <Link to={`/analyze/${pick.symbol}`} className="text-indigo-600 hover:underline">
+              {pick.symbol}
+            </Link>
+          )}
+          {pick.sector && <span className="ml-1 text-gray-500">· {pick.sector}</span>}
+          {pick.expiry && ` · Expires ${pick.expiry}${days ? ` (${days} days)` : ""}`}
+        </span>
+      }
+      actions={<Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>}
     >
-      <p className="text-sm text-gray-700">{pick.rationale}</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <p className="text-sm text-gray-700">
+          {splitStrategies(pick.rationale).parts.map((part, i) => (
+            <Fragment key={part.name}>
+              {i > 0 && " / "}
+              {part.slug ? (
+                <Link
+                  to={`/strategies/${part.slug}?pick=${encodeURIComponent(pick.id)}`}
+                  className="text-indigo-600 hover:underline"
+                >
+                  {part.name}
+                </Link>
+              ) : (
+                part.name
+              )}
+            </Fragment>
+          ))}
+        </p>
+        {pick.generated_at && (
+          <p className="ml-auto text-xs text-gray-400">
+            Quoted {new Date(pick.generated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+          </p>
+        )}
+      </div>
+      <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        {pickDetails(splitStrategies(pick.rationale).rest).map((d) => (
+          <div key={d.label + d.value} className="flex gap-1">
+            {d.label && <dt className="text-gray-500">{d.label}:</dt>}
+            <dd className="font-medium text-gray-800">{d.value}</dd>
+          </div>
+        ))}
+      </dl>
       <dl className="mt-3 grid grid-cols-4 gap-2 text-sm">
         <div>
           <dt className="text-xs text-gray-500">{contract ? "Credit" : exits ? "Entry" : "Share price"}</dt>
@@ -48,31 +120,26 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           </>
         )}
       </dl>
-      {contract && pick.underlying_price != null && (
-        <p className="mt-2 text-xs text-gray-500">
-          Share price {pick.underlying_price}
-          {pick.delta != null && ` · Delta ${Math.abs(pick.delta).toFixed(2)}`}
-          {" · Quoted when the list was built; check the current price."}
-        </p>
+      {!blocked && (
+        <div className="mt-3 flex justify-end">
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={gate.isPending}
+            onClick={() =>
+              gate.mutate({
+                symbol: pick.symbol,
+                trade_type: pick.side,
+                strike: option ? pick.strike : null,
+                expiry: option ? pick.expiry : null,
+                ...(pick.long_strike ? { long_strike: pick.long_strike, credit: pick.entry_price } : {}),
+              })
+            }
+          >
+            Check gate
+          </Button>
+        </div>
       )}
-      {!exits && <p className="mt-2 text-xs text-gray-500">{note}</p>}
-      <div className="mt-3">
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={gate.isPending}
-          onClick={() =>
-            gate.mutate({
-              symbol: pick.symbol,
-              trade_type: pick.side,
-              strike: option ? pick.strike : null,
-              expiry: option ? pick.expiry : null,
-            })
-          }
-        >
-          Check gate
-        </Button>
-      </div>
       {gate.data && (
         <div className="mt-3">
           <GateResultPanel
@@ -88,6 +155,13 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           Could not check the gate. Try again.
         </p>
       )}
+      {/* Notices sit at the bottom, level across the cards of a row. */}
+      {(blocked || !exits) && (
+        <div className="mt-auto space-y-2 pt-3">
+          {!exits && <p className="text-xs text-gray-500">{note}</p>}
+          {blocked && <WatchOnlyNotice reason={blocked} tags={pick.blocked_tags} />}
+        </div>
+      )}
     </Card>
   );
 }
@@ -102,19 +176,17 @@ export function PicksPage() {
         subtitle={
           picks.data?.week_of
             ? `Ideas for the week of ${picks.data.week_of}, best expected value first. Always check the gate before trading.`
-            : "Weekly ideas, generated by the scheduler (Sundays 23:00 UTC)."
+            : "Weekly ideas, generated by the scheduler after Friday's market close."
         }
       />
       {picks.isLoading ? (
-        <p className="text-sm text-gray-500">Loading picks…</p>
+        <Spinner page label="Loading picks…" />
       ) : picks.isError ? (
-        <p role="alert" className="text-sm text-red-600">
-          Could not load the picks. Try refreshing.
-        </p>
+        <ErrorState page onRetry={() => void picks.refetch()}>Could not load the picks.</ErrorState>
       ) : (picks.data?.data.length ?? 0) === 0 ? (
         <Card>
           <p className="text-sm text-gray-600">
-            No picks yet. They appear after the weekly job has run (Sundays 23:00 UTC).
+            No picks yet. They appear after the weekly job has run (Fridays, after the market close).
           </p>
         </Card>
       ) : (

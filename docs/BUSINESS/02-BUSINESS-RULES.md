@@ -31,7 +31,7 @@ StrideAlytics centers around executable business rules that enforce safe stock a
 - **Conservative/Base Layer**
   - Core account protection.
   - Primary focus is low drawdown, defined risk, and capital preservation.
-  - Typical trade profile: delta 0.10–0.18, DTE 45–60, IV Rank > 30, market cap > $10B, margin < 40%.
+  - Typical trade profile: delta 0.10–0.18, DTE 45–60 preferred (28–65 allowed when no contract passes in 45–60), IV Rank > 30, market cap > $10B, margin < 40%.
 - **Growth Layer**
   - Discretionary alpha capture.
   - Built with higher allocation tolerance and more aggressive entry criteria.
@@ -46,7 +46,7 @@ StrideAlytics centers around executable business rules that enforce safe stock a
 
 ## 5. DNT (Do Not Trade) Rules
 
-- **BR-010**: DNT is triggered when the broader market is defined as "down" or risk-on signals are not aligned.
+- **BR-010**: DNT is triggered when the broader market is defined as "down" or risk-on signals are not aligned. When the market is down, §5.1 decides what, if anything, may still be opened.
 - **BR-011**: Do not add new positions if any open trade has an active assignment alarm.
 - **BR-012**: Halt new trade entry if account equity is below hard guardrail thresholds.
 - **BR-013**: DNT is active if key correlations exceed configured risk thresholds.
@@ -59,6 +59,21 @@ StrideAlytics centers around executable business rules that enforce safe stock a
 - **BR-020**: Do not trade if earnings event is within 14 days.
 - **BR-021**: Do not trade if a NewsFlag is present.
 - **BR-024**: Risk-tier rule by band (when a band is set on the trade). A (safest) and B (low-risk growth) pass. C (moderate) is blocked in a DEFENSIVE regime. D (speculative) is blocked unless the user sets `allow_band_d` in Settings. E (high risk) is always rejected, with no override. The alpha pipeline applies the same rule: its daily filter keeps only bands A–C.
+
+## 5.1 Downtrend Mode
+
+SPY against its 200-day average puts the market in one of three modes. The numbers below are chosen defaults that have not been backtested. The code is `backend/app/domain/downtrend.py`.
+
+- **BR-110**: Market mode. A close below the average starts **caution**: nothing new may be opened. Three consecutive closes more than 1% below the average confirm a **downtrend**. Three consecutive closes above the average return the market to **normal**. In a confirmed downtrend, a close back above the average counts as caution until the third one.
+- **BR-111**: While the block is on (caution or downtrend), no naked calls: a call may be sold only with a higher call bought.
+- **BR-112**: While the block is on, no leveraged inverse ETFs.
+- **BR-113**: While the block is on, no new bullish trades: short puts (including put credit spreads and cash-secured puts), long calls, long stock, PMCC. The Growth layer is closed in a downtrend.
+- **BR-114**: In a downtrend the only new trade allowed is a call credit spread on SPY, QQQ or IWM, 30 to 45 days to expiry, short call delta 0.15 to 0.20, with a net credit below the spread width. A value that cannot be verified blocks the trade.
+- **BR-115**: Size in a downtrend. The maximum loss of one trade is at most half the Base layer risk (0.625% of equity by default), and all open call credit spreads together are at most 5% of equity.
+- **BR-116**: Call credit spread exits: take profit at 50% of the credit, close when the loss equals the credit, close at 21 days to expiry.
+- **BR-117**: Weekly picks and analysis ideas that the block rules out stay visible, with their confidence and strategy, marked watch only with the reason. Entering such a trade is still refused.
+
+BR-111, BR-112 and BR-113 have no override: they apply even when gate enforcement is switched off in Settings, and also when the market mode cannot be determined. All other Do-Not-Trade rules still apply in a downtrend; in particular a regime score below 25 (BR-015) still blocks everything, including call credit spreads. Back-dated entries are record-keeping and are not checked. Closing and managing open positions is never blocked.
 
 ## 6. Market Regime Rules
 
@@ -133,6 +148,8 @@ StrideAlytics centers around executable business rules that enforce safe stock a
 - **BR-082**: Trade flow must follow Market Data → Regime Engine → Allocation → Screening → Base/Growth Picks → TradeMaster → ActiveTrades.
 
 ## 9. Exit and Assignment Rules
+
+Call credit spreads follow BR-116 (§5.1).
 
 - **BR-050**: Exit logic is based on realized/unrealized profit, time decay, assigned risk, and regime drift.
 - **BR-051**: Close trades early when market regime deteriorates sharply.

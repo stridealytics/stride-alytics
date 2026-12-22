@@ -3,7 +3,6 @@ import { useParams } from "react-router-dom";
 import { extractErrorMessage } from "../api/errors";
 import { AddToWatchlist } from "../components/analysis/AddToWatchlist";
 import {
-  DatesCard,
   GateCard,
   PortfolioCard,
   RegimeCard,
@@ -11,17 +10,20 @@ import {
   StrategyCard,
   TechnicalsCard,
 } from "../components/analysis/AnalysisCards";
+import { RecommendedTrades } from "../components/analysis/RecommendedTrades";
 import { TickerSearch } from "../components/search/TickerSearch";
-import { Button } from "../components/ui";
 import { useTickerAnalysis } from "../hooks/queries";
 import type { TickerAnalysis } from "../types";
 import { fmtCompactUsd, fmtDay } from "../utils";
 import { toSymbol } from "../utils/symbolSearch";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
 
 function Quote({ a }: { a: TickerAnalysis }) {
   const { price, change_percent: change, market_cap: cap, sector, data } = a.quote;
+  const hasDates = a.catalysts_data.status !== "unavailable" && a.catalysts.length > 0;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex items-start gap-4">
       <div>
         <h1 className="text-2xl font-bold">
           {a.symbol}{" "}
@@ -37,10 +39,29 @@ function Quote({ a }: { a: TickerAnalysis }) {
               {change.toFixed(2)}%
             </span>
           )}{" "}
-          {data.as_of && <span className="text-xs text-slate-500">as of {fmtDay(data.as_of)}</span>}
+          {data.as_of && (
+            <span className="text-xs text-slate-500">
+              as of {new Date(data.as_of).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" })} ET
+            </span>
+          )}
         </p>
       </div>
-      <AddToWatchlist symbol={a.symbol} />
+      {hasDates && (
+        <div className="flex flex-col items-end gap-1.5">
+          {a.catalysts.map((c) => (
+            <span
+              key={c.kind}
+              className={`rounded-full px-3 py-1 text-xs font-medium ${
+                c.kind === "earnings"
+                  ? "bg-amber-100 text-amber-800"
+                  : "bg-blue-100 text-blue-800"
+              }`}
+            >
+              {c.label}: <span className="font-semibold">{fmtDay(c.event_date)}</span>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -74,32 +95,30 @@ export function AnalyzePage() {
 
   return (
     <div className="space-y-3">
-      {search}
+      <div className="flex items-center justify-between gap-3">
+        {search}
+        {query.data && <AddToWatchlist symbol={query.data.symbol} />}
+      </div>
       {query.isLoading && (
-        <p role="status" className="text-sm text-slate-600">
-          Analyzing {symbol}… This can take up to a minute if the server was asleep.
-        </p>
+        <Spinner page label={`Analyzing ${symbol}…`} />
       )}
       {query.isError && (
-        <div role="alert" className="space-y-2 rounded-lg border border-gray-300 bg-gray-100 px-4 py-3 text-sm">
-          <p>{extractErrorMessage(query.error)}</p>
-          <Button variant="secondary" onClick={() => void query.refetch()}>
-            Retry
-          </Button>
-        </div>
+        <ErrorState page onRetry={() => void query.refetch()}>{extractErrorMessage(query.error)}</ErrorState>
       )}
       {query.data && (
         <>
-          <Quote a={query.data} />
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <Quote a={query.data} />
+            <RegimeCard a={query.data} />
+          </div>
           <GateCard a={query.data} />
           <div className="grid gap-3 lg:grid-cols-2">
-            <TechnicalsCard a={query.data} />
             <div className="space-y-3">
+              <TechnicalsCard a={query.data} />
               <RelativeStrengthCard a={query.data} />
-              <DatesCard a={query.data} />
+              <PortfolioCard a={query.data} />
             </div>
-            <PortfolioCard a={query.data} />
-            <RegimeCard a={query.data} />
+            <RecommendedTrades a={query.data} />
           </div>
           <StrategyCard a={query.data} />
         </>

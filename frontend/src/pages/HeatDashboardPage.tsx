@@ -4,6 +4,8 @@ import { Badge, Card, PageHeader, SeverityBadge } from "../components/ui";
 import { useBands, useExitAlerts, usePortfolioRisk } from "../hooks/queries";
 import type { Severity } from "../types";
 import { classNames, fmtUsd } from "../utils";
+import { Spinner } from "../components/ui/Spinner";
+import { ErrorState } from "../components/ui/ErrorState";
 
 /** A horizontal gauge: the fill is the value against its limit; it turns amber then red. */
 function Gauge({ label, value, limit, detail }: { label: string; value: number | null; limit: number; detail: string }) {
@@ -49,11 +51,9 @@ export function HeatDashboardPage() {
       <GateBanner />
 
       {risk.isLoading ? (
-        <p className="text-sm text-gray-500">Loading risk…</p>
+        <Spinner page label="Loading risk…" />
       ) : risk.isError || !r ? (
-        <p role="alert" className="text-sm text-red-600">
-          Could not load the portfolio risk. Try refreshing.
-        </p>
+        <ErrorState page onRetry={() => void risk.refetch()}>Could not load the portfolio risk.</ErrorState>
       ) : (
         <>
           {r.breaches.length > 0 && (
@@ -104,11 +104,9 @@ export function HeatDashboardPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card title="Capital bands" subtitle="Capital at risk per band against its cap.">
           {bands.isLoading ? (
-            <p className="text-sm text-gray-500">Loading…</p>
+            <Spinner label="Loading…" />
           ) : bands.isError ? (
-            <p role="alert" className="text-sm text-red-600">
-              Could not load band usage.
-            </p>
+            <ErrorState onRetry={() => void bands.refetch()}>Could not load band usage.</ErrorState>
           ) : (
             <ul className="space-y-2">
               {(bands.data ?? []).map((b) => (
@@ -126,11 +124,9 @@ export function HeatDashboardPage() {
 
         <Card title="Position health" subtitle="Open positions by alert level.">
           {alerts.isLoading ? (
-            <p className="text-sm text-gray-500">Loading…</p>
+            <Spinner label="Loading…" />
           ) : alerts.isError || !alerts.data ? (
-            <p role="alert" className="text-sm text-red-600">
-              Could not load position health.
-            </p>
+            <ErrorState onRetry={() => void alerts.refetch()}>Could not load position health.</ErrorState>
           ) : alerts.data.open_positions === 0 ? (
             <p className="text-sm text-gray-600">No open positions.</p>
           ) : (
