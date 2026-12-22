@@ -130,7 +130,10 @@ describe("AnalyzePage", () => {
     day.setDate(day.getDate() + 52);
     const expiry = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
     const side = (mid: number, delta: number) => ({ bid: mid - 0.05, ask: mid + 0.05, last: mid, delta, open_interest: 900 });
-    vi.mocked(analysisApi.get).mockResolvedValue(analysis);
+    vi.mocked(analysisApi.get).mockResolvedValue({
+      ...analysis,
+      catalysts: [{ kind: "earnings", event_date: "2099-01-01", label: "Earnings" }],
+    });
     vi.mocked(analyticsApi.chain).mockResolvedValue({
       symbol: "ACME", spot: 142, source: "live", expiry, dte: 52, expiries: [expiry],
       strikes: [
@@ -151,8 +154,36 @@ describe("AnalyzePage", () => {
     expect(analyticsApi.chain).toHaveBeenLastCalledWith("ACME", expiry);
   });
 
+  it("moves the expiry to end before earnings and says so", async () => {
+    const ahead = (n: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    vi.mocked(analysisApi.get).mockResolvedValue({
+      ...analysis,
+      catalysts: [{ kind: "earnings", event_date: ahead(43), label: "Earnings" }],
+    });
+    const side = (mid: number, delta: number) => ({ bid: mid - 0.05, ask: mid + 0.05, last: mid, delta, open_interest: 900 });
+    vi.mocked(analyticsApi.chain).mockResolvedValue({
+      symbol: "ACME", spot: 142, source: "live", expiry: ahead(38), dte: 38, expiries: [ahead(17), ahead(38), ahead(59)],
+      strikes: [
+        { strike: 125, call: null, put: side(0.8, -0.07) },
+        { strike: 130, call: null, put: side(1.8, -0.14) },
+        { strike: 155, call: side(1.7, 0.14), put: null },
+        { strike: 160, call: side(0.7, 0.07), put: null },
+      ],
+    } as never);
+    open("/analyze/ACME");
+    expect(await screen.findByText(/Expiry moved to end 5 days or more before earnings/)).toBeInTheDocument();
+    expect(analyticsApi.chain).toHaveBeenLastCalledWith("ACME", ahead(38));
+  });
+
   it("shows this week's pick for the ticker with its contract", async () => {
-    vi.mocked(analysisApi.get).mockResolvedValue(analysis);
+    vi.mocked(analysisApi.get).mockResolvedValue({
+      ...analysis,
+      catalysts: [{ kind: "earnings", event_date: "2099-01-01", label: "Earnings" }],
+    });
     vi.mocked(picksApi.list).mockResolvedValue({
       success: true,
       week_of: "2026-12-14",

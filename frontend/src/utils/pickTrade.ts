@@ -156,25 +156,53 @@ function summarize(candidates: (TradeLeg | null)[]): PickTrade | null {
 const MAX_SPREAD = 0.1;
 const MIN_OPEN_INTEREST = 500;
 
-function isLiquid(side: ChainSide): boolean {
-  const mid = (side.bid + side.ask) / 2;
-  return side.bid > 0 && side.ask >= side.bid && (side.ask - side.bid) / mid <= MAX_SPREAD
-    && side.open_interest >= MIN_OPEN_INTEREST;
+/** True outside US stock market hours (9:30–16:00 Eastern, weekdays; holidays are not tracked). */
+export function isMarketClosed(now: Date = new Date()): boolean {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "numeric",
+    minute: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const minutes = Number(get("hour")) * 60 + Number(get("minute"));
+  return ["Sat", "Sun"].includes(get("weekday")) || minutes < 9 * 60 + 30 || minutes >= 16 * 60;
+}
+
+/** What is wrong with one option's quote against the limits, in plain words; empty when it passes. */
+export function legIssues(side: ChainSide | null | undefined, closed = false): string[] {
+  if (!side) return ["no quote"];
+  const issues: string[] = [];
+  if (side.bid > 0 && side.ask >= side.bid) {
+    const spread = (side.ask - side.bid) / ((side.bid + side.ask) / 2);
+    if (spread > MAX_SPREAD) {
+      issues.push(`spread ${Math.round(spread * 100)}% (limit ${Math.round(MAX_SPREAD * 100)}%)`);
+    }
+  } else if (!closed) {
+    // With the market shut a missing bid or ask is expected, so it is not called a liquidity problem.
+    issues.push("no live bid or ask");
+  }
+  if (side.open_interest < MIN_OPEN_INTEREST) {
+    issues.push(`open interest ${side.open_interest} (minimum ${MIN_OPEN_INTEREST})`);
+  }
+  return issues;
 }
 
 /** The out-of-the-money short strike in the delta range, a liquid one first, closest to the middle. */
-function shortLeg(chain: OptionChain, type: TradeLeg["type"], min: number, max: number) {
+function shortLeg(chain: OptionChain, type: TradeLeg["type"], min: number, max: number, closed: boolean) {
   const distance = (side: ChainSide) => Math.abs(Math.abs(side.delta ?? 0) - (min + max) / 2);
+  const clean = (side: ChainSide) => legIssues(side, closed).length === 0;
   const rows = chain.strikes.flatMap((s) => {
     const side = s[type];
     const otm = type === "call" ? s.strike > chain.spot : s.strike < chain.spot;
     const delta = Math.abs(side?.delta ?? 0);
     return side && otm && delta >= min && delta <= max && priceOf(side) !== null ? [{ strike: s.strike, side }] : [];
   });
-  rows.sort((a, b) => Number(isLiquid(b.side)) - Number(isLiquid(a.side)) || distance(a.side) - distance(b.side));
+  rows.sort((a, b) => Number(clean(b.side)) - Number(clean(a.side)) || distance(a.side) - distance(b.side));
   const best = rows[0];
   const chosen = best && leg(chain, "Sell", type, best.strike);
-  return chosen ? { leg: chosen, liquid: isLiquid(best.side) } : null;
+  return chosen ? { leg: chosen } : null;
 }
 
 /** Which short options each recommended strategy sells. */
@@ -185,29 +213,89 @@ const SHORT_SIDES: Record<string, TradeLeg["type"][]> = {
   "Iron Condor": ["put", "call"],
 };
 
+/** The liquidity result of one leg of an example trade. */
+export interface LegCheck {
+  label: string;
+  role: "sold" | "bought";
+  issues: string[];
+}
+
 /**
- * A trade for one recommended strategy from a chain, inside the layer's delta range. `liquid` is
- * false when a short leg misses the spread or open-interest limit. Null when no sound trade exists.
+ * A trade for one recommended strategy from a chain, inside the layer's delta range. `checks` holds
+ * the liquidity result of every leg, sold and bought; `liquid` is true when none has an issue.
+ * `closed` is true when the market is shut and a leg had no bid or ask. Null when no sound trade exists.
  */
 export function buildIdeaTrade(
   strategy: string,
   chain: OptionChain,
   delta: { min: number; max: number },
-): (PickTrade & { liquid: boolean }) | null {
+  now: Date = new Date(),
+): (PickTrade & { liquid: boolean; checks: LegCheck[]; closed: boolean }) | null {
   const sides = SHORT_SIDES[strategy];
   if (!sides) return null;
-  let liquid = true;
+  const marketClosed = isMarketClosed(now);
   const legs = sides.flatMap((type) => {
-    const short = shortLeg(chain, type, delta.min, delta.max);
+    const short = shortLeg(chain, type, delta.min, delta.max, marketClosed);
     if (!short) return [null];
-    liquid &&= short.liquid;
     if (strategy === "Cash-Secured Put") return [short.leg];
     const long = wing(chain, type, short.leg.strike);
     return type === "put" ? [long, short.leg] : [short.leg, long];
   });
   const trade = summarize(legs);
   // No credit, or more credit than the width, means the quotes are stale or wrong.
-  return trade && trade.credit > 0 && trade.maxLoss > 0 ? { ...trade, liquid } : null;
+  if (!trade || trade.credit <= 0 || trade.maxLoss <= 0) return null;
+  const quoteOf = (l: TradeLeg) => chain.strikes.find((s) => s.strike === l.strike)?.[l.type];
+  const checks = trade.legs.map((l) => ({
+    label: `${chain.symbol} ${l.strike}${l.type === "call" ? "C" : "P"}`,
+    role: l.action === "Sell" ? ("sold" as const) : ("bought" as const),
+    issues: legIssues(quoteOf(l), marketClosed),
+  }));
+  const unquoted = trade.legs.some((l) => {
+    const q = quoteOf(l);
+    return !q || !(q.bid > 0 && q.ask >= q.bid);
+  });
+  return {
+    ...trade,
+    liquid: checks.every((c) => c.issues.length === 0),
+    checks,
+    closed: marketClosed && unquoted,
+  };
+}
+
+/** Where the prices come from and how old they may be, for one line above the examples. */
+export function priceSourceNote(fetchedAt: number, now: Date = new Date()): string {
+  const when = new Date(fetchedAt).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "America/New_York",
+  });
+  return (
+    `Prices from Yahoo Finance, usually delayed up to 15 minutes. Loaded ${when} ET.` +
+    (isMarketClosed(now) ? " The market is closed, so these are the last session's prices." : "")
+  );
+}
+
+/**
+ * Other expiries to try when the usual one has no liquid contracts: the nearest ones to it that
+ * still end before earnings (with `EARNINGS_GAP_DAYS` to spare), have `MIN_DTE` days or more, and
+ * stay inside the strategy's longest window.
+ */
+export function nearbyExpiries(
+  expiries: string[],
+  usual: string,
+  dteMax: number,
+  earnings: string | null | undefined,
+  count = 2,
+): string[] {
+  const latest = earnings ? dayCount(earnings) - EARNINGS_GAP_DAYS : Infinity;
+  const base = dayCount(usual);
+  return expiries
+    .filter((e) => e !== usual)
+    .map((e) => ({ e, d: dayCount(e) }))
+    .filter((x) => x.d >= MIN_DTE && x.d <= Math.min(dteMax, latest))
+    .sort((x, y) => Math.abs(x.d - base) - Math.abs(y.d - base))
+    .slice(0, count)
+    .map((x) => x.e);
 }
 
 /** The listed expiry inside the DTE window that is closest to its middle. */
@@ -219,4 +307,72 @@ export function chooseExpiry(expiries: string[], dteMin: number, dteMax: number)
     .filter((x) => x.days >= dteMin && x.days <= dteMax)
     .sort((a, b) => Math.abs(a.days - (dteMin + dteMax) / 2) - Math.abs(b.days - (dteMin + dteMax) / 2));
   return dated[0]?.e ?? null;
+}
+
+/** An option must expire at least this many days before earnings, with at least `MIN_DTE` days left. */
+export const EARNINGS_GAP_DAYS = 5;
+export const MIN_DTE = 21;
+/** The shortest expiry offered as a "Short-term" example when nothing longer fits. */
+const SHORT_TERM_MIN_DTE = 7;
+
+export interface ExpiryPlan {
+  expiry: string | null;
+  /** True for a 7–20 day expiry, used only because nothing longer ends before the event. */
+  shortTerm: boolean;
+  /** Why the expiry moved, or why none fits; null when the event changes nothing. */
+  note: string | null;
+}
+
+const dayCount = (iso: string) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((new Date(`${iso}T00:00:00`).getTime() - today.getTime()) / 86_400_000);
+};
+
+const shortDate = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { dateStyle: "medium" });
+
+/**
+ * The expiry for an example trade. Without an earnings date, or when earnings are far off, it is
+ * the usual one. Otherwise it is the latest expiry ending `EARNINGS_GAP_DAYS` before earnings with
+ * at least `MIN_DTE` days left, then a short-term one if allowed, else none.
+ */
+export function planExpiry(
+  expiries: string[],
+  dteMin: number,
+  dteMax: number,
+  earnings: string | null | undefined,
+  allowShortTerm: boolean,
+): ExpiryPlan {
+  const usual = chooseExpiry(expiries, dteMin, dteMax);
+  if (!earnings) return { expiry: usual, shortTerm: false, note: null };
+  const latest = dayCount(earnings) - EARNINGS_GAP_DAYS;
+  // Earnings beyond the whole window, or an expiry that already ends in time, change nothing.
+  if (latest >= dteMax || (usual && dayCount(usual) <= latest)) {
+    return { expiry: usual, shortTerm: false, note: null };
+  }
+  const days = expiries.map((e) => ({ e, d: dayCount(e) }));
+  const pick = (lo: number, hi: number) =>
+    days.filter((x) => x.d >= lo && x.d <= hi).sort((a, b) => b.d - a.d)[0]?.e ?? null;
+  const moved = pick(MIN_DTE, latest);
+  if (moved) {
+    return {
+      expiry: moved,
+      shortTerm: false,
+      note: `Expiry moved to end ${EARNINGS_GAP_DAYS} days or more before earnings on ${shortDate(earnings)}.`,
+    };
+  }
+  const short = allowShortTerm ? pick(SHORT_TERM_MIN_DTE, Math.min(latest, MIN_DTE - 1)) : null;
+  if (short) {
+    return {
+      expiry: short,
+      shortTerm: true,
+      note: `Short-term: no longer expiry ends before earnings on ${shortDate(earnings)}.`,
+    };
+  }
+  return {
+    expiry: null,
+    shortTerm: false,
+    note: `Earnings are on ${shortDate(earnings)}. No expiry with ${MIN_DTE} or more days left ends ${EARNINGS_GAP_DAYS} days before them. Check again after ${shortDate(earnings)}.`,
+  };
 }
