@@ -175,6 +175,7 @@ class TickerAnalysis(BaseModel):
     recommendations: list[StrategyRecommendation]
     recommendations_status: Literal["ranked", "none_suitable", "insufficient_data"]
     recommendations_reason: str | None
+    recommendations_context: list[str] = []  # facts shared by every idea, stated once
 
 
 class TickerAnalysisEnvelope(BaseModel):

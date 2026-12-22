@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 import { useOptionChain, usePicks } from "../../hooks/queries";
 import type { OptionChain, StrategySetup, TickerAnalysis, WeeklyPick } from "../../types";
-import { buildIdeaTrade, chooseExpiry, fmtUsd, splitStrategies } from "../../utils";
+import { buildIdeaTrade, fmtUsd, nearbyExpiries, planExpiry, priceSourceNote, splitStrategies } from "../../utils";
 import { PickLegs } from "../PickLegs";
 import { WatchOnlyNotice } from "../WatchOnlyNotice";
 import { Spinner } from "../ui/Spinner";
@@ -31,10 +31,24 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
     .sort((x, y) => Number(inPick(y)) - Number(inPick(x)));
   // The first request lists the expiries; the second loads the one inside the layer's window.
   const listing = useOptionChain(setup ? a.symbol : "");
-  const expiry = setup
-    ? chooseExpiry(listing.data?.expiries ?? [], setup.target_dte_min, setup.target_dte_max)
+  const earningsDate = a.catalysts.find((c) => c.kind === "earnings")?.event_date;
+  // Short-term weeklies are never offered in a downtrend (BR-114 needs 30–45 days).
+  const plan = setup
+    ? planExpiry(
+        listing.data?.expiries ?? [],
+        setup.target_dte_min,
+        setup.target_dte_max,
+        earningsDate,
+        a.regime.market_mode !== "downtrend",
+      )
     : null;
+  const expiry = plan?.expiry ?? null;
   const chain = useOptionChain(expiry ? a.symbol : "", expiry ?? undefined);
+
+  // Other expiries, tried by a card only when the usual one has no liquid contracts.
+  const alternates = expiry
+    ? nearbyExpiries(listing.data?.expiries ?? [], expiry, setup?.target_dte_max ?? 0, earningsDate)
+    : [];
 
   const loading = !!setup && (listing.isLoading || chain.isLoading);
   let message: string | null = null;
@@ -42,7 +56,7 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
   else if (loading) message = null;
   else if (listing.isError || chain.isError) message = "Could not load the option chain. Try refreshing.";
   else if (listing.data?.source !== "live") message = "Live option prices are not available right now.";
-  else if (!expiry) message = `No expiry is listed ${setup.target_dte_min}–${setup.target_dte_max} days out.`;
+  else if (!expiry) message = plan?.note ?? `No expiry is listed ${setup.target_dte_min}–${setup.target_dte_max} days out.`;
   else if (chain.data?.source !== "live") message = "Live option prices are not available right now.";
 
   return (
@@ -59,6 +73,11 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
       ) : message || !chain.data ? (
         <p className="text-slate-600">{message}</p>
       ) : (
+        <>
+        {plan?.note && (
+          <p className="mb-2 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900">{plan.note}</p>
+        )}
+        <p className="mb-2 text-xs text-slate-500">{priceSourceNote(chain.dataUpdatedAt)}</p>
         <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))]">
           {names.map((name) => (
             <IdeaTrade
@@ -70,9 +89,12 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
               setup={setup!}
               chain={chain.data}
               pricedAt={chain.dataUpdatedAt}
+              shortTerm={plan?.shortTerm ?? false}
+              alternates={plan?.shortTerm ? [] : alternates}
             />
           ))}
         </div>
+        </>
       )}
       {((!message && chain.data) || (pick && hasContract(pick))) && (
         <p className="mt-3 text-xs text-slate-500">
@@ -126,7 +148,7 @@ function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
   );
 }
 
-function IdeaTrade({ a, name, ranked, inPick, setup, chain, pricedAt }: {
+function IdeaTrade({ a, name, ranked, inPick, setup, chain: usualChain, pricedAt, shortTerm, alternates }: {
   inPick: boolean;
   a: TickerAnalysis;
   name: string;
@@ -134,10 +156,29 @@ function IdeaTrade({ a, name, ranked, inPick, setup, chain, pricedAt }: {
   setup: StrategySetup;
   chain: OptionChain;
   pricedAt: number;
+  shortTerm: boolean;
+  alternates: string[];
 }) {
   const { target_delta_min: min, target_delta_max: max } = setup;
-  const trade = buildIdeaTrade(name, chain, { min, max });
+  const usualTrade = buildIdeaTrade(name, usualChain, { min, max });
+  // Nothing liquid at the usual expiry: look at the nearest others before giving up. The requests
+  // are shared by the cards, and are only made once a card needs them.
+  const needMore = !usualTrade || !usualTrade.liquid;
+  const first = useOptionChain(needMore && alternates[0] ? a.symbol : "", alternates[0]);
+  const second = useOptionChain(needMore && alternates[1] ? a.symbol : "", alternates[1]);
+  const better = [first.data, second.data].find(
+    (c) => c?.source === "live" && buildIdeaTrade(name, c, { min, max })?.liquid,
+  );
+  const chain = better ?? usualChain;
+  const trade = better ? buildIdeaTrade(name, better, { min, max }) : usualTrade;
+  const usedAnother = !!better;
+  const problems = trade?.checks.filter((c) => c.issues.length > 0) ?? [];
   const earnings = a.catalysts.find((c) => c.kind === "earnings")?.event_date;
+  const exDividend = a.catalysts.find((c) => c.kind === "ex_dividend")?.event_date;
+  // A sold call can be assigned early around the ex-dividend date, when it is in the money.
+  const soldCalls = trade?.legs.filter((l) => l.action === "Sell" && l.type === "call") ?? [];
+  const dividendInside = !!exDividend && exDividend <= chain.expiry && soldCalls.length > 0;
+  const assignmentLikely = dividendInside && soldCalls.some((l) => l.strike < chain.spot);
 
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
@@ -145,6 +186,11 @@ function IdeaTrade({ a, name, ranked, inPick, setup, chain, pricedAt }: {
         <Link to={`/strategies/${SLUGS[name]}`} className="text-indigo-600 hover:underline">
           {name}
         </Link>
+        {shortTerm && (
+          <span className="ml-2 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 align-middle text-xs font-medium text-amber-900">
+            Short-term
+          </span>
+        )}
       </p>
       {inPick && <p className="text-xs font-medium text-indigo-700">In this week's pick.</p>}
       {!ranked && <p className="text-xs text-slate-500">Not ranked for this ticker.</p>}
@@ -152,7 +198,17 @@ function IdeaTrade({ a, name, ranked, inPick, setup, chain, pricedAt }: {
         Priced {longDate(new Date(pricedAt))} · Expires {longDate(new Date(`${chain.expiry}T00:00:00`))} ({chain.dte} days)
         {` · ${a.symbol} at ${fmtUsd(chain.spot)}`}
       </p>
-      {!trade ? (
+      {usedAnother && (
+        <p className="text-xs text-slate-500">
+          Nearest expiry with liquid contracts. {longDate(new Date(`${usualChain.expiry}T00:00:00`))} had none.
+        </p>
+      )}
+      {assignmentLikely ? (
+        <p className="mt-1 text-slate-600">
+          Not shown: the sold call is in the money and {a.symbol} goes ex-dividend on{" "}
+          {longDate(new Date(`${exDividend}T00:00:00`))}, before this expiry, so early assignment is likely.
+        </p>
+      ) : !trade ? (
         <p className="mt-1 text-slate-600">
           No contracts with delta {min.toFixed(2)}–{max.toFixed(2)} and usable prices for this expiry.
         </p>
@@ -183,12 +239,30 @@ function IdeaTrade({ a, name, ranked, inPick, setup, chain, pricedAt }: {
               <dd className="font-medium">{trade.breakevens.map((b) => fmtUsd(b)).join(" and ")}</dd>
             </div>
           </dl>
-          {!trade.liquid && (
-            <p className="mt-1 text-xs text-amber-800">
-              Liquidity not met or not verified (spread over 10%, open interest under 500, or no live quote).
+          {problems.length > 0 && (
+            <div className="mt-1 text-xs text-amber-800">
+              <p className="font-medium">Liquidity is below your limits:</p>
+              <ul className="list-disc pl-4">
+                {problems.map((c) => (
+                  <li key={c.label}>
+                    {c.label} ({c.role}): {c.issues.join("; ")}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {trade.closed && (
+            <p className="mt-1 text-xs text-slate-500">
+              The market is closed, so some bids and asks are empty. Prices shown are the last trades.
             </p>
           )}
         </>
+      )}
+      {dividendInside && !assignmentLikely && (
+        <p className="mt-1 text-xs font-medium text-amber-800">
+          Ex-dividend on {longDate(new Date(`${exDividend}T00:00:00`))} falls before this expiry. A sold call can be
+          assigned early if it is in the money.
+        </p>
       )}
       {earnings && earnings <= chain.expiry && (
         <p className="mt-1 text-xs font-medium text-amber-800">

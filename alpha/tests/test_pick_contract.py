@@ -94,6 +94,33 @@ def test_nothing_in_28_to_65_days_leaves_the_pick_blank(monkeypatch):
     assert got["contract_strike"] is None and "28 to 65" in got["contract_note"]
 
 
+def test_the_expiry_ends_five_days_before_earnings(monkeypatch):
+    rows = [[90, 1.20, 1.25, 900, 0.30]]
+    ticker = _one_expiry_chain(
+        ("2027-01-15", "2027-01-29", "2027-02-19"),
+        {"2027-01-15": rows, "2027-01-29": rows, "2027-02-19": rows},
+    )
+    monkeypatch.setattr(pc.yf, "Ticker", ticker)
+    today = date(2026, 12, 22)
+    # Earnings on Feb 3: the latest expiry is 5 days earlier, so Feb 19 is out and Jan 29 is in.
+    got = pc.choose(
+        "AAA", 100, "Short Put / Bull Put Spread", today=today, earnings=date(2027, 2, 3)
+    )
+    assert got["contract_expiry"] == "2027-01-29"
+    # Earnings on Feb 1 leave no listed expiry of 28 days or more that ends 5 days before them.
+    none = pc.choose(
+        "AAA", 100, "Short Put / Bull Put Spread", today=today, earnings=date(2027, 1, 20)
+    )
+    assert (
+        none["contract_strike"] is None and "Earnings are on Jan 20, 2027" in none["contract_note"]
+    )
+    # An unknown or distant report changes nothing.
+    far = pc.choose(
+        "AAA", 100, "Short Put / Bull Put Spread", today=today, earnings=date(2027, 6, 1)
+    )
+    assert far["contract_expiry"] in {"2027-01-29", "2027-02-19"}
+
+
 def test_no_contract_leaves_fields_blank_with_a_reason(monkeypatch):
     class Ticker:
         options = ()

@@ -107,8 +107,10 @@ def serve() -> int:
             sys.exit("Installing the frontend packages failed.")
     env = local_env()
     env["DATABASE_URL"] = f"sqlite+aiosqlite:///{DB_FILE.as_posix()}"
+    # `python -m` avoids the uvicorn.exe launcher, which Windows Application
+    # Control policies can block.
     backend = command(
-        "uv", "run", "uvicorn", "app.main:app", "--reload", "--port", "8000"
+        "uv", "run", "python", "-m", "uvicorn", "app.main:app", "--reload", "--port", "8000"
     )
     frontend = command("npm", "run", "dev")
     print(

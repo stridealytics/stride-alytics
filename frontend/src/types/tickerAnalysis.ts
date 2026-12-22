@@ -158,4 +158,5 @@ export interface TickerAnalysis {
   recommendations: StrategyRecommendation[];
   recommendations_status: "ranked" | "none_suitable" | "insufficient_data";
   recommendations_reason: string | null;
+  recommendations_context: string[];
 }
