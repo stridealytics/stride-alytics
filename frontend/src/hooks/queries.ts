@@ -25,6 +25,7 @@ import {
   pipelineApi,
 } from "../api/endpoints";
 import { extractErrorMessage, withApiErrorLogging } from "../api/errors";
+import { isUsMarketOpen } from "../utils/marketHours";
 import type {
   TickerAnalysis,
   ScenarioParams,
@@ -227,6 +228,37 @@ export const useQuotes = (symbols: readonly string[]) =>
     enabled: symbols.length > 0,
     staleTime: 30_000,
     refetchInterval: 60_000,
+  });
+
+export interface LiveQuote {
+  price: number;
+  change_percent: number;
+}
+
+/**
+ * Latest price for one ticker: fetched on load, then every 30 s while the market is open.
+ * Placeholder ("fallback") or missing data is an error, never a made-up price; after a failed
+ * refresh `data` still holds the last good quote and `isError` is true.
+ */
+export const useLiveQuote = (symbol: string) =>
+  useQuery<LiveQuote>({
+    queryKey: ["live-quote", symbol],
+    queryFn: async () => {
+      const payload = await marketApi.tickers([symbol]);
+      const raw = payload.source === "fallback" ? undefined : payload.data?.[symbol];
+      const price = raw ? parseFloat(raw.price) : NaN;
+      const change = raw ? parseFloat(raw.change_percent) : NaN;
+      // Throwing keeps the last good price (marked stale) instead of replacing it with nothing.
+      if (!Number.isFinite(price) || !Number.isFinite(change)) {
+        throw new Error(`No live quote for ${symbol}`);
+      }
+      return { price, change_percent: change };
+    },
+    enabled: !!symbol,
+    staleTime: 15_000,
+    refetchInterval: () => (isUsMarketOpen() ? 30_000 : false),
+    refetchIntervalInBackground: false,
+    retry: false,
   });
 
 // --- Settings ---

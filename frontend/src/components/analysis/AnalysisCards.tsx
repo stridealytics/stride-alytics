@@ -369,6 +369,13 @@ export function StrategyCard({ a }: { a: TickerAnalysis }) {
           : "The match score compares conditions. It is not a win probability."}
       </p>
       {a.recommendations_reason && <p className="mt-2">{a.recommendations_reason}</p>}
+      {a.recommendations_context.length > 0 && (
+        <ul className="mt-2 list-disc pl-4 space-y-0.5">
+          {a.recommendations_context.map((line) => (
+            <li key={line} className="text-xs text-slate-600">{line}</li>
+          ))}
+        </ul>
+      )}
       <ol className="mt-2 grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))]">
         {ideas.map((idea) => (
           <li key={idea.strategy} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 list-none">
@@ -390,7 +397,10 @@ export function StrategyCard({ a }: { a: TickerAnalysis }) {
             )}
             <ul className="list-disc pl-4 space-y-0.5">
               {idea.rationale.map((line) => {
-                const cls = /bearish/i.test(line) ? "text-red-600" : /bullish/i.test(line) ? "text-green-700" : "text-slate-600";
+                const regime = idea.availability === "limited" ? "text-amber-600" : "text-green-700";
+                const cls = line.startsWith("Regime:")
+                  ? regime
+                  : /poor fit/i.test(line) ? "text-red-600" : /partial fit/i.test(line) ? "text-amber-600" : /good fit/i.test(line) ? "text-green-700" : "text-slate-600";
                 return <li key={line} className={`text-xs ${cls}`}>{line}</li>;
               })}
             </ul>
