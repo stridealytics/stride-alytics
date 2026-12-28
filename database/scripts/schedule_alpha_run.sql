@@ -21,7 +21,7 @@ select cron.schedule(
       'User-Agent', 'supabase-cron',
       'Content-Type', 'application/json'
     ),
-    body := '{"ref":"feature/main-implementation"}'::jsonb
+    body := '{"ref":"develop"}'::jsonb
   );
   $job$
 );

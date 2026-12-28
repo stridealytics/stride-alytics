@@ -182,10 +182,9 @@ def test_strategy_tag_survives_missing_iv_rank_and_trend() -> None:
     from app.screener.weekly_watchlist import _compute_strategy_tag as tag
 
     assert (
-        tag({"IV Rank (1y)": None, "Trend (Above/Below 20/50/200 EMA)": None})
-        == "Directional Spread"
+        tag({"IV Rank (1y)": None, "Trend (Above/Below 20/50/200 EMA)": None}) == "No Clear Setup"
     )
-    assert tag({"IV Rank (1y)": float("nan")}) == "Directional Spread"
+    assert tag({"IV Rank (1y)": float("nan")}) == "No Clear Setup"
     assert tag({"IV Rank (1y)": 60, "Trend (Above/Below 20/50/200 EMA)": None}) == "Iron Condor"
 
 

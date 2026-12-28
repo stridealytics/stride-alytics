@@ -53,6 +53,7 @@ CREDIT_STOP = 2.0  # credit trades: buy back at twice the credit
 DEBIT_TARGETS = (0.5, 0.75)  # debit trades: share of the maximum profit
 DEBIT_STOP = 0.5  # debit trades: share of the amount paid that is left at the stop
 
+NO_SETUP_NOTE = "The trend and IV rank do not point to a specific trade, so none is suggested."
 FIELDS = (
     "contract_expiry",
     "contract_strike",
@@ -265,6 +266,8 @@ def choose(
     ``"growth"`` uses 30–45 days (tighter, faster decay for higher-score names).
     ``earnings`` caps the expiry: it must fall at least ``EARNINGS_GAP_DAYS`` days before the report.
     """
+    if strategy == "No Clear Setup":
+        return _blank(NO_SETUP_NOTE)
     condor = is_condor(strategy)
     debit = debit_side(strategy)
     side = None if condor or debit else short_side(strategy)

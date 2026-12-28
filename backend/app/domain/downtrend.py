@@ -185,11 +185,15 @@ def size_reasons(
 def pick_text(rationale: str | None, note: str | None) -> tuple[str | None, str | None]:
     """A stored pick's strategy and note as they should be shown.
 
-    Picks published earlier still name the Short Strangle, which sells a naked call (BR-111).
+    Picks published earlier still name the Short Strangle, which sells a naked call (BR-111), or
+    "Directional Spread", which read like a trade and was none.
     """
     if rationale:
         rationale = rationale.replace(" / Short Strangle", "")
         strategy = rationale.split(";")[0].lower()
+        if strategy in ("directional spread", "no clear setup"):
+            rationale = ";".join(["No Clear Setup", *rationale.split(";")[1:]])
+            note = "The trend and IV rank do not point to a specific trade, so none is suggested."
         if "iron condor" in strategy and note == "This strategy is not a single short put or call.":
             note = (
                 "Alpha doesn't choose contracts for Iron Condors yet. "

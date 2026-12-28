@@ -16,7 +16,7 @@ def test_only_premium_selling_tags_get_a_side():
         "Bull Call Debit Spread / Call Calendar",
         "Bear Put Debit Spread / Put Calendar",
         "Iron Condor",
-        "Directional Spread",
+        "No Clear Setup",
         None,
     ):
         assert pc.short_side(tag) is None
@@ -131,7 +131,7 @@ def test_no_contract_leaves_fields_blank_with_a_reason(monkeypatch):
     monkeypatch.setattr(pc.yf, "Ticker", Ticker)
     got = pc.choose("AAA", 100, "Short Put / Bull Put Spread")
     assert got["contract_strike"] is None and "No expiry" in got["contract_note"]
-    assert "no contract rules" in pc.choose("AAA", 100, "Directional Spread")["contract_note"]
+    assert pc.choose("AAA", 100, "No Clear Setup")["contract_note"] == pc.NO_SETUP_NOTE
     assert pc.choose("AAA", 100, "Straddle")["contract_spread"] is None
 
 

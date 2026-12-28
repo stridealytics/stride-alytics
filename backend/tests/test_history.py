@@ -7,6 +7,7 @@ from datetime import date
 import pytest
 
 from app.domain import history, paper
+from app.domain.downtrend import pick_text
 
 TODAY = date(2026, 1, 7)  # Wednesday
 
@@ -155,3 +156,10 @@ def test_debit_versions_get_a_row_each_and_newest_comes_first():
 @pytest.mark.parametrize(("now", "tone"), [(120, "green"), (90, "amber"), (80, "red")])
 def test_price_colour_against_breakeven(now, tone):
     assert history.price_tone([88.5], "short_put", 100, now) == tone
+
+
+@pytest.mark.parametrize("tag", ["Directional Spread", "No Clear Setup"])
+def test_a_pick_without_a_setup_says_so(tag):
+    rationale, note = pick_text(f"{tag}; option score 5/9", "old note")
+    assert rationale == "No Clear Setup; option score 5/9"
+    assert "none is suggested" in note

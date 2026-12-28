@@ -215,7 +215,7 @@ Tags are assigned at run time and are **regime-aware**. When the market regime i
 | ≤ 30 | Bearish | Bear Put Debit Spread / Put Calendar | Bear Put Debit Spread / Put Calendar |
 | ≤ 30 | Range | Straddle / Strangle / Calendar | Wait — market is DEFENSIVE |
 | 30–50 | Range | Iron Condor / Butterfly | Bull Put Spread only |
-| 30–50 | Trend | Directional Spread | Wait — market is DEFENSIVE |
+| 30–50 | Trend | No Clear Setup (no trade) | Wait — market is DEFENSIVE |
 | Any | Any | (IV Rank unknown) | Wait — market is DEFENSIVE |
 
 ---
