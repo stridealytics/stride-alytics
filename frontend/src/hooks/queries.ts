@@ -11,6 +11,7 @@ import {
   greeksApi,
   logsApi,
   marketApi,
+  paperApi,
   picksApi,
   portfolioApi,
   regimeApi,
@@ -410,6 +411,12 @@ export const useAlertHistory = (limit = 10) =>
 
 export const usePicks = (weekOf?: string) =>
   useQuery({ queryKey: ["picks", weekOf ?? "latest"], queryFn: () => picksApi.list(weekOf) });
+
+export const usePaperReport = () =>
+  useQuery({ queryKey: ["paper", "report"], queryFn: () => paperApi.report() });
+
+export const usePaperHistory = () =>
+  useQuery({ queryKey: ["paper", "history"], queryFn: () => paperApi.history() });
 
 export const useDashboardSummary = () =>
   useQuery<DashboardSummary>({

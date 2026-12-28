@@ -7,7 +7,8 @@ Deletes only data that is no longer useful:
   * alpha daily tables     rows older than ALPHA_RETENTION_DAYS (default 180)
   * ``weekly_picks``       picks older than PICKS_RETENTION_DAYS (default 365)
   * ``screener_history``   rows older than HISTORY_RETENTION_DAYS (default 180)
-Never touches trades, portfolios, audit_events, signal_log, ticker_universe or alpha_state.
+Never touches trades, portfolios, audit_events, signal_log, ticker_universe, alpha_state or the paper
+tracking tables.
 Set PRUNE_DRY_RUN=1 to only report what would be deleted.
 """
 
@@ -53,6 +54,7 @@ def plan(today: date, now: datetime) -> list[tuple[str, str, str]]:
     rules.append(
         ("screener_history", "created_at", f"lt.{(now - timedelta(days=HISTORY_DAYS)).isoformat()}")
     )
+    rules.append(("stock_closes", "as_of", f"lt.{(today - timedelta(days=PICKS_DAYS)).isoformat()}"))
     return rules
 
 

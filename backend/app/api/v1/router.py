@@ -23,6 +23,7 @@ from app.api.v1.endpoints import (
     logs,
     market,
     options,
+    paper,
     picks,
     pipeline,
     portfolio,
@@ -54,6 +55,7 @@ router.include_router(sizing.router, prefix="/sizing", tags=["sizing"])
 router.include_router(symbols.router, prefix="/symbols", tags=["symbols"])
 router.include_router(alerts.router, prefix="/alerts", tags=["alerts"])
 router.include_router(picks.router, prefix="/picks", tags=["picks"])
+router.include_router(paper.router, prefix="/paper", tags=["paper"])
 router.include_router(pipeline.router, prefix="/pipeline", tags=["pipeline"])
 router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
 router.include_router(scenarios.router, prefix="/scenarios", tags=["scenarios"])

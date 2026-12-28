@@ -8,6 +8,8 @@ import type {
   AckRequest,
   Calibration,
   OptionChain,
+  PaperResult,
+  RecommendationRow,
   PortfolioRisk,
   SavedScenario,
   ScenarioParams,
@@ -184,6 +186,17 @@ export const picksApi = {
       .get<{ success: boolean; data: WeeklyPick[]; week_of: string | null }>("/picks", {
         params: weekOf ? { week_of: weekOf } : undefined,
       })
+      .then((r) => r.data),
+};
+
+export const paperApi = {
+  report: () =>
+    client
+      .get<{ success: boolean; data: PaperResult[]; minimum_trades: number }>("/paper/report")
+      .then((r) => r.data),
+  history: () =>
+    client
+      .get<{ success: boolean; data: RecommendationRow[] }>("/paper/history")
       .then((r) => r.data),
 };
 

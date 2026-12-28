@@ -107,7 +107,7 @@ A single free personal-use offering with all features available to the one user:
 - No ambiguous states: every metric shows current value, limit, and status.
 - Consistent UI across web and mobile.
 - Fast and intuitive onboarding.
-- **Home screen displays exactly 4 core sections** — Exit Alerts & Recommendations, Top Weekly Picks, Active Holdings & Trade Alerts, and Strategy Design Matrix — arranged in a 2×2 grid below a row of three summary metric cards (Portfolio Value, Total P&L, Options Buying Power). Each core section card shows summary data with a "View Full Screen" link. All other features are accessed via a collapsible "Tools & Analytics" sidebar section.
+- **Home screen displays exactly 4 core sections** — Exit Alerts & Recommendations, Top Weekly Picks, Active Holdings & Trade Alerts, and Strategy Design Matrix — arranged in a 2×2 grid below a row of three summary metric cards (Portfolio Value, Total P&L, Options Buying Power). Each core section card shows summary data with a "View Full Screen" link. All other features are accessed via a collapsible "Tools & Analytics" sidebar section that is open by default.
 
 ## 11. Compliance and Security Requirements
 

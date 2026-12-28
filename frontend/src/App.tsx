@@ -22,8 +22,13 @@ const GreeksPage = page(() => import("./pages/GreeksPage"), "GreeksPage");
 const HeatDashboardPage = page(() => import("./pages/HeatDashboardPage"), "HeatDashboardPage");
 const NotFoundPage = page(() => import("./pages/NotFoundPage"), "NotFoundPage");
 const OptionChainPage = page(() => import("./pages/OptionChainPage"), "OptionChainPage");
+const PaperResultsPage = page(() => import("./pages/PaperResultsPage"), "PaperResultsPage");
 const PicksPage = page(() => import("./pages/PicksPage"), "PicksPage");
 const PortfolioPage = page(() => import("./pages/PortfolioPage"), "PortfolioPage");
+const RecommendationHistoryPage = page(
+  () => import("./pages/RecommendationHistoryPage"),
+  "RecommendationHistoryPage",
+);
 const RegimePage = page(() => import("./pages/RegimePage"), "RegimePage");
 const ScenariosPage = page(() => import("./pages/ScenariosPage"), "ScenariosPage");
 const ScreenerPage = page(() => import("./pages/ScreenerPage"), "ScreenerPage");
@@ -99,6 +104,8 @@ export default function App() {
               <Route path="greeks" element={<GreeksPage />} />
               <Route path="regime" element={<RegimePage />} />
               <Route path="picks" element={<PicksPage />} />
+              <Route path="paper-results" element={<PaperResultsPage />} />
+              <Route path="recommendation-history" element={<RecommendationHistoryPage />} />
               <Route path="portfolio" element={<PortfolioPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="exit-alerts" element={<ExitAlertsPage />} />

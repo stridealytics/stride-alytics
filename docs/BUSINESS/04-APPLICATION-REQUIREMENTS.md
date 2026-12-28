@@ -108,7 +108,7 @@ This document defines the application-level requirements for the StrideAlytics p
   - **HOME**: A single "Home" link that returns to the 4-section dashboard.
   - **PRIMARY SECTIONS**: Direct links to the four dedicated section pages (Exit Alerts, Weekly Picks, Active Holdings, Strategy Matrix).
   - **TOOLS & ANALYTICS**: A collapsible accordion section containing all other features (Watchlist, Option Chain, Active Trades, Position Sizing, Scenario Simulations, Heat Dashboard, Signal Log, Settings).
-- **FR-1050**: The collapsible "Tools & Analytics" section defaults to collapsed state, keeping the sidebar focused on primary navigation.
+- **FR-1050**: The collapsible "Tools & Analytics" section is open by default, so every page is one click away; the user can collapse it.
 
 ## 2.10 Strategy Design Matrix
 

@@ -101,20 +101,20 @@ def test_picks_rank_a_contract_first_then_liquid_and_drop_very_wide_spreads():
         {"ticker": "HIGHNOCONTRACT", "price": 100, "option_score": 9, **blank},
         {"ticker": "THIN", "price": 100, "option_score": 8, **contract},
         {"ticker": "LIQUID", "price": 100, "option_score": 6, **contract},
-        {"ticker": "WIDE", "price": 100, "option_score": 9, **contract},
+        {"ticker": "WIDE", "price": 100, "option_score": 9, **blank},
         {"ticker": "UNKNOWN", "price": 100, "option_score": 7, **contract},
     ]
     liquidity = {
-        "THIN": {"spread": 12, "volume": 5000},
+        "THIN": {"spread": 4, "volume": 900},
         "LIQUID": {"spread": 4, "volume": 9000},
         "WIDE": {"spread": 16, "volume": 9000},
         "HIGHNOCONTRACT": {"spread": 3, "volume": 9000},
     }
     picks = gp.build_picks(rows, "2026-12-14", liquidity=liquidity)
-    # WIDE (16%) is dropped; UNKNOWN has no metrics, so it is kept and counts as liquid
+    # WIDE (no contract, 16%) is dropped; UNKNOWN has no metrics, so it is kept and counts as liquid
     assert [p["symbol"] for p in picks] == ["UNKNOWN", "LIQUID", "THIN", "HIGHNOCONTRACT"]
     by_symbol = {p["symbol"]: p for p in picks}
-    assert "thin liquidity (spread 12%)" in by_symbol["THIN"]["rationale"]
+    assert "thin liquidity (volume 900)" in by_symbol["THIN"]["rationale"]
     assert "thin liquidity" not in by_symbol["LIQUID"]["rationale"]
     assert "thin liquidity" not in by_symbol["UNKNOWN"]["rationale"]
 
@@ -310,3 +310,17 @@ def test_a_spread_is_published_whole_with_no_strike():
     fields = gp.contract_fields(row, "call")
     assert fields["spread"] == spread
     assert "strike" not in fields
+
+
+def test_a_chosen_contract_is_not_judged_by_the_ticker_level_spread():
+    gp = importlib.import_module("generate_picks")
+    rows = [
+        {"ticker": "PUT", "price": 100, "strategy": "Short Put", "contract_strike": 90},
+        {"ticker": "CONDOR", "price": 100, "strategy": "Iron Condor", "contract_spread": {}},
+        {"ticker": "NAKED", "price": 100, "strategy": "Bear Call Spread", "contract_strike": 110},
+        {"ticker": "NONE", "price": 100, "strategy": "Short Put"},
+    ]
+    liquidity = {r["ticker"]: {"spread": 40, "volume": 9000} for r in rows}
+    picks = gp.build_picks(rows, "2026-01-05", liquidity=liquidity)
+    assert {p["symbol"] for p in picks} == {"PUT", "CONDOR"}
+    assert all("thin liquidity" not in p["rationale"] for p in picks)

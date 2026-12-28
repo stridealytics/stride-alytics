@@ -14,6 +14,10 @@ spread above 15% is left out; one above 10% (or under 2,000 contracts of volume)
 "thin liquidity" in its rationale and ranked below the liquid ones. Missing metrics are never a
 reason to drop a pick.
 
+That spread is measured near the current price on an expiry about 30 days out, not on the contract
+alpha chose. A pick with a chosen contract already passed the 10% spread and 500 open interest limits
+on the legs it would trade, so the ticker-level spread neither drops it nor marks it thin.
+
 Alpha chooses the short contract (``alpha/app/screener/pick_contract.py``), and for a call also the
 bought leg: a call is never published without one. A pick with one gets its
 strike, expiry and credit, plus exit levels: buy back at 50% of the credit, stop at a loss of 100%
@@ -77,6 +81,18 @@ def thin_reason(liquidity: dict | None) -> str | None:
     if volume is not None and volume < VOLUME_THIN:
         return f"volume {volume:,.0f}"
     return None
+
+
+def has_contract(row: dict) -> bool:
+    """True when alpha chose a contract for this row that will be published."""
+    if row.get("contract_spread") is not None:
+        return True
+    if _number(row.get("contract_strike")) is None:
+        return False
+    # A call without its bought leg is never published (BR-111).
+    return side_for(row.get("strategy")) != "call" or (
+        _number(row.get("contract_long_strike")) is not None
+    )
 
 
 def build_rationale(row: dict, liquidity: dict | None = None) -> str:
@@ -173,7 +189,10 @@ def build_picks(
     liquidity = liquidity or {}
 
     def liq(row: dict) -> dict:
-        return liquidity.get(str(row["ticker"]).upper(), {})
+        found = liquidity.get(str(row["ticker"]).upper(), {})
+        if has_contract(row):
+            return {k: v for k, v in found.items() if k != "spread"}
+        return found
 
     def too_wide(row: dict) -> bool:
         spread = _number(liq(row).get("spread"))
