@@ -24,7 +24,7 @@ def _compute_strategy_tag(row, regime_state: str | None = None) -> str:
 
     When regime_state is ``DEFENSIVE`` the more aggressive undefined-risk strategies are
     replaced with defined-risk alternatives or a hold signal, matching BR-103/BR-104.
-    A missing IV rank (e.g. under a year of history) gets the neutral "Directional Spread".
+    A missing IV rank (e.g. under a year of history) is "No Clear Setup".
     """
     iv_rank = pd.to_numeric(row.get("IV Rank (1y)"), errors="coerce")
     raw_trend = row.get("Trend (Above/Below 20/50/200 EMA)")
@@ -33,7 +33,7 @@ def _compute_strategy_tag(row, regime_state: str | None = None) -> str:
     defensive = str(regime_state or "").upper() == "DEFENSIVE"
 
     if pd.isna(iv_rank):
-        return "Wait — market is DEFENSIVE" if defensive else "Directional Spread"
+        return "Wait — market is DEFENSIVE" if defensive else "No Clear Setup"
 
     if iv_rank >= 50:
         if direction == "bull":
@@ -53,7 +53,7 @@ def _compute_strategy_tag(row, regime_state: str | None = None) -> str:
     if "range" in trend:
         return "Bull Put Spread only" if defensive else "Iron Condor / Butterfly"
 
-    return "Wait — market is DEFENSIVE" if defensive else "Directional Spread"
+    return "Wait — market is DEFENSIVE" if defensive else "No Clear Setup"
 
 
 def compute_strategy_for_all(df: pd.DataFrame, regime_state: str | None = None) -> pd.DataFrame:

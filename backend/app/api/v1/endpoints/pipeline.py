@@ -20,7 +20,6 @@ _WORKFLOW: dict[str, str] = {
 }
 
 _REPO = "stridealytics/stride-alytics"
-_BRANCH = "feature/main-implementation"
 
 
 def _github_headers() -> dict[str, str]:
@@ -47,7 +46,7 @@ async def trigger_job(job: JOB, ctx: Ctx = Depends(get_ctx)) -> dict[str, Any]:
         resp = await client.post(
             url,
             headers=_github_headers(),
-            json={"ref": _BRANCH},
+            json={"ref": settings.GITHUB_DISPATCH_REF},
         )
 
     if resp.status_code == 204:
@@ -55,7 +54,9 @@ async def trigger_job(job: JOB, ctx: Ctx = Depends(get_ctx)) -> dict[str, Any]:
     if resp.status_code == 404:
         raise HTTPException(status_code=404, detail=f"Workflow {workflow!r} not found on {_REPO}")
     if resp.status_code == 422:
-        raise HTTPException(status_code=422, detail=f"Branch {_BRANCH!r} not found")
+        raise HTTPException(
+            status_code=422, detail=f"Branch {settings.GITHUB_DISPATCH_REF!r} not found"
+        )
     raise HTTPException(
         status_code=502,
         detail=f"GitHub returned {resp.status_code}: {resp.text[:200]}",

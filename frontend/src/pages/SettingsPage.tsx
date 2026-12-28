@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { extractErrorMessage } from "../api/errors";
 import { RuleThresholds } from "../components/settings/RuleThresholds";
 import { Button, Card, Input, PageHeader } from "../components/ui";
 import { useScreenerLimits, useSettings, useTriggerPipeline, useUpdateSettings } from "../hooks/queries";
@@ -203,7 +204,7 @@ export function SettingsPage() {
                 )}
                 {trigger.error && trigger.variables === job && (
                   <p role="alert" className="text-xs text-red-600 mt-0.5">
-                    {(trigger.error as Error).message}
+                    {extractErrorMessage(trigger.error)}
                   </p>
                 )}
               </div>

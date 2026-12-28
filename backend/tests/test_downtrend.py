@@ -297,7 +297,7 @@ def test_stored_picks_no_longer_name_the_short_strangle() -> None:
     rationale, note = dt.pick_text("Iron Condor / Short Strangle; IV rank 65", old)
     assert rationale == "Iron Condor; IV rank 65"
     assert note is not None and note.startswith("Alpha doesn't choose contracts for Iron Condors")
-    assert dt.pick_text("Directional Spread", old) == ("Directional Spread", old)
+    assert dt.pick_text("Short Put", old) == ("Short Put", old)
     assert dt.pick_text(None, None) == (None, None)
 
 
