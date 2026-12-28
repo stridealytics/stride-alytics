@@ -924,6 +924,34 @@ class Repo:
             for r in rows
         ]
 
+    async def option_snapshot(
+        self, symbol: str, expiry: date | None, since: datetime
+    ) -> dict[str, Any] | None:
+        """The saved chain for ``expiry`` (default: the nearest), with every saved expiry."""
+        model = m.OptionSnapshot
+        usable = (model.symbol == symbol, model.expiry >= date.today(), model.fetched_at >= since)
+        try:
+            expiries = (
+                await self.s.scalars(select(model.expiry).where(*usable).order_by(model.expiry))
+            ).all()
+            chosen = expiry or (expiries[0] if expiries else None)
+            if chosen is None or chosen not in expiries:
+                return None
+            row = (await self.s.scalars(select(model).where(*usable, model.expiry == chosen))).one()
+        except OperationalError, ProgrammingError:  # migration 024 is not applied yet
+            await self.s.rollback()
+            logger.warning("options.snapshots_unavailable", symbol=symbol)
+            return None
+        fetched = row.fetched_at
+        return {
+            "expiry": chosen.isoformat(),
+            "expiries": [e.isoformat() for e in expiries],
+            "spot": float(row.spot),
+            "rows": row.contracts,
+            # SQLite drops the time zone; the column is always written in UTC.
+            "as_of": fetched if fetched.tzinfo else fetched.replace(tzinfo=timezone.utc),
+        }
+
     async def history_inputs(self, limit: int) -> tuple[
         list[dict[str, Any]],
         list[dict[str, Any]],

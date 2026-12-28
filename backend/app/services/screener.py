@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import random
+import time
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -331,12 +332,37 @@ def _load_chain(
 ChainProvider = Callable[..., tuple[float, list[dict[str, Any]], str]]
 
 
+# One page asks for the same chain several times, and each fetch is about ten Yahoo requests.
+CHAIN_CACHE_SECONDS = 300
+CHAIN_CACHE_SYMBOLS = 50
+_chain_cache: dict[str, tuple[float, float, list[dict[str, Any]]]] = {}  # fetched, spot, rows
+
+
+def clear_chain_cache() -> None:
+    _chain_cache.clear()
+
+
 def load_chain(symbol: str, expiry: str | None = None) -> tuple[float, list[dict[str, Any]], str]:
-    """(spot, chain rows, source). ``source`` is ``live`` only when both came from yfinance."""
+    """(spot, chain rows, source). ``source`` is ``live`` only when both came from yfinance.
+
+    Live results are reused for a few minutes; synthetic ones are not kept, so the next request
+    tries Yahoo again.
+    """
     sym = normalize_symbol(symbol)
+    cached = _chain_cache.get(sym)
+    if cached and time.monotonic() - cached[0] < CHAIN_CACHE_SECONDS:
+        _, spot, chain = cached
+        if expiry is None or any(row["expiry"] == expiry for row in chain):
+            return spot, chain, "live"
+
     spot, spot_live = _get_spot(sym)
     chain, chain_live = _load_chain(sym, spot, include=expiry)
-    return spot, chain, "live" if (spot_live and chain_live) else "synthetic"
+    if not (spot_live and chain_live):
+        return spot, chain, "synthetic"
+    if sym not in _chain_cache and len(_chain_cache) >= CHAIN_CACHE_SYMBOLS:
+        _chain_cache.clear()
+    _chain_cache[sym] = (time.monotonic(), spot, chain)
+    return spot, chain, "live"
 
 
 def get_chain_provider() -> ChainProvider:

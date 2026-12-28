@@ -108,7 +108,9 @@ export interface ChainSide {
 export interface OptionChain {
   symbol: string;
   spot: number;
+  /** "live", "saved" (the live request failed; prices are from `as_of`) or "synthetic". */
   source: string;
+  as_of?: string | null;
   expiry: string;
   dte: number;
   expiries: string[];

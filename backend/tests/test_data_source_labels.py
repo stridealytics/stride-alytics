@@ -143,3 +143,21 @@ def test_tickers_are_live_and_skip_symbols_without_a_price(
 
     monkeypatch.setattr(market, "_fetch_quotes_sync", lambda symbols: {})
     assert client.get("/api/v1/market/tickers").json()["source"] == "fallback"
+
+
+def test_a_live_chain_is_reused_and_a_synthetic_one_is_not(monkeypatch):
+    fetches = []
+
+    def fetch(symbol, spot, max_dte=90, include=None):
+        fetches.append(include)
+        return [{"expiry": "2027-01-15"}] if symbol == "LIVE" else None
+
+    monkeypatch.setattr(screener, "_load_chain_from_yfinance", fetch)
+    monkeypatch.setattr(screener, "_get_spot", lambda s: (100.0, True))
+    for expiry in (None, None, "2027-01-15"):
+        assert screener.load_chain("LIVE", expiry)[2] == "live"
+    assert fetches == [None]
+    screener.load_chain("LIVE", "2027-06-18")  # an expiry the saved chain lacks
+    assert fetches == [None, "2027-06-18"]
+    assert [screener.load_chain("DOWN")[2] for _ in range(2)] == ["synthetic"] * 2
+    assert len(fetches) == 4
