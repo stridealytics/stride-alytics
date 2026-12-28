@@ -4,7 +4,7 @@ import { Badge, Button, Card, Input, PageHeader, SampleDataBadge, Select } from 
 import { CompanyName } from "../components/ui/CompanyName";
 import { useOptionChain } from "../hooks/queries";
 import type { ChainSide } from "../types";
-import { classNames } from "../utils";
+import { classNames, savedPriceNote } from "../utils";
 import { Spinner } from "../components/ui/Spinner";
 import { ErrorState } from "../components/ui/ErrorState";
 
@@ -74,7 +74,7 @@ export function OptionChainPage() {
       ) : (
         <Card
           title={<>{`${data.symbol} · spot ${data.spot.toFixed(2)}`}<CompanyName symbol={data.symbol} /></>}
-          subtitle={`Expiry ${data.expiry} (${data.dte} days)`}
+          subtitle={[`Expiry ${data.expiry} (${data.dte} days)`, savedPriceNote(data)].filter(Boolean).join(" · ")}
           actions={<SampleDataBadge source={data.source} />}
           bodyClassName="p-0"
         >

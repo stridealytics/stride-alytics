@@ -262,6 +262,24 @@ export function buildIdeaTrade(
   };
 }
 
+/** True when a chain holds market prices, live or saved earlier; synthetic ones are never shown. */
+export function hasRealPrices(chain: OptionChain | null | undefined): chain is OptionChain {
+  return chain?.source === "live" || chain?.source === "saved";
+}
+
+/** The warning for saved prices, with when they were fetched; null for any other chain. */
+export function savedPriceNote(chain: OptionChain | null | undefined): string | null {
+  if (chain?.source !== "saved" || !chain.as_of) return null;
+  const when = new Date(chain.as_of).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "America/New_York",
+  });
+  return `Last price, ${when} ET. Live prices are not available, so check your broker before trading.`;
+}
+
 /** Where the prices come from and how old they may be, for one line above the examples. */
 export function priceSourceNote(fetchedAt: number, now: Date = new Date()): string {
   const when = new Date(fetchedAt).toLocaleString("en-US", {

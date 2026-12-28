@@ -5,7 +5,7 @@ import { Card } from "../components/ui";
 import { ErrorState } from "../components/ui/ErrorState";
 import { useOptionChain, usePicks } from "../hooks/queries";
 import type { WeeklyPick } from "../types";
-import { fmtUsd } from "../utils";
+import { fmtUsd, hasRealPrices } from "../utils";
 import { Spinner } from "../components/ui/Spinner";
 
 /** The guide strategy with the values of one weekly pick. */
@@ -29,7 +29,7 @@ function PickTrade({ slug, pick }: { slug: string; pick: WeeklyPick }) {
   const hasContract = pick.side !== "stock" && pick.strike !== null && !!pick.expiry;
   const chain = useOptionChain(hasContract ? pick.symbol : "", pick.expiry ?? undefined);
   // Synthetic chains are placeholder data and must never be shown as trade values.
-  const live = chain.data?.source === "live" ? chain.data : null;
+  const live = hasRealPrices(chain.data) ? chain.data : null;
   const price = live?.spot ?? pick.underlying_price;
 
   return (
@@ -46,7 +46,9 @@ function PickTrade({ slug, pick }: { slug: string; pick: WeeklyPick }) {
       ) : (
         <div className="space-y-3 text-sm">
           <p className="text-gray-700">
-            Weekly pick: sell the {pick.strike} {pick.side} for a {fmtUsd(pick.entry_price)} credit per share
+            Weekly pick: sell the {pick.strike} {pick.side}
+            {pick.long_strike ? ` and buy the ${pick.long_strike} ${pick.side}` : ""} for a {fmtUsd(pick.entry_price)}{" "}
+            {pick.long_strike ? "net credit" : "credit"} per share
             {pick.generated_at && `, quoted ${new Date(pick.generated_at).toLocaleDateString()}`}.
           </p>
           <PickLegs slug={slug} pick={pick} />

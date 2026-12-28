@@ -2,7 +2,16 @@ import { Link } from "react-router-dom";
 
 import { useOptionChain, usePicks } from "../../hooks/queries";
 import type { OptionChain, StrategySetup, TickerAnalysis, WeeklyPick } from "../../types";
-import { buildIdeaTrade, fmtUsd, nearbyExpiries, planExpiry, priceSourceNote, splitStrategies } from "../../utils";
+import {
+  buildIdeaTrade,
+  fmtUsd,
+  hasRealPrices,
+  nearbyExpiries,
+  planExpiry,
+  priceSourceNote,
+  savedPriceNote,
+  splitStrategies,
+} from "../../utils";
 import { PickLegs } from "../PickLegs";
 import { SpreadSummary } from "../SpreadSummary";
 import { WatchOnlyNotice } from "../WatchOnlyNotice";
@@ -56,9 +65,9 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
   if (!setup) message = a.recommendations_reason ?? "No strategy is recommended right now.";
   else if (loading) message = null;
   else if (listing.isError || chain.isError) message = "Could not load the option chain. Try refreshing.";
-  else if (listing.data?.source !== "live") message = "Live option prices are not available right now.";
+  else if (!hasRealPrices(listing.data)) message = "Live option prices are not available right now.";
   else if (!expiry) message = plan?.note ?? `No expiry is listed ${setup.target_dte_min}–${setup.target_dte_max} days out.`;
-  else if (chain.data?.source !== "live") message = "Live option prices are not available right now.";
+  else if (!hasRealPrices(chain.data)) message = "Live option prices are not available right now.";
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm tabular-nums shadow-sm">
@@ -78,7 +87,11 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
         {plan?.note && (
           <p className="mb-2 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900">{plan.note}</p>
         )}
-        <p className="mb-2 text-xs text-slate-500">{priceSourceNote(chain.dataUpdatedAt)}</p>
+        {savedPriceNote(chain.data) ? (
+          <p className="mb-2 text-xs font-medium text-amber-800">{savedPriceNote(chain.data)}</p>
+        ) : (
+          <p className="mb-2 text-xs text-slate-500">{priceSourceNote(chain.dataUpdatedAt)}</p>
+        )}
         <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))]">
           {names.map((name) => (
             <IdeaTrade
@@ -118,7 +131,9 @@ function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
       </p>
       <p className="text-xs text-slate-600">
         {hasContract(pick)
-          ? `Sell the ${pick.strike} ${pick.side} expiring ${longDate(new Date(`${pick.expiry}T00:00:00`))} for ${fmtUsd(pick.entry_price)} per share`
+          ? pick.long_strike
+            ? `Sell the ${pick.strike} ${pick.side} and buy the ${pick.long_strike} ${pick.side}, expiring ${longDate(new Date(`${pick.expiry}T00:00:00`))}, for a ${fmtUsd(pick.entry_price)} net credit per share`
+            : `Sell the ${pick.strike} ${pick.side} expiring ${longDate(new Date(`${pick.expiry}T00:00:00`))} for ${fmtUsd(pick.entry_price)} per share`
           : pick.spread
             ? "Spread chosen"
             : `No contract chosen. ${pick.contract_note ?? ""}`}
@@ -175,7 +190,7 @@ function IdeaTrade({ a, name, ranked, inPick, setup, chain: usualChain, pricedAt
   const first = useOptionChain(needMore && alternates[0] ? a.symbol : "", alternates[0]);
   const second = useOptionChain(needMore && alternates[1] ? a.symbol : "", alternates[1]);
   const better = [first.data, second.data].find(
-    (c) => c?.source === "live" && buildIdeaTrade(name, c, { min, max })?.liquid,
+    (c) => hasRealPrices(c) && buildIdeaTrade(name, c, { min, max })?.liquid,
   );
   const chain = better ?? usualChain;
   const trade = better ? buildIdeaTrade(name, better, { min, max }) : usualTrade;
@@ -203,7 +218,7 @@ function IdeaTrade({ a, name, ranked, inPick, setup, chain: usualChain, pricedAt
       {inPick && <p className="text-xs font-medium text-indigo-700">In this week's pick.</p>}
       {!ranked && <p className="text-xs text-slate-500">Not ranked for this ticker.</p>}
       <p className="text-xs text-slate-500">
-        Priced {longDate(new Date(pricedAt))} · Expires {longDate(new Date(`${chain.expiry}T00:00:00`))} ({chain.dte} days)
+        Priced {longDate(new Date(chain.as_of ?? pricedAt))} · Expires {longDate(new Date(`${chain.expiry}T00:00:00`))} ({chain.dte} days)
         {` · ${a.symbol} at ${fmtUsd(chain.spot)}`}
       </p>
       {usedAnother && (

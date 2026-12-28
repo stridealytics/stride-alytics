@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+import asyncio
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.database import get_session
 from app.domain.alerts import MarketInput
 from app.main import app
+from app.models import OptionSnapshot
 from app.services.screener import get_chain_provider
 
 ALICE = {"Authorization": "Bearer dev:alice"}
@@ -372,3 +375,51 @@ def test_calibration_reports_realised_results_by_layer(client: TestClient) -> No
         client.get("/api/v1/analytics/ev-calibration", headers=BOB).json()["data"]["total_trades"]
         == 0
     )
+
+
+def test_chain_shows_the_last_saved_prices_when_live_ones_fail(
+    client: TestClient, chain_provider
+) -> None:
+    state, soon, later = chain_provider
+    state["source"] = "synthetic"
+
+    async def save() -> None:
+        async with get_session() as session:
+            for expiry, age in ((soon, timedelta(hours=1)), (later, timedelta(days=9))):
+                session.add(
+                    OptionSnapshot(
+                        symbol="AAPL",
+                        expiry=date.fromisoformat(expiry),
+                        spot=190.5,
+                        contracts=[
+                            {
+                                "expiry": expiry,
+                                "strike": 180.0,
+                                "option_type": "put",
+                                "bid": 1.1,
+                                "ask": 1.2,
+                                "last_price": 1.15,
+                                "implied_vol": 0.3,
+                                "delta": -0.14,
+                                "open_interest": 900,
+                                "volume": 5,
+                            }
+                        ],
+                        fetched_at=datetime.now(timezone.utc) - age,
+                    )
+                )
+            await session.commit()
+
+    asyncio.run(save())
+
+    d = client.get("/api/v1/options/chain?symbol=AAPL", headers=ALICE).json()["data"]
+    assert d["source"] == "saved" and d["spot"] == 190.5 and d["as_of"].endswith("+00:00")
+    assert d["expiries"] == [soon]  # the nine-day-old one is too stale to show
+    assert d["strikes"][0]["put"]["bid"] == 1.1
+
+    stale = client.get(f"/api/v1/options/chain?symbol=AAPL&expiry={later}", headers=ALICE)
+    assert stale.json()["data"]["source"] == "synthetic"
+
+    state["source"] = "live"
+    live = client.get("/api/v1/options/chain?symbol=AAPL", headers=ALICE).json()["data"]
+    assert live["source"] == "live" and live["as_of"] is None

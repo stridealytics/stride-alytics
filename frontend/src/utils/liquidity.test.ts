@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ChainSide, OptionChain } from "../types";
-import { buildIdeaTrade, isMarketClosed, legIssues, nearbyExpiries, priceSourceNote } from "./pickTrade";
+import {
+  buildIdeaTrade,
+  hasRealPrices,
+  isMarketClosed,
+  legIssues,
+  nearbyExpiries,
+  priceSourceNote,
+  savedPriceNote,
+} from "./pickTrade";
 
 const side = (bid: number, ask: number, delta: number, openInterest: number): ChainSide =>
   ({ bid, ask, last: (bid + ask) / 2, delta, open_interest: openInterest }) as ChainSide;
@@ -87,5 +95,16 @@ describe("price source and nearby expiries", () => {
     // Earnings Feb 3: only Jan 15 and Jan 29 end 5 days before and have 21 days or more left.
     expect(nearbyExpiries(list, "2027-02-19", 60, "2027-02-03")).toEqual(["2027-01-29", "2027-01-15"]);
     expect(nearbyExpiries(list, "2027-01-29", 60, null, 1)).toEqual(["2027-01-15"]);
+  });
+});
+
+describe("saved prices", () => {
+  const at = (source: string) => ({ source, as_of: "2026-12-28T17:30:00+00:00" }) as OptionChain;
+
+  it("are used like live ones and say when they are from", () => {
+    expect(hasRealPrices(at("saved"))).toBe(true);
+    expect(hasRealPrices(at("synthetic"))).toBe(false);
+    expect(savedPriceNote(at("saved"))).toContain("Last price, Dec 28, 12:30 PM ET");
+    expect(savedPriceNote(at("live"))).toBeNull();
   });
 });

@@ -35,6 +35,7 @@ from app.services.analysis_data import (  # noqa: E402
     get_analysis_data_provider,
 )
 from app.services.position_data import get_position_data_provider  # noqa: E402
+from app.services.screener import clear_chain_cache  # noqa: E402
 from app.services.returns_data import get_returns_provider  # noqa: E402
 from app.services.sector_data import get_sector_provider  # noqa: E402
 from app.services.symbol_data import get_symbol_data_provider  # noqa: E402
@@ -54,6 +55,11 @@ def client() -> TestClient:
 def dev_headers() -> dict[str, str]:
     """Headers that the dev-token fallback accepts (no Supabase required)."""
     return {"Authorization": "Bearer dev:test-user"}
+
+
+@pytest.fixture(autouse=True)
+def _fresh_chain_cache() -> None:
+    clear_chain_cache()
 
 
 @pytest.fixture(autouse=True)
