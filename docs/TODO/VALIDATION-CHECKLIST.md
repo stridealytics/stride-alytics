@@ -162,3 +162,14 @@ uv run ruff check . && uv run black --check .
 - Adding a short put, a call with no long strike, or a leveraged inverse ETF is refused, also with gate enforcement off.
 - In a confirmed downtrend, a conforming SPY call credit spread is accepted; its capital at risk equals (width - credit) x 100 x quantity.
 - The open spread shows net P&L, and alerts at 50% profit, a loss equal to the credit, and 21 days to expiry.
+
+### V23. Expiry before earnings (BR-118, needs live option data)
+- Analyze a stock whose earnings are 30–60 days away: the example trades expire at least 5 days before the report, and an amber line says the expiry moved.
+- Analyze one with earnings under about 26 days away: no trade is shown, and the message names the date to check again.
+- Outside a downtrend, a 7–20 day example may appear with a "Short-term" label; in a downtrend it never does.
+- A stock with an ex-dividend date before expiry shows a warning on sold calls.
+- After the next weekly run, no contract expires within 5 days of the pick's next earnings date.
+- Open an example whose option is thin: the card lists each leg with its numbers, such as "ACME 130P (sold): spread 25% (limit 10%); open interest 180 (minimum 500)".
+- When the usual expiry has nothing liquid, the card shows the nearest expiry that does, and says so.
+- Open the page when the market is closed: no "liquidity" warning for empty bids; the card says the market is closed.
+- A line above the examples names the price source (Yahoo Finance), the delay and the load time.

@@ -72,6 +72,7 @@ SPY against its 200-day average puts the market in one of three modes. The numbe
 - **BR-115**: Size in a downtrend. The maximum loss of one trade is at most half the Base layer risk (0.625% of equity by default), and all open call credit spreads together are at most 5% of equity.
 - **BR-116**: Call credit spread exits: take profit at 50% of the credit, close when the loss equals the credit, close at 21 days to expiry.
 - **BR-117**: Weekly picks and analysis ideas that the block rules out stay visible, with their confidence and strategy, marked watch only with the reason. Entering such a trade is still refused.
+- **BR-118**: Example trades on the Analyze page and the weekly pick's contract expire at least 5 calendar days before the next earnings date, with at least 21 days left (alpha: 28). If no expiry fits, no trade is shown and the message says when to check again. A 7–20 day "Short-term" example is allowed instead, but never in a downtrend. An ex-dividend date before expiry adds a warning on sold calls, and a sold call that is already in the money is not shown. BR-020 still applies at entry.
 
 BR-111, BR-112 and BR-113 have no override: they apply even when gate enforcement is switched off in Settings, and also when the market mode cannot be determined. All other Do-Not-Trade rules still apply in a downtrend; in particular a regime score below 25 (BR-015) still blocks everything, including call credit spreads. Back-dated entries are record-keeping and are not checked. Closing and managing open positions is never blocked.
 

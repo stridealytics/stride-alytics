@@ -8,7 +8,7 @@ on:
 jobs:
   run-option-system:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repo
@@ -35,6 +35,8 @@ jobs:
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           # Free yfinance data (no API key): fetch fresh metrics each run instead of relying on a CSV.
           INGEST_LIVE: "1"
+          # Covers all of S&P 500 + NASDAQ 100; the code default (100) keeps only the first 100 names.
+          INGEST_MAX_TICKERS: "600"
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           GOOGLE_SHEETS_SPREADSHEET_ID: ${{ secrets.GOOGLE_SHEETS_SPREADSHEET_ID }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

@@ -258,7 +258,7 @@ def _recommendations(
     regime_state: str,
     market_mode: str | None,
     symbol: str,
-) -> tuple[list[s.StrategyRecommendation], recommend.Status, str | None]:
+) -> tuple[list[s.StrategyRecommendation], recommend.Status, str | None, list[str]]:
     iv, realized = volatility.current_iv, technicals.realized_vol_30d
     quarter = next(p for p in strength.periods if p.period == "3m")
     mine, spy = quarter.ticker_return_pct, quarter.spy_return_pct
@@ -306,7 +306,7 @@ def _recommendations(
         )
         for position, idea in enumerate(ranking.ideas, start=1)
     ]
-    return ideas, ranking.status, ranking.reason
+    return ideas, ranking.status, ranking.reason, ranking.context if ideas else []
 
 
 def _portfolio(
@@ -483,7 +483,7 @@ async def analyze_ticker(
     technicals = _technicals(bars)
     volatility = _volatility(iv, iv_past)
     strength = _relative_strength(bars, spy, qqq, sector_etf, sector)
-    ideas, ideas_status, ideas_reason = _recommendations(
+    ideas, ideas_status, ideas_reason, ideas_context = _recommendations(
         used_layer,
         technicals,
         volatility,
@@ -509,4 +509,5 @@ async def analyze_ticker(
         recommendations=ideas,
         recommendations_status=ideas_status,
         recommendations_reason=ideas_reason,
+        recommendations_context=ideas_context,
     )

@@ -231,6 +231,17 @@ def test_main_returns_zero_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
     assert alpha_main.main() == 0
 
 
+@pytest.mark.parametrize(("missing", "alerted"), [(2, False), (3, True)])
+def test_partial_option_data_alerts_only_above_the_limit(
+    monkeypatch: pytest.MonkeyPatch, missing: int, alerted: bool
+) -> None:
+    alerts: list[str] = []
+    monkeypatch.setattr(alpha_main, "send_alert", alerts.append)
+    volumes = [None] * missing + [100.0] * (10 - missing)
+    alpha_main._warn_missing_options(pd.DataFrame({"Option Volume": volumes}))
+    assert bool(alerts) is alerted
+
+
 def test_plan_table_never_overwrites_a_value_with_null() -> None:
     existing = [{"ticker": "AAPL", "price": 10.0, "atr": 2.0}]
     inserts, updates = insert_daily.plan_table(

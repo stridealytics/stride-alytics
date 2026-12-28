@@ -34,6 +34,7 @@ _DTE_PREFERRED: dict[str, tuple[int, int]] = {
 }
 # Fallback for unknown layer keys
 DTE_PREFERRED_MIN, DTE_PREFERRED_MAX = 45, 60
+EARNINGS_GAP_DAYS = 5  # the option must expire at least this many days before earnings
 DELTA_MIN, DELTA_MAX = 0.10, 0.18
 SPREAD_MAX_PCT = 10.0  # BR-017
 OPEN_INTEREST_MIN = 500  # BR-018
@@ -135,11 +136,13 @@ def choose(
     strategy: str | None,
     layer: str = "base",
     today: date | None = None,
+    earnings: date | None = None,
 ) -> dict:
     """The contract closest to the middle of the delta range, or blank fields with the reason.
 
     ``layer`` shifts the preferred DTE window: ``"base"`` uses 45–60 days (longer premium),
     ``"growth"`` uses 30–45 days (tighter, faster decay for higher-score names).
+    ``earnings`` caps the expiry: it must fall at least ``EARNINGS_GAP_DAYS`` days before the report.
     """
     side = short_side(strategy)
     if side is None:
@@ -154,6 +157,14 @@ def choose(
         window = [(e, d) for e, d in dated if DTE_MIN <= d <= DTE_MAX]
         if not window:
             return _blank(f"No expiry {DTE_MIN} to {DTE_MAX} days out.")
+        if earnings is not None:
+            latest = (earnings - today).days - EARNINGS_GAP_DAYS
+            window = [(e, d) for e, d in window if d <= latest]
+            if not window:
+                return _blank(
+                    f"Earnings are on {earnings:%b} {earnings.day}, {earnings.year}. No expiry "
+                    f"{DTE_MIN} or more days out ends {EARNINGS_GAP_DAYS} days before them."
+                )
         found = []
         for expiry, days in window:
             chain = source.option_chain(expiry)
@@ -194,5 +205,9 @@ def select_contracts(weekly: pd.DataFrame, today: date | None = None) -> dict[st
         else:
             score = pd.to_numeric(row.get("Option Score"), errors="coerce")
             layer = "base" if pd.notna(score) and score >= 6 else "growth"
-        contracts[ticker] = choose(ticker, float(spot), row.get("Strategy Tag"), layer, today)
+        report = pd.to_datetime(row.get("Next Earnings Date"), errors="coerce")
+        earnings = report.date() if pd.notna(report) else None
+        contracts[ticker] = choose(
+            ticker, float(spot), row.get("Strategy Tag"), layer, today, earnings
+        )
     return contracts

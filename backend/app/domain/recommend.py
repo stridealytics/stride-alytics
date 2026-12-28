@@ -6,9 +6,7 @@ come from the Base/Growth layer profiles (business rules §4.1). Pure functions.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import partial
 from typing import Literal
 
 from app.domain import downtrend as dt
@@ -64,6 +62,11 @@ class Ranking:
     status: Status
     reason: str | None
     ideas: list[Idea] = field(default_factory=list)
+    context: list[str] = field(default_factory=list)  # facts shared by every idea
+
+
+def _fit(score: int) -> str:
+    return "Good fit" if score >= 100 else "Partial fit" if score >= 50 else "Poor fit"
 
 
 def premium_score(ratio: float) -> int:
@@ -120,45 +123,38 @@ def rank(
         if cell["base_availability"] == BLOCKED or layer not in cell["layers"]:
             continue
         availability = cell["base_availability"]
-        factors: list[tuple[str, int, str]] = [
-            ("trend", _TREND_SCORES[strategy][trend], f"Ticker trend is {trend}."),
-            (
-                "regime",
-                _REGIME_SCORES[availability],
-                f"{availability.title()} in a {regime_state} regime: {cell['note']}",
-            ),
+        trend_score = _TREND_SCORES[strategy][trend]
+        factors: list[tuple[str, int]] = [
+            ("trend", trend_score),
+            ("regime", _REGIME_SCORES[availability]),
         ]
-        optional: list[tuple[str, float | None, Callable[[float], int], str]] = [
-            (
-                "premium",
-                premium_ratio,
-                premium_score,
-                "Implied volatility is {:.2f} times recent realized volatility.",
-            ),
-            (
-                "relative_strength",
-                relative_points,
-                partial(relative_strength_score, strategy),
-                "3-month return is {:+.1f} points against SPY.",
-            ),
-        ]
-        factors += [
-            (name, score(value), text.format(value))
-            for name, value, score, text in optional
-            if value is not None
-        ]
-        coverage = sum(WEIGHTS[name] for name, _, _ in factors)
+        rationale = [f"Trend: {_fit(trend_score)}.", f"Regime: {cell['note']}"]
+        if premium_ratio is not None:
+            factors.append(("premium", premium_score(premium_ratio)))
+        if relative_points is not None:
+            rs = relative_strength_score(strategy, relative_points)
+            factors.append(("relative_strength", rs))
+            rationale.append(f"Relative strength: {_fit(rs)}.")
+        coverage = sum(WEIGHTS[name] for name, _ in factors)
         if coverage < MINIMUM_COVERAGE:
             short_of_data = True
             continue
-        rationale = [text for _, _, text in factors]
         if layer == "growth" and (adx is None or adx < STRONG_TREND_ADX):
             rationale.append("The Growth layer expects a strong trend; this one is not confirmed.")
-        total = sum(WEIGHTS[name] * score for name, score, _ in factors)
+        total = sum(WEIGHTS[name] * score for name, score in factors)
         ideas.append(Idea(strategy, round(total / coverage, 1), coverage, availability, rationale))
 
+    # Facts every idea shares are stated once, not repeated on each card.
+    context = [f"Ticker trend is {trend}."]
+    if premium_ratio is not None:
+        context.append(
+            f"Implied volatility is {premium_ratio:.2f} times recent realized volatility."
+        )
+    if relative_points is not None:
+        context.append(f"3-month return is {relative_points:+.1f} points against SPY.")
+
     if ideas:
-        return Ranking("ranked", None, sorted(ideas, key=lambda i: -i.match_score))
+        return Ranking("ranked", None, sorted(ideas, key=lambda i: -i.match_score), context)
     if short_of_data:
         return Ranking(
             "insufficient_data",

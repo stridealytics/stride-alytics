@@ -11,9 +11,16 @@ vi.mock("../api/endpoints", () => ({
   watchlistApi: { list: vi.fn().mockResolvedValue([]) },
   analyticsApi: { chain: vi.fn() },
   picksApi: { list: vi.fn().mockResolvedValue({ success: true, data: [], week_of: null }) },
+  marketApi: { tickers: vi.fn() },
 }));
 
-import { analysisApi, analyticsApi, picksApi } from "../api/endpoints";
+import { analysisApi, analyticsApi, marketApi, picksApi } from "../api/endpoints";
+
+const liveQuote = (price: string, change_percent: string, source: "live" | "fallback" = "live") => ({
+  success: true,
+  source,
+  data: { ACME: { symbol: "ACME", price, change: "0", change_percent } },
+});
 
 const ok: DataStatus = { status: "available", source: "live", as_of: "2026-12-11", missing_fields: [] };
 const gone: DataStatus = { status: "unavailable", source: "unavailable", as_of: null, missing_fields: [] };
@@ -67,6 +74,7 @@ const analysis: TickerAnalysis = {
   ],
   recommendations_status: "ranked",
   recommendations_reason: null,
+  recommendations_context: [],
 };
 
 const open = (route: string) =>
@@ -79,7 +87,40 @@ const open = (route: string) =>
   );
 
 describe("AnalyzePage", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(marketApi.tickers).mockRejectedValue(new Error("no live quote"));
+  });
+
+  it("replaces the header price with the live one, without a warning for a small move", async () => {
+    vi.mocked(analysisApi.get).mockResolvedValue(analysis);
+    vi.mocked(marketApi.tickers).mockResolvedValue(liveQuote("143.10", "1.8") as never);
+    open("/analyze/ACME");
+    expect(await screen.findByText("143.10")).toBeInTheDocument();
+    expect(screen.getByText("+1.80%")).toBeInTheDocument();
+    expect(marketApi.tickers).toHaveBeenCalledWith(["ACME"]);
+    expect(screen.getByText(/^Latest price · .+ ET/)).toBeInTheDocument();
+    expect(screen.queryByText(/since this analysis/)).not.toBeInTheDocument();
+  });
+
+  it("warns when the live price has moved far from the analysis price", async () => {
+    vi.mocked(analysisApi.get).mockResolvedValue(analysis);
+    vi.mocked(marketApi.tickers).mockResolvedValue(liveQuote("148.00", "5.0") as never);
+    open("/analyze/ACME");
+    expect(await screen.findByText(/Price moved \+4\.0% since this analysis/)).toBeInTheDocument();
+    expect(screen.getByText(/do not reflect this move/)).toBeInTheDocument();
+  });
+
+  it("keeps the analysis price when the quote is placeholder data or fails", async () => {
+    vi.mocked(analysisApi.get).mockResolvedValue(analysis);
+    vi.mocked(marketApi.tickers).mockResolvedValue(liveQuote("999.00", "9.9", "fallback") as never);
+    open("/analyze/ACME");
+    expect(await screen.findByText("142.30")).toBeInTheDocument();
+    expect(screen.queryByText("999.00")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^(Latest|Stale) price · /)).not.toBeInTheDocument();
+    expect(screen.getByText(/^as of /)).toBeInTheDocument();
+    expect(screen.queryByText(/since this analysis/)).not.toBeInTheDocument();
+  });
 
   it("shows only the search without a ticker", () => {
     open("/analyze");
@@ -130,7 +171,10 @@ describe("AnalyzePage", () => {
     day.setDate(day.getDate() + 52);
     const expiry = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
     const side = (mid: number, delta: number) => ({ bid: mid - 0.05, ask: mid + 0.05, last: mid, delta, open_interest: 900 });
-    vi.mocked(analysisApi.get).mockResolvedValue(analysis);
+    vi.mocked(analysisApi.get).mockResolvedValue({
+      ...analysis,
+      catalysts: [{ kind: "earnings", event_date: "2099-01-01", label: "Earnings" }],
+    });
     vi.mocked(analyticsApi.chain).mockResolvedValue({
       symbol: "ACME", spot: 142, source: "live", expiry, dte: 52, expiries: [expiry],
       strikes: [
@@ -151,8 +195,36 @@ describe("AnalyzePage", () => {
     expect(analyticsApi.chain).toHaveBeenLastCalledWith("ACME", expiry);
   });
 
+  it("moves the expiry to end before earnings and says so", async () => {
+    const ahead = (n: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    vi.mocked(analysisApi.get).mockResolvedValue({
+      ...analysis,
+      catalysts: [{ kind: "earnings", event_date: ahead(43), label: "Earnings" }],
+    });
+    const side = (mid: number, delta: number) => ({ bid: mid - 0.05, ask: mid + 0.05, last: mid, delta, open_interest: 900 });
+    vi.mocked(analyticsApi.chain).mockResolvedValue({
+      symbol: "ACME", spot: 142, source: "live", expiry: ahead(38), dte: 38, expiries: [ahead(17), ahead(38), ahead(59)],
+      strikes: [
+        { strike: 125, call: null, put: side(0.8, -0.07) },
+        { strike: 130, call: null, put: side(1.8, -0.14) },
+        { strike: 155, call: side(1.7, 0.14), put: null },
+        { strike: 160, call: side(0.7, 0.07), put: null },
+      ],
+    } as never);
+    open("/analyze/ACME");
+    expect(await screen.findByText(/Expiry moved to end 5 days or more before earnings/)).toBeInTheDocument();
+    expect(analyticsApi.chain).toHaveBeenLastCalledWith("ACME", ahead(38));
+  });
+
   it("shows this week's pick for the ticker with its contract", async () => {
-    vi.mocked(analysisApi.get).mockResolvedValue(analysis);
+    vi.mocked(analysisApi.get).mockResolvedValue({
+      ...analysis,
+      catalysts: [{ kind: "earnings", event_date: "2099-01-01", label: "Earnings" }],
+    });
     vi.mocked(picksApi.list).mockResolvedValue({
       success: true,
       week_of: "2026-12-14",
