@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DECIMAL, Date, ForeignKey, String, TIMESTAMP, Text, text
+from sqlalchemy import DECIMAL, JSON, Date, ForeignKey, String, TIMESTAMP, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -53,6 +54,8 @@ class WeeklyPick(Base):
     long_strike: Mapped[float | None] = mapped_column(DECIMAL(10, 2), nullable=True)
     # Migration 020: GICS sector from the weekly_watchlist row (ticker_universe.sector).
     sector: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Migration 022: legs and exits of an iron condor or debit spread; strike stays null then.
+    spread: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     rationale: Mapped[str] = mapped_column(Text, nullable=False)
     confidence: Mapped[float] = mapped_column(DECIMAL(3, 2), nullable=False)
     week_of: Mapped[date] = mapped_column(Date, nullable=False)

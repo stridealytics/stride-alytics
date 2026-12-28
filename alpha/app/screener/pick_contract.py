@@ -13,6 +13,11 @@ estimated.
 A call is only ever offered as a call credit spread (BR-111): a higher call is bought, as close to
 $5 above the short strike as is quoted, and the credit is net of it. Without one the pick is blank.
 
+Iron condors (both short legs in the delta range above, wings about $5 out) and debit spreads (buy
+near delta 0.60, sell near 0.30) are returned in ``contract_spread`` with their legs and exit
+levels. The single-contract fields stay empty for them, so code that only knows those fields shows
+no contract instead of reading a debit spread as something to sell.
+
 Yahoo publishes no delta, so it is computed with Black-Scholes from the contract's implied
 volatility (dividends ignored).
 """
@@ -40,7 +45,13 @@ SPREAD_MAX_PCT = 10.0  # BR-017
 OPEN_INTEREST_MIN = 500  # BR-018
 RISK_FREE_RATE = 0.05
 MIN_IV = 0.01  # Yahoo reports about 0 for a contract with no quote
-SPREAD_WIDTH = 5.0  # dollars between the sold and the bought call
+SPREAD_WIDTH = 5.0  # dollars between a sold option and the one bought to limit its loss
+DEBIT_BUY_DELTA = (0.50, 0.60, 0.70)  # lowest, target, highest
+DEBIT_SELL_DELTA = (0.20, 0.30, 0.40)
+CREDIT_TARGET = 0.5  # credit trades: buy back at half the credit
+CREDIT_STOP = 2.0  # credit trades: buy back at twice the credit
+DEBIT_TARGETS = (0.5, 0.75)  # debit trades: share of the maximum profit
+DEBIT_STOP = 0.5  # debit trades: share of the amount paid that is left at the stop
 
 FIELDS = (
     "contract_expiry",
@@ -49,6 +60,7 @@ FIELDS = (
     "contract_delta",
     "contract_note",
     "contract_long_strike",
+    "contract_spread",
 )
 
 
@@ -68,6 +80,17 @@ def short_side(strategy: str | None) -> str | None:
     return None
 
 
+def debit_side(strategy: str | None) -> str | None:
+    """'call' for a bull call debit spread, 'put' for a bear put debit spread, else None."""
+    match = re.search(r"\b(?:bull (call)|bear (put)) debit\b", (strategy or "").lower())
+    return (match.group(1) or match.group(2)) if match else None
+
+
+def is_condor(strategy: str | None) -> bool:
+    """True when the tag leads with an iron condor ("Bear Call Spread / Iron Condor" does not)."""
+    return (strategy or "").lower().startswith("iron condor")
+
+
 def bs_delta(spot: float, strike: float, days: int, iv: float, side: str) -> float:
     years = days / 365
     d1 = (math.log(spot / strike) + (RISK_FREE_RATE + iv * iv / 2) * years) / (
@@ -81,7 +104,14 @@ def _blank(note: str) -> dict:
     return {**dict.fromkeys(FIELDS), "contract_note": note}
 
 
-def candidates(chain: pd.DataFrame, spot: float, expiry: str, days: int, side: str) -> list[dict]:
+def candidates(
+    chain: pd.DataFrame,
+    spot: float,
+    expiry: str,
+    days: int,
+    side: str,
+    limits: tuple[float, float] = (DELTA_MIN, DELTA_MAX),
+) -> list[dict]:
     """Contracts of one expiry that pass the delta, spread and open-interest limits."""
     found = []
     columns = ["strike", "bid", "ask", "openInterest", "impliedVolatility"]
@@ -95,7 +125,7 @@ def candidates(chain: pd.DataFrame, spot: float, expiry: str, days: int, side: s
         if (ask - bid) / mid * 100 > SPREAD_MAX_PCT or interest < OPEN_INTEREST_MIN:
             continue
         delta = bs_delta(spot, strike, days, iv, side)
-        if DELTA_MIN <= abs(delta) <= DELTA_MAX:
+        if limits[0] <= abs(delta) <= limits[1]:
             found.append(
                 {
                     "contract_expiry": expiry,
@@ -104,30 +134,121 @@ def candidates(chain: pd.DataFrame, spot: float, expiry: str, days: int, side: s
                     "contract_delta": round(float(delta), 4),
                     "contract_note": None,
                     "contract_long_strike": None,
+                    "contract_spread": None,
                 }
             )
     return found
 
 
-def add_long_leg(chain: pd.DataFrame, short: dict) -> dict | None:
-    """``short`` turned into a spread by buying a higher call, or None when none is quoted."""
+def add_long_leg(chain: pd.DataFrame, short: dict, side: str = "call") -> dict | None:
+    """``short`` turned into a spread by buying an option further out (a higher call or a lower put),
+    or None when none is quoted."""
     strike = short["contract_strike"]
+    step = SPREAD_WIDTH if side == "call" else -SPREAD_WIDTH
     numbers = chain[["strike", "bid", "ask"]].apply(pd.to_numeric, errors="coerce").dropna()
-    quoted = numbers[(numbers["strike"] > strike) & (numbers["ask"] >= numbers["bid"])]
-    quoted = quoted[quoted["ask"] > 0]
+    further = numbers["strike"] > strike if side == "call" else numbers["strike"] < strike
+    quoted = numbers[further & (numbers["ask"] >= numbers["bid"]) & (numbers["ask"] > 0)]
     if quoted.empty:
         return None
-    wing = quoted.loc[(quoted["strike"] - strike - SPREAD_WIDTH).abs().idxmin()]
+    wing = quoted.loc[(quoted["strike"] - strike - step).abs().idxmin()]
     credit = round(short["contract_credit"] - float(wing["bid"] + wing["ask"]) / 2, 2)
-    if not 0 < credit < float(wing["strike"]) - strike:
+    if not 0 < credit < abs(float(wing["strike"]) - strike):
         return None
     return {**short, "contract_credit": credit, "contract_long_strike": float(wing["strike"])}
 
 
-IRON_CONDOR_NOTE = (
-    "Alpha doesn't choose contracts for Iron Condors yet. "
-    "It needs both a put spread and a call spread."
-)
+def _leg(action: str, side: str, strike: float, price: float, delta: float | None) -> dict:
+    return {"action": action, "type": side, "strike": strike, "price": price, "delta": delta}
+
+
+def debit_spreads(
+    chain: pd.DataFrame, spot: float, expiry: str, days: int, side: str
+) -> list[dict]:
+    """The best debit spread of one expiry (as a one-item list), or nothing.
+
+    Both legs must pass the liquidity limits. The sold strike is further out than the bought one.
+    """
+    low, target, high = DEBIT_BUY_DELTA
+    bought = candidates(chain, spot, expiry, days, side, (low, high))
+    s_low, s_target, s_high = DEBIT_SELL_DELTA
+    sold = candidates(chain, spot, expiry, days, side, (s_low, s_high))
+    pairs = []
+    for buy in bought:
+        for sell in sold:
+            gap = sell["contract_strike"] - buy["contract_strike"]
+            width = gap if side == "call" else -gap
+            debit = round(buy["contract_credit"] - sell["contract_credit"], 2)
+            if width <= 0 or not 0 < debit < width:
+                continue
+            miss = abs(abs(buy["contract_delta"]) - target)
+            miss += abs(abs(sell["contract_delta"]) - s_target)
+            pairs.append((miss, buy, sell, width, debit))
+    if not pairs:
+        return []
+    miss, buy, sell, width, debit = min(pairs, key=lambda p: p[0])
+    profit = round(width - debit, 2)
+    legs = [
+        _leg(action, side, c["contract_strike"], c["contract_credit"], c["contract_delta"])
+        for action, c in (("Buy", buy), ("Sell", sell))
+    ]
+    return [
+        {
+            "miss": miss,
+            "kind": "bull_call_debit" if side == "call" else "bear_put_debit",
+            "expiry": expiry,
+            "legs": legs,
+            "net": debit,
+            "max_profit": profit,
+            "max_loss": debit,
+            "targets": [round(debit + share * profit, 2) for share in DEBIT_TARGETS],
+            "stop": round(debit * DEBIT_STOP, 2),
+        }
+    ]
+
+
+def condors(
+    puts: pd.DataFrame, calls: pd.DataFrame, spot: float, expiry: str, days: int
+) -> list[dict]:
+    """The best iron condor of one expiry (as a one-item list), or nothing.
+
+    Both sold legs must pass the delta and liquidity limits; each wing only needs a quote, as for
+    a call credit spread.
+    """
+    middle = (DELTA_MIN + DELTA_MAX) / 2
+    legs: list[dict] = []
+    credit = width = miss = 0.0
+    for side, chain in (("put", puts), ("call", calls)):
+        shorts = candidates(chain, spot, expiry, days, side)
+        spreads = [(s, add_long_leg(chain, s, side)) for s in shorts]
+        spreads = [(s, w) for s, w in spreads if w is not None]
+        if not spreads:
+            return []
+        short, spread = min(spreads, key=lambda p: abs(abs(p[0]["contract_delta"]) - middle))
+        strike, wing = short["contract_strike"], spread["contract_long_strike"]
+        wing_price = round(short["contract_credit"] - spread["contract_credit"], 2)
+        legs += [
+            _leg("Sell", side, strike, short["contract_credit"], short["contract_delta"]),
+            _leg("Buy", side, wing, wing_price, None),
+        ]
+        credit += spread["contract_credit"]
+        width = max(width, abs(wing - strike))
+        miss += abs(abs(short["contract_delta"]) - middle)
+    credit = round(credit, 2)
+    if not 0 < credit < width:
+        return []
+    return [
+        {
+            "miss": miss,
+            "kind": "iron_condor",
+            "expiry": expiry,
+            "legs": legs,
+            "net": credit,
+            "max_profit": credit,
+            "max_loss": round(width - credit, 2),
+            "targets": [round(credit * CREDIT_TARGET, 2)],
+            "stop": round(credit * CREDIT_STOP, 2),
+        }
+    ]
 
 
 def choose(
@@ -138,17 +259,17 @@ def choose(
     today: date | None = None,
     earnings: date | None = None,
 ) -> dict:
-    """The contract closest to the middle of the delta range, or blank fields with the reason.
+    """The contract or spread closest to its target deltas, or blank fields with the reason.
 
     ``layer`` shifts the preferred DTE window: ``"base"`` uses 45–60 days (longer premium),
     ``"growth"`` uses 30–45 days (tighter, faster decay for higher-score names).
     ``earnings`` caps the expiry: it must fall at least ``EARNINGS_GAP_DAYS`` days before the report.
     """
-    side = short_side(strategy)
-    if side is None:
-        if "iron condor" in (strategy or "").lower():
-            return _blank(IRON_CONDOR_NOTE)
-        return _blank("This strategy is not a single short put or call.")
+    condor = is_condor(strategy)
+    debit = debit_side(strategy)
+    side = None if condor or debit else short_side(strategy)
+    if not (condor or debit or side):
+        return _blank("This strategy has no contract rules: it gives no clear trade to build.")
     today = today or date.today()
     p_min, p_max = _DTE_PREFERRED.get(layer, (DTE_PREFERRED_MIN, DTE_PREFERRED_MAX))
     try:
@@ -168,6 +289,13 @@ def choose(
         found = []
         for expiry, days in window:
             chain = source.option_chain(expiry)
+            if condor:
+                found += condors(chain.puts, chain.calls, spot, expiry, days)
+                continue
+            if debit:
+                table = chain.puts if debit == "put" else chain.calls
+                found += debit_spreads(table, spot, expiry, days, debit)
+                continue
             table = chain.puts if side == "put" else chain.calls
             passing = candidates(table, spot, expiry, days, side)
             if side == "call":
@@ -177,12 +305,23 @@ def choose(
     except Exception as exc:  # noqa: BLE001 - yfinance is unofficial: leave the pick blank
         print(f"[INFO] no contract for {ticker}: {exc}")
         return _blank("The option chain could not be read.")
+    if not found and (condor or debit):
+        name = "iron condor" if condor else "debit spread"
+        return _blank(
+            f"No {name} met the delta limits, with a spread of {SPREAD_MAX_PCT:g}% or less and "
+            f"open interest of {OPEN_INTEREST_MIN} or more on each main leg."
+        )
     if not found:
         return _blank(
             f"No {side} with delta {DELTA_MIN:.2f} to {DELTA_MAX:.2f}, a spread of "
             f"{SPREAD_MAX_PCT:g}% or less and open interest of {OPEN_INTEREST_MIN} or more."
         )
     days_by_expiry = dict(window)
+    if condor or debit:
+        preferred = [c for c in found if p_min <= days_by_expiry[c["expiry"]] <= p_max]
+        best = min(preferred or found, key=lambda c: c["miss"])
+        spread = {k: v for k, v in best.items() if k != "miss"}
+        return {**dict.fromkeys(FIELDS), "contract_spread": spread}
     preferred = [c for c in found if p_min <= days_by_expiry[c["contract_expiry"]] <= p_max]
     middle = (DELTA_MIN + DELTA_MAX) / 2
     return min(preferred or found, key=lambda c: abs(abs(c["contract_delta"]) - middle))

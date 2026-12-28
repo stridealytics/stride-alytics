@@ -51,6 +51,8 @@ const TOOLS: NavItem[] = [
   { to: "/sizing", label: "Position Sizing", icon: Ruler },
   { to: "/scenarios", label: "Scenarios", icon: Compass },
   { to: "/heat-dashboard", label: "Heat Dashboard", icon: Thermometer },
+  { to: "/recommendation-history", label: "Recommendation History", icon: FileText },
+  { to: "/paper-results", label: "Paper Results", icon: FileText },
   { to: "/signal-log", label: "Signal Log", icon: FileText },
   { to: "/screener", label: "Screener", icon: LineChart },
   { to: "/greeks", label: "Greeks", icon: Calculator },
@@ -105,8 +107,8 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
   const critical = useExitAlerts("critical");
   const needsAck = critical.data?.unacknowledged_critical ?? 0;
 
-  // Collapsed by default (FR-1050). It opens when you land on a tool page so the active link is visible.
-  const [toolsOpen, setToolsOpen] = useState(() => isToolPath(pathname));
+  // Open by default (FR-1050). Landing on a tool page reopens it so the active link is visible.
+  const [toolsOpen, setToolsOpen] = useState(true);
   useEffect(() => {
     // eslint-disable-next-line @eslint-react/set-state-in-effect
     if (isToolPath(pathname)) setToolsOpen(true);

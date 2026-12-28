@@ -108,7 +108,7 @@ uv run ruff check . && uv run black --check .
 - Add a short put near the money or deep in the money: a Critical "assignment alarm" appears, the sidebar badge shows the count, and **Acknowledge** clears the badge and the banner. Reload: it stays acknowledged. Close the trade: the history row shows Resolved.
 - Open a trade for a symbol with no quote (or run with the data provider down): the position shows a "no market data" warning, and the master gate blocks new trades (BR-011 fail-safe).
 - Home shows three cards that agree with Portfolio and Sizing (Portfolio Value = account + realised + unrealised; Options Buying Power = equity - capital at risk) and a 2x2 grid whose "View full screen" links go to the four pages.
-- Sidebar: Tools & Analytics starts collapsed, opens on a tool page, and is keyboard operable.
+- Sidebar: Tools & Analytics starts open, can be collapsed, and is keyboard operable.
 - Disclaimer modal: shown on a new account until "I understand"; it does not return after a reload. Settings failing to load does not block the app.
 - Weekly Picks: empty until the "Generate Weekly Picks" workflow has run; then each pick's "Check gate" matches Home's gate.
 - Tune check: the alert thresholds are constants (see the Phase 3 assumptions); confirm they fit how you trade.

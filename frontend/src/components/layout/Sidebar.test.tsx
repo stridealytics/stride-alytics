@@ -30,24 +30,18 @@ describe("Sidebar", () => {
     }
   });
 
-  it("keeps Tools & Analytics collapsed by default and toggles it", async () => {
+  it("shows Tools & Analytics open by default and lets you collapse it", async () => {
     render();
     const toggle = await screen.findByRole("button", { name: /Tools & Analytics/ });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("link", { name: "Watchlist" })).not.toBeInTheDocument();
-
-    await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: "Watchlist" })).toBeInTheDocument();
 
     await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("link", { name: "Watchlist" })).not.toBeInTheDocument();
-  });
 
-  it("opens the tools group when you are on a tool page", async () => {
-    render("/sizing");
-    expect(await screen.findByRole("button", { name: /Tools & Analytics/ })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("link", { name: "Position Sizing" })).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.getByRole("link", { name: "Watchlist" })).toBeInTheDocument();
   });
 
   it("badges Exit Alerts with the number of unacknowledged critical alerts", async () => {

@@ -326,3 +326,18 @@ def test_spread_exits() -> None:
     assert "stop_loss" not in _alert_codes(1.9)
     assert _alert_codes(1.0, days=21)["time_exit"] == "warning"
     assert "time_exit" not in _alert_codes(1.0, days=22)
+
+
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [
+        ("iron_condor", "Needs Stock to Hold Up"),
+        ("bull_call_debit", "Needs Stock to Hold Up"),
+        ("bear_put_debit", "Debit Spread Not Allowed"),
+    ],
+)
+def test_stored_spreads_are_blocked_while_the_market_is_down(kind: str, label: str) -> None:
+    pick = _pick(side="stock", strike=None, long_strike=None, spread={"kind": kind})
+    assert block_reason("normal", pick, TODAY) is None
+    assert block_reason("downtrend", pick, TODAY)
+    assert label in [tag["label"] for tag in block_tags("downtrend", pick, TODAY)]

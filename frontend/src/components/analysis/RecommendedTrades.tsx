@@ -4,6 +4,7 @@ import { useOptionChain, usePicks } from "../../hooks/queries";
 import type { OptionChain, StrategySetup, TickerAnalysis, WeeklyPick } from "../../types";
 import { buildIdeaTrade, fmtUsd, nearbyExpiries, planExpiry, priceSourceNote, splitStrategies } from "../../utils";
 import { PickLegs } from "../PickLegs";
+import { SpreadSummary } from "../SpreadSummary";
 import { WatchOnlyNotice } from "../WatchOnlyNotice";
 import { Spinner } from "../ui/Spinner";
 
@@ -118,9 +119,16 @@ function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
       <p className="text-xs text-slate-600">
         {hasContract(pick)
           ? `Sell the ${pick.strike} ${pick.side} expiring ${longDate(new Date(`${pick.expiry}T00:00:00`))} for ${fmtUsd(pick.entry_price)} per share`
-          : `No contract chosen. ${pick.contract_note ?? ""}`}
+          : pick.spread
+            ? "Spread chosen"
+            : `No contract chosen. ${pick.contract_note ?? ""}`}
         {` · Week of ${longDate(new Date(`${pick.week_of}T00:00:00`))}`}
       </p>
+      {pick.spread && (
+        <div className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+          <SpreadSummary spread={pick.spread} />
+        </div>
+      )}
       {hasContract(pick) &&
         splitStrategies(pick.rationale).parts.map(
           ({ name, slug }) =>

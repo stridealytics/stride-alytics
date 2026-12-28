@@ -71,6 +71,20 @@ export interface AckRecord {
   resolved_at: string | null;
 }
 
+/** An iron condor or debit spread chosen for a pick; amounts are per share. */
+export interface PickSpread {
+  kind: "iron_condor" | "bull_call_debit" | "bear_put_debit";
+  expiry: string;
+  legs: { action: "Sell" | "Buy"; type: "put" | "call"; strike: number; price: number; delta: number | null }[];
+  /** Credit received for a condor, cost paid for a debit spread. */
+  net: number;
+  max_profit: number;
+  max_loss: number;
+  /** Price of the whole spread to take profit at; a debit spread has two. */
+  targets: number[];
+  stop: number;
+}
+
 export interface WeeklyPick {
   id: string;
   symbol: string;
@@ -95,6 +109,8 @@ export interface WeeklyPick {
   delta?: number | null;
   /** Why no contract could be chosen. */
   contract_note?: string | null;
+  /** Set instead of strike for an iron condor or debit spread. */
+  spread?: PickSpread | null;
   rationale: string;
   confidence: number;
   week_of: string;

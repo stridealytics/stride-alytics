@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { Badge, Button, Card, PageHeader } from "../components/ui";
 import { GateResultPanel } from "../components/gate";
+import { SpreadSummary } from "../components/SpreadSummary";
 import { WatchOnlyNotice } from "../components/WatchOnlyNotice";
 import { useGateCheck, usePicks } from "../hooks/queries";
 import type { WeeklyPick } from "../types";
@@ -27,7 +28,9 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
   const contract = option && pick.strike !== null;
   const blocked = pick.blocked_reason;
   const exits = pick.target_price !== null && pick.stop_loss !== null;
-  const days = daysUntil(pick.expiry);
+  const spread = pick.spread;
+  const expiry = spread?.expiry ?? pick.expiry;
+  const days = daysUntil(expiry);
   const note = !option
     ? "Target and stop are not set for share picks."
     : `${pick.contract_note ?? "No contract was chosen for this pick."} The gate cannot verify the spread or open interest without one.`;
@@ -38,7 +41,7 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
       bodyClassName="flex flex-1 flex-col"
       title={
         <span>
-          {`${pick.symbol} ${pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}${pick.long_strike ? `/${pick.long_strike}` : ""}`}
+          {`${pick.symbol} ${spread ? "SPREAD" : pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}${pick.long_strike ? `/${pick.long_strike}` : ""}`}
           {pick.underlying_price != null && (
             <span className="ml-3 text-sm font-normal text-gray-500">
               <span className="text-amber-600 font-medium">${pick.underlying_price}</span>
@@ -59,7 +62,7 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
             </Link>
           )}
           {pick.sector && <span className="ml-1 text-gray-500">· {pick.sector}</span>}
-          {pick.expiry && ` · Expires ${pick.expiry}${days ? ` (${days} days)` : ""}`}
+          {expiry && ` · Expires ${expiry}${days ? ` (${days} days)` : ""}`}
         </span>
       }
       actions={<Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>}
@@ -96,7 +99,13 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           </div>
         ))}
       </dl>
-      <dl className="mt-3 grid grid-cols-4 gap-2 text-sm">
+      {spread && (
+        <div className="mt-3">
+          <SpreadSummary spread={spread} />
+          <p className="mt-2 text-xs text-gray-500">The gate check does not cover this structure yet.</p>
+        </div>
+      )}
+      <dl className={spread ? "hidden" : "mt-3 grid grid-cols-4 gap-2 text-sm"}>
         <div>
           <dt className="text-xs text-gray-500">{contract ? "Credit" : exits ? "Entry" : "Share price"}</dt>
           <dd className="font-medium">{pick.entry_price}</dd>
@@ -120,7 +129,7 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           </>
         )}
       </dl>
-      {!blocked && (
+      {!blocked && !spread && (
         <div className="mt-3 flex justify-end">
           <Button
             size="sm"
@@ -156,9 +165,9 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
         </p>
       )}
       {/* Notices sit at the bottom, level across the cards of a row. */}
-      {(blocked || !exits) && (
+      {(blocked || (!exits && !spread)) && (
         <div className="mt-auto space-y-2 pt-3">
-          {!exits && <p className="text-xs text-gray-500">{note}</p>}
+          {!exits && !spread && <p className="text-xs text-gray-500">{note}</p>}
           {blocked && <WatchOnlyNotice reason={blocked} tags={pick.blocked_tags} />}
         </div>
       )}

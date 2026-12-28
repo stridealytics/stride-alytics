@@ -1,4 +1,5 @@
 import { PickLegs } from "../components/PickLegs";
+import { SpreadSummary } from "../components/SpreadSummary";
 import { WatchOnlyNotice } from "../components/WatchOnlyNotice";
 import { Card } from "../components/ui";
 import { ErrorState } from "../components/ui/ErrorState";
@@ -36,7 +37,9 @@ function PickTrade({ slug, pick }: { slug: string; pick: WeeklyPick }) {
       title={`Your pick — ${pick.symbol}${price != null ? ` @ ${fmtUsd(price)}` : ""}`}
       subtitle={hasContract ? `Expires ${pick.expiry}` : undefined}
     >
-      {!hasContract ? (
+      {pick.spread ? (
+        <SpreadSummary spread={pick.spread} />
+      ) : !hasContract ? (
         <p className="text-sm text-gray-600">
           No contract was chosen for this pick, so there are no trade values. {pick.contract_note}
         </p>

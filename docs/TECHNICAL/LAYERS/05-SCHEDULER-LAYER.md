@@ -176,6 +176,10 @@ jobs:
         run: python scheduler/scripts/send_picks_email.py
 ```
 
+### Paper Tracking
+
+Workflow: `.github/workflows/paper-tracking.yml`, Mon-Fri 17:30 UTC (BR-121). `paper_track.py` closes open paper trades that hit an exit, then opens one for each contract on last week's final watchlist. It also saves daily share closes for the Recommendation History page. It needs migration 023. Set the repository variable `PAPER_FEE_PER_CONTRACT` to the broker's fee (default 0.65).
+
 ### Health Check
 
 ```yaml

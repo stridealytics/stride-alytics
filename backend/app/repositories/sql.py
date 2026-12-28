@@ -900,11 +900,115 @@ class Repo:
             "underlying_price": _num(row.underlying_price),
             "delta": _num(row.delta),
             "contract_note": note,
+            "spread": row.spread,
             "rationale": rationale,
             "confidence": _num(row.confidence),
             "week_of": row.week_of.isoformat(),
             "generated_at": _iso(row.generated_at),
         }
+
+    # ---- paper tracking (BR-121)
+
+    async def list_paper_trades(self) -> list[dict[str, Any]]:
+        rows = (await self.s.scalars(select(m.PaperTrade))).all()
+        return [
+            {
+                "strategy": r.strategy,
+                "variant": r.variant,
+                "published": r.published,
+                "status": r.status,
+                "closed_on": r.closed_on.isoformat() if r.closed_on else None,
+                "realized_pnl": _num(r.realized_pnl),
+                "max_loss": _num(r.max_loss),
+            }
+            for r in rows
+        ]
+
+    async def history_inputs(self, limit: int) -> tuple[
+        list[dict[str, Any]],
+        list[dict[str, Any]],
+        dict[str, dict[str, Any]],
+        list[dict[str, Any]],
+    ]:
+        """``(picks, trades, latest mark by trade id, share closes)`` for the history rows."""
+        pick_rows = (
+            await self.s.scalars(
+                select(m.WeeklyPick)
+                .order_by(m.WeeklyPick.week_of.desc(), m.WeeklyPick.confidence.desc())
+                .limit(limit)
+            )
+        ).all()
+        picks = []
+        for row in pick_rows:
+            pick = self._pick_dict(row)
+            pick["strategy"] = (pick["rationale"] or "").split(";")[0]
+            picks.append(pick)
+        trades = [
+            {
+                "id": str(r.id),
+                "week_of": r.week_of.isoformat(),
+                "symbol": r.symbol,
+                "strategy": r.strategy,
+                "variant": r.variant,
+                "published": r.published,
+                "expiry": r.expiry.isoformat(),
+                "legs": r.legs,
+                "opened_on": r.opened_on.isoformat(),
+                "underlying_price": _num(r.underlying_price),
+                "fee": _num(r.fee),
+                "open_cash": _num(r.open_cash),
+                "max_loss": _num(r.max_loss),
+                "status": r.status,
+                "closed_on": r.closed_on.isoformat() if r.closed_on else None,
+                "exit_reason": r.exit_reason,
+                "realized_pnl": _num(r.realized_pnl),
+            }
+            for r in (await self.s.scalars(select(m.PaperTrade))).all()
+        ]
+        latest = (
+            select(m.PaperMark.trade_id, func.max(m.PaperMark.as_of).label("as_of"))
+            .group_by(m.PaperMark.trade_id)
+            .subquery()
+        )
+        mark_rows = await self.s.scalars(
+            select(m.PaperMark).join(
+                latest,
+                (m.PaperMark.trade_id == latest.c.trade_id) & (m.PaperMark.as_of == latest.c.as_of),
+            )
+        )
+        marks = {str(r.trade_id): {"close_cash": _num(r.close_cash)} for r in mark_rows.all()}
+
+        # Only the closes the rows use: each symbol's newest, expiry days and split days.
+        symbols = {p["symbol"] for p in picks} | {t["symbol"] for t in trades}
+        expiries = {date.fromisoformat(str(t["expiry"])) for t in trades}
+        newest = (
+            select(m.StockClose.symbol, func.max(m.StockClose.as_of).label("as_of"))
+            .group_by(m.StockClose.symbol)
+            .subquery()
+        )
+        close_rows = await self.s.scalars(
+            select(m.StockClose)
+            .outerjoin(
+                newest,
+                (m.StockClose.symbol == newest.c.symbol) & (m.StockClose.as_of == newest.c.as_of),
+            )
+            .where(
+                m.StockClose.symbol.in_(symbols),
+                newest.c.symbol.is_not(None)
+                | m.StockClose.as_of.in_(expiries)
+                | m.StockClose.split_ratio.is_not(None),
+            )
+        )
+        closes = [
+            {
+                "symbol": r.symbol,
+                "as_of": r.as_of.isoformat(),
+                "close": _num(r.close),
+                "split_ratio": _num(r.split_ratio),
+            }
+            for r in close_rows.all()
+        ]
+        return picks, trades, marks, closes
 
     # ---- saved scenarios (FR-530)
 

@@ -131,8 +131,8 @@ def test_no_contract_leaves_fields_blank_with_a_reason(monkeypatch):
     monkeypatch.setattr(pc.yf, "Ticker", Ticker)
     got = pc.choose("AAA", 100, "Short Put / Bull Put Spread")
     assert got["contract_strike"] is None and "No expiry" in got["contract_note"]
-    assert "not a single short" in pc.choose("AAA", 100, "Directional Spread")["contract_note"]
-    assert pc.choose("AAA", 100, "Iron Condor")["contract_note"] == pc.IRON_CONDOR_NOTE
+    assert "no contract rules" in pc.choose("AAA", 100, "Directional Spread")["contract_note"]
+    assert pc.choose("AAA", 100, "Straddle")["contract_spread"] is None
 
 
 def test_a_call_is_only_offered_as_a_spread():
@@ -144,3 +144,63 @@ def test_a_call_is_only_offered_as_a_spread():
     assert (spread["contract_long_strike"], spread["contract_credit"]) == (110.0, 1.0)
     # No higher call quoted: no pick, never a naked call.
     assert pc.add_long_leg(chain.head(1), short) is None
+
+
+def _quotes(rows):
+    """Rows of (strike, mid, delta); the implied volatility is irrelevant once delta is faked."""
+    return pd.DataFrame(
+        [
+            {
+                "strike": k,
+                "bid": m - 0.02,
+                "ask": m + 0.02,
+                "openInterest": 900,
+                "impliedVolatility": d,
+            }
+            for k, m, d in rows
+        ]
+    )
+
+
+def test_a_debit_spread_buys_near_60_delta_and_sells_near_30(monkeypatch):
+    monkeypatch.setattr(pc, "bs_delta", lambda spot, strike, days, iv, side: iv)
+    chain = _quotes([(95, 8.0, 0.6), (105, 3.0, 0.3), (115, 1.0, 0.12)])
+    (spread,) = pc.debit_spreads(chain, 100, "2027-02-19", 50, "call")
+    assert [(leg["action"], leg["strike"]) for leg in spread["legs"]] == [
+        ("Buy", 95),
+        ("Sell", 105),
+    ]
+    assert (spread["net"], spread["max_profit"], spread["max_loss"]) == (5.0, 5.0, 5.0)
+    assert spread["targets"] == [7.5, 8.75]
+    assert spread["stop"] == 2.5
+
+
+def test_an_iron_condor_has_four_legs_and_adds_both_credits(monkeypatch):
+    monkeypatch.setattr(pc, "bs_delta", lambda spot, strike, days, iv, side: iv)
+    puts = _quotes([(85, 0.4, 0.05), (90, 1.2, 0.14)])
+    calls = _quotes([(110, 1.1, 0.14), (115, 0.3, 0.05)])
+    (condor,) = pc.condors(puts, calls, 100, "2027-02-19", 50)
+    assert [(leg["action"], leg["strike"]) for leg in condor["legs"]] == [
+        ("Sell", 90),
+        ("Buy", 85),
+        ("Sell", 110),
+        ("Buy", 115),
+    ]
+    assert condor["net"] == 1.6
+    assert condor["max_loss"] == 3.4
+    assert condor["targets"] == [0.8]
+    assert condor["stop"] == 3.2
+
+
+def test_no_condor_when_one_side_has_nothing(monkeypatch):
+    monkeypatch.setattr(pc, "bs_delta", lambda spot, strike, days, iv, side: iv)
+    calls = _quotes([(110, 1.1, 0.14), (115, 0.3, 0.05)])
+    assert pc.condors(_quotes([(90, 1.2, 0.5)]), calls, 100, "2027-02-19", 50) == []
+
+
+def test_tags_that_build_spreads():
+    assert pc.debit_side("Bull Call Debit Spread / Call Calendar") == "call"
+    assert pc.debit_side("Bear Put Debit Spread / Put Calendar") == "put"
+    assert pc.debit_side("Bear Call Spread") is None
+    assert pc.is_condor("Iron Condor / Butterfly")
+    assert not pc.is_condor("Bear Call Spread / Iron Condor")
