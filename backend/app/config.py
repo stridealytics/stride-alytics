@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     # --- Pipeline triggers ---
     # Fine-grained GitHub token with Actions read+write for stridealytics/stride-alytics.
     GITHUB_DISPATCH_TOKEN: str | None = None
+    GITHUB_DISPATCH_REF: str = "develop"  # the branch the triggered workflows run from
 
     # --- App ---
     # Defaults to production so dev-only shortcuts (dev auth tokens) are off

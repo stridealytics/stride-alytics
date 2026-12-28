@@ -88,12 +88,22 @@ export function DashboardPage() {
                   {d.picks.top.map((p) => (
                     <div key={p.id} className="flex items-center justify-between gap-1 min-w-0">
                       <span className="min-w-0 truncate">
-                        <strong>{p.symbol}</strong> {p.side.toUpperCase()}
+                        {p.company_name ? (
+                          <strong>{p.symbol}</strong>
+                        ) : (
+                          <Link to={`/analyze/${p.symbol}`} className="font-bold text-indigo-600 hover:underline">
+                            {p.symbol}
+                          </Link>
+                        )}{" "}
+                        {p.side.toUpperCase()}
                         {p.strike ? ` ${p.strike}` : ""}
                         {p.company_name && (
-                          <span className="block truncate text-xs text-gray-500">
+                          <Link
+                            to={`/analyze/${p.symbol}`}
+                            className="block truncate text-xs text-indigo-600 hover:underline"
+                          >
                             {p.company_name}
-                          </span>
+                          </Link>
                         )}
                       </span>
                       <span className="flex shrink-0 items-center gap-1">

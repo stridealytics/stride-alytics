@@ -36,3 +36,6 @@ services:
         value: "false"
       - key: SLACK_WEBHOOK
         sync: false
+      # Lets Settings start the data jobs: a fine-grained GitHub token, Actions read and write.
+      - key: GITHUB_DISPATCH_TOKEN
+        sync: false

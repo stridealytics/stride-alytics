@@ -55,7 +55,8 @@ describe("Home hub", () => {
     expect(await screen.findByText(/1 critical alert\(s\) need acknowledgement/)).toBeInTheDocument();
     expect(screen.getAllByText(/assignment alarm/).length).toBeGreaterThan(0);
     expect(screen.getByText("82%")).toBeInTheDocument(); // pick confidence
-    expect(screen.getByText("NVDA")).toBeInTheDocument();
+    // Like Weekly Picks, the ticker (or the company name) opens its analysis.
+    expect(screen.getByRole("link", { name: "NVDA" })).toHaveAttribute("href", "/analyze/NVDA");
     expect(screen.getByText("MSFT")).toBeInTheDocument(); // a holding
     expect(screen.getByText(/Base \/ Growth split/)).toHaveTextContent("60 / 40");
     expect(screen.queryByText(/Growth layer is locked/)).not.toBeInTheDocument();
