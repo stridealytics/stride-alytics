@@ -285,10 +285,26 @@ def save_contracts(contracts: dict[str, dict], day: str | None = None) -> None:
     """
     day = day or today_str()
     client = get_supabase_client()
-    for ticker, fields in contracts.items():
+    spread_column = True
+
+    def write(ticker: str, fields: dict) -> None:
         client.table("weekly_watchlist").update(fields).eq("ticker", ticker).like(
             "date", f"{day}%"
         ).execute()
+
+    for ticker, fields in contracts.items():
+        rest = {k: v for k, v in fields.items() if k != "contract_spread"}
+        if not spread_column:
+            write(ticker, rest)
+            continue
+        try:
+            write(ticker, fields)
+        except Exception as exc:  # noqa: BLE001 - migration 022 may not be applied yet
+            if "contract_spread" not in str(exc):
+                raise
+            print("[WARNING] Spreads not stored: apply migration 022.")
+            spread_column = False
+            write(ticker, rest)
 
 
 def insert_daily_metrics(df: pd.DataFrame) -> None:

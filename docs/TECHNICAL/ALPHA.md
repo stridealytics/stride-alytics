@@ -96,6 +96,7 @@ alpha/
 - **Incomplete live fetch:** if more than `INGEST_MAX_FAIL_PCT` (default 20) percent of tickers fail in yfinance, the live fetch is treated as failed: an alert is sent and the run falls back to stored data.
 - **Universe size:** `INGEST_MAX_TICKERS` defaults to 100; the daily workflow sets 600 to cover the S&P 500 and NASDAQ-100.
 - **Partial option data:** if more than 20 percent of live-fetched tickers have no option volume, an alert is sent and the run continues.
+- **Iron condors and debit spreads (BR-119, BR-120):** stored whole in `weekly_watchlist.contract_spread` and `weekly_picks.spread` (migration 022); the strike columns stay empty.
 - **Empty index list:** if the S&P 500 or NASDAQ-100 scrape returns nothing, a warning and alert are sent. The stored universe is also capped at `INGEST_MAX_TICKERS` when ingesting, so a partial scrape cannot grow it past the limit.
 - **Unknown earnings date:** tickers scoring 6+ that are left off the weekly watchlist for this reason are counted in the log.
 - **Delete guard in the database** (`database/migrations/014_alpha_delete_guard.sql`): `ticker_universe` and `alpha_state` accept no DELETE or TRUNCATE; the four daily tables refuse TRUNCATE and any single DELETE that removes 25+ rows and more than half the table. A failed weekly prune or dedupe because of this is intentional; to proceed on purpose, run in the SQL editor `SET LOCAL alpha.allow_bulk_delete = 'on';` inside a transaction.

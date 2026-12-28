@@ -300,3 +300,13 @@ def test_a_call_pick_is_never_published_without_its_bought_leg():
     old = {k: v for k, v in row.items() if k != "contract_long_strike"}
     assert "strike" not in gp.contract_fields(old, "call")
     assert gp.contract_fields(old, "put")["strike"] == 105.0
+
+
+def test_a_spread_is_published_whole_with_no_strike():
+    import generate_picks as gp
+
+    spread = {"kind": "bull_call_debit", "net": 4.0}
+    row = {"price": 100, "contract_note": None, "contract_strike": None, "contract_spread": spread}
+    fields = gp.contract_fields(row, "call")
+    assert fields["spread"] == spread
+    assert "strike" not in fields

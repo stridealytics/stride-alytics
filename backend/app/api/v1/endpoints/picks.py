@@ -27,6 +27,12 @@ def block_reason(mode: str | None, pick: dict[str, Any], today: date) -> str | N
     if mode == dt.CAUTION:
         return "The market is below its 200-day average, so no new trades can be opened yet."
     side, symbol = pick["side"], pick["symbol"]
+    spread = pick.get("spread")
+    if spread:
+        # A condor holds a put spread and a call debit spread gains on a rise: both are bullish.
+        if spread["kind"] != "bear_put_debit":
+            return "This trade needs the stock to hold up or rise, which is not allowed now."
+        return "During this downtrend, only call credit spreads can be opened."
     candidate = dt.Candidate(
         symbol=symbol,
         trade_type=side,
@@ -63,6 +69,7 @@ TAG_RULES = {
     "(BR-111)",
     "strangle": "This strategy sells a call without buying a higher one, so your loss has no "
     "limit if the price jumps. (BR-111)",
+    "debit": "During a downtrend, only call credit spreads can be opened. (BR-114)",
     "symbol": f"During a downtrend, new trades are limited to {_ALLOWED}. (BR-114)",
     "contract": "During a downtrend, only call credit spreads are allowed, and this pick has no "
     "option contract. (BR-114)",
@@ -88,6 +95,11 @@ def block_tags(mode: str | None, pick: dict[str, Any], today: date) -> list[dict
     if mode == dt.CAUTION:
         return [*tags, _tag("Waiting for Recovery", "waiting")]
     side = pick["side"]
+    spread = pick.get("spread")
+    if spread:
+        if spread["kind"] != "bear_put_debit":
+            return [*tags, _tag("Needs Stock to Hold Up", "put", banned=True)]
+        return [*tags, _tag("Debit Spread Not Allowed", "debit")]
     if side == "put":
         tags.append(_tag("Needs Stock to Hold Up", "put", banned=True))
     elif side == "call" and pick["long_strike"] is None:

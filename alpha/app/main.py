@@ -208,7 +208,10 @@ def _add_contracts(weekly: pd.DataFrame) -> None:
     """Choose each pick's contract. Failures are warnings; the day's data is already written."""
     try:
         contracts = select_contracts(weekly)
-        chosen = sum(c["contract_strike"] is not None for c in contracts.values())
+        chosen = sum(
+            c["contract_strike"] is not None or c.get("contract_spread") is not None
+            for c in contracts.values()
+        )
         print(f"Chose a contract for {chosen} of {len(contracts)} watchlist ticker(s).")
         if not dry_run():
             save_contracts(contracts)

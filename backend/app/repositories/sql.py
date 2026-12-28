@@ -900,6 +900,7 @@ class Repo:
             "underlying_price": _num(row.underlying_price),
             "delta": _num(row.delta),
             "contract_note": note,
+            "spread": row.spread,
             "rationale": rationale,
             "confidence": _num(row.confidence),
             "week_of": row.week_of.isoformat(),

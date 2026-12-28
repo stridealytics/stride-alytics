@@ -74,6 +74,10 @@ SPY against its 200-day average puts the market in one of three modes. The numbe
 - **BR-117**: Weekly picks and analysis ideas that the block rules out stay visible, with their confidence and strategy, marked watch only with the reason. Entering such a trade is still refused.
 - **BR-118**: Example trades on the Analyze page and the weekly pick's contract expire at least 5 calendar days before the next earnings date, with at least 21 days left (alpha: 28). If no expiry fits, no trade is shown and the message says when to check again. A 7–20 day "Short-term" example is allowed instead, but never in a downtrend. An ex-dividend date before expiry adds a warning on sold calls, and a sold call that is already in the money is not shown. BR-020 still applies at entry.
 
+- **BR-119**: Weekly pick iron condor (tags that start "Iron Condor"): both sold legs at delta 0.10–0.18 with a wing about $5 further out, one expiry. Take profit at 50% of the credit, stop at a loss equal to the credit, close at 21 days to expiry. Treated as bullish for BR-113, because it holds a put spread.
+- **BR-120**: Weekly pick debit spread (bull call or bear put debit tags): buy near delta 0.60 (0.50–0.70), sell near 0.30 (0.20–0.40). Two profit targets, +50% and +75% of the maximum profit; stop when half the cost is lost; close at 21 days to expiry. Calendar spreads are not chosen.
+- BR-017, BR-018 and BR-118 apply to the main legs of BR-119 and BR-120 (wings need only a quote). These picks are not yet covered by the gate check or the trade log.
+
 BR-111, BR-112 and BR-113 have no override: they apply even when gate enforcement is switched off in Settings, and also when the market mode cannot be determined. All other Do-Not-Trade rules still apply in a downtrend; in particular a regime score below 25 (BR-015) still blocks everything, including call credit spreads. Back-dated entries are record-keeping and are not checked. Closing and managing open positions is never blocked.
 
 ## 6. Market Regime Rules

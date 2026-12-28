@@ -132,6 +132,10 @@ def contract_fields(row: dict, side: str) -> dict:
     has_long_leg = "contract_long_strike" in row
     if has_long_leg:
         fields["long_strike"] = None
+    # Iron condors and debit spreads travel whole in ``spread`` (migration 022); the single-contract
+    # columns stay empty for them.
+    if "contract_spread" in row:
+        fields["spread"] = row.get("contract_spread")
     strike, credit = _number(row.get("contract_strike")), _number(row.get("contract_credit"))
     if side == "stock" or strike is None or not credit or not row.get("contract_expiry"):
         return fields
@@ -182,7 +186,7 @@ def build_picks(
     ]
     usable.sort(
         key=lambda r: (
-            _number(r.get("contract_strike")) is not None,
+            _number(r.get("contract_strike")) is not None or r.get("contract_spread") is not None,
             thin_reason(liq(r)) is None,
             _number(r.get("option_score")) or 0,
             _number(r.get("iv_rank_1y")) or 0,
@@ -325,6 +329,7 @@ CONTRACT_COLUMNS = (
     "underlying_price",
     "contract_note",
     "long_strike",
+    "spread",
 )
 
 
@@ -344,12 +349,19 @@ def backfill_contracts(client: httpx.Client, week_of: str, picks: list[dict]) ->
     empty = without_contract(client, week_of)
     updated = 0
     for pick in picks:
-        if pick["symbol"] not in empty or pick.get("strike") is None:
+        spread = pick.get("spread")
+        if pick["symbol"] not in empty or (pick.get("strike") is None and not spread):
             continue
         resp = client.patch(
             f"{SUPABASE_URL}/rest/v1/weekly_picks",
             headers={**_headers(), "Content-Type": "application/json"},
-            params={"symbol": f"eq.{pick['symbol']}", "week_of": f"eq.{week_of}", "strike": "is.null"},
+            params={
+                "symbol": f"eq.{pick['symbol']}",
+                "week_of": f"eq.{week_of}",
+                "strike": "is.null",
+                # A published spread is never replaced, like a published strike.
+                **({"spread": "is.null"} if spread else {}),
+            },
             # long_strike is sent only when the pick has it (migration 021 applied).
             json={k: pick.get(k) for k in CONTRACT_COLUMNS if k in pick},
         )
