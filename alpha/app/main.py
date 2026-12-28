@@ -35,6 +35,8 @@ from app.sheets.push_to_sheets import push_to_sheet
 # Warn when the CSV fallback is older than this many days (its values would be
 # stamped with today's date even though they are old).
 MAX_CSV_AGE_DAYS = int(os.getenv("MAX_CSV_AGE_DAYS", "3"))
+# Alert when more than this percent of live-fetched tickers came back without option data.
+MAX_MISSING_OPTIONS_PCT = 20
 
 CSV_COLUMNS = [
     "Ticker",
@@ -136,6 +138,20 @@ def _load_data(allow_sample: bool) -> tuple[str, pd.DataFrame]:
     )
 
 
+def _warn_missing_options(df: pd.DataFrame) -> None:
+    """Alert when Yahoo gave prices but no option data for many tickers (e.g. partial throttling).
+
+    The run goes on: the rows are real, but their liquidity is unknown.
+    """
+    missing = int(df["Option Volume"].isna().sum())
+    missing_pct = missing / len(df) * 100
+    if missing_pct <= MAX_MISSING_OPTIONS_PCT:
+        return
+    msg = f"{missing} of {len(df)} tickers ({missing_pct:.0f}%) have no option data."
+    print(f"[WARNING] {msg}")
+    send_alert(f"Alpha: {msg}")
+
+
 def _after_load(df: pd.DataFrame) -> None:
     """Bookkeeping after a successful write: fill each ticker's sector once, then protect the
     data. Failures here are warnings; the data itself is already written."""
@@ -224,6 +240,8 @@ def run_system(allow_sample: bool | None = None) -> None:
             f"Yahoo returned no option data for any of {len(df)} tickers; nothing was written. "
             "Re-run the workflow later."
         )
+    if source == "live":
+        _warn_missing_options(df)
 
     # 2. Score options
     print("\nScoring options...")
