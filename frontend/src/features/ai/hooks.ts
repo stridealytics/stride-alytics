@@ -19,3 +19,12 @@ export const useAiReviewTopPicks = () => {
     onSuccess: () => client.invalidateQueries({ queryKey: KEY }),
   });
 };
+
+/** Reviews one ticker only. */
+export const useAiReviewPick = (symbol: string) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => aiApi.reviewPick(symbol),
+    onSuccess: () => client.invalidateQueries({ queryKey: KEY }),
+  });
+};

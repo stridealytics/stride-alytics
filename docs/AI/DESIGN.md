@@ -24,7 +24,7 @@ flowchart LR
 
     sources["Yahoo: prices, financials, headlines"]
     model["Gemini free tier"]
-    ui["AI view panel on Weekly Picks"]
+    ui["AI review panel on Weekly Picks"]
 
     picks -- "read only" --> facts
     sources --> facts
@@ -56,8 +56,8 @@ sequenceDiagram
     Job->>AI: The reviews, to compare
     Job->>DB: Save the comparison
 
-    Note over User,DB: On demand, 3 times a day at most
-    User->>Page: Review top 10 now
+    Note over User,DB: On demand, up to 30 ticker reviews a day
+    User->>Page: Review Top 10 Now
     Page->>API: POST /api/v1/ai/top-picks
     API-->>Page: 202 accepted
     API->>AI: Same steps, in the background
@@ -105,7 +105,7 @@ exception to the group-by-layer convention; the layers stay as separate files in
 
 **Rule:** `ai` may read from the rest of the app; nothing else may import it. The exceptions are the
 lines that plug it in: the route (`api/v1/router.py`), the table (`models/__init__.py`), the panel
-(`PicksPage.tsx`) and the weekly script.
+and per-ticker view (`PicksPage.tsx`, `AnalyzePage.tsx`) and the weekly script.
 
 **To remove it:** delete the two folders, those lines, the weekly step and script, the `GEMINI_API_KEY`
 entries and the pruning rule, then run `025_ai_reviews_down.sql`.
@@ -131,7 +131,8 @@ output, verdict and error. Rows older than 365 days are pruned.
 | Method and path | Does |
 |---|---|
 | `GET /api/v1/ai/top-picks` | Latest review of this week's picks, progress, and picks not yet reviewed |
-| `POST /api/v1/ai/top-picks` | Starts a review: `202`; `503` without a key; `409` if running or no picks; `429` over 3 a day |
+| `POST /api/v1/ai/top-picks` | Starts a review: `202`; `503` without a key; `409` if running or no picks; `429` over 30 ticker reviews a day |
+| `POST /api/v1/ai/top-picks/{symbol}` | Reviews one of the top ten, without a new comparison: same errors, `404` if not in the ten |
 
 ## Setup
 

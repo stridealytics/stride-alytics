@@ -16,7 +16,7 @@ sequenceDiagram
     Job->>AI: The reviews, to compare
     Job->>DB: Save the comparison
 
-    Note over User,DB: On demand, 3 times a day at most
+    Note over User,DB: On demand, up to 30 ticker reviews a day
     User->>Page: Review top 10 now
     Page->>API: POST /api/v1/ai/top-picks
     API-->>Page: 202 accepted

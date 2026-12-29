@@ -389,10 +389,59 @@ def backfill_contracts(client: httpx.Client, week_of: str, picks: list[dict]) ->
     return updated
 
 
+def refresh_notes(client: httpx.Client) -> int:
+    """Show today's reason on this week's picks that have no contract. Returns rows updated.
+
+    Only ``contract_note`` changes: no contract is added and nothing is reordered.
+    """
+    resp = client.get(
+        f"{SUPABASE_URL}/rest/v1/weekly_picks",
+        headers=_headers(),
+        params={"select": "week_of", "order": "week_of.desc", "limit": 1},
+    )
+    resp.raise_for_status()
+    newest = resp.json()
+    if not newest:
+        return 0
+    week_of = newest[0]["week_of"]
+    resp = client.get(
+        f"{SUPABASE_URL}/rest/v1/weekly_picks",
+        headers=_headers(),
+        params={
+            "select": "symbol,contract_note",
+            "week_of": f"eq.{week_of}",
+            "strike": "is.null",
+            "spread": "is.null",
+        },
+    )
+    resp.raise_for_status()
+    shown = {str(r["symbol"]).upper(): r.get("contract_note") for r in resp.json()}
+    _, rows = fetch_latest_watchlist(client)
+    updated = 0
+    for row in rows:
+        symbol, note = str(row.get("ticker")).upper(), row.get("contract_note")
+        if symbol not in shown or not note or note == shown[symbol]:
+            continue
+        resp = client.patch(
+            f"{SUPABASE_URL}/rest/v1/weekly_picks",
+            headers={**_headers(), "Content-Type": "application/json"},
+            params={"symbol": f"eq.{symbol}", "week_of": f"eq.{week_of}", "strike": "is.null"},
+            json={"contract_note": note},
+        )
+        resp.raise_for_status()
+        updated += 1
+    return updated
+
+
 def main() -> None:
     if not SUPABASE_URL or not SUPABASE_KEY:
         print("✗ SUPABASE_URL and SUPABASE_KEY must be set")
         sys.exit(1)
+
+    if "--notes-only" in sys.argv[1:]:
+        with httpx.Client(timeout=15) as client:
+            print(f"✓ Updated the reason on {refresh_notes(client)} picks without a contract")
+        return
 
     now = datetime.now(timezone.utc)
     today = now.date()

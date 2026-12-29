@@ -107,7 +107,7 @@ describe("NewTradeCard", () => {
     });
     renderWithClient(<NewTradeCard portfolioId="p1" />);
 
-    await user.click(screen.getByRole("button", { name: "Check gate" }));
+    await user.click(screen.getByRole("button", { name: "Check Gate" }));
 
     await waitFor(() =>
       expect(gateApi.check).toHaveBeenCalledWith(

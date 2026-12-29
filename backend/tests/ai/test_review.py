@@ -28,6 +28,7 @@ class FakeLLM:
 
     def __init__(self, fail: tuple[str, ...] = ()) -> None:
         self.fail = fail
+        self.fail_once: set[str] = set()
         self.prompts: list[str] = []
 
     def complete_json(self, system: str, prompt: str) -> dict:
@@ -36,6 +37,10 @@ class FakeLLM:
             return COMPARISON
         if any(f'"symbol": "{s}"' in prompt for s in self.fail):
             raise LLMError("The AI request failed (429).")
+        for symbol in list(self.fail_once):
+            if f'"symbol": "{symbol}"' in prompt:
+                self.fail_once.remove(symbol)
+                raise LLMError("The AI request failed (503).")
         return OPINION
 
 
@@ -156,17 +161,65 @@ def test_one_failure_is_recorded_and_the_rest_continue(client, dev_headers, llm)
     assert body["unreviewed"] == ["AAPL"]
 
 
+def test_a_failed_pick_is_retried_after_the_others(client, dev_headers, llm):
+    llm.fail_once = {"AAPL"}
+    _add_picks("AAPL", "MSFT")
+    client.post("/api/v1/ai/top-picks", headers=dev_headers)
+    body = client.get("/api/v1/ai/top-picks", headers=dev_headers).json()["data"]
+    assert [r["symbol"] for r in body["reviews"]] == ["AAPL", "MSFT"]  # rank order is kept
+    assert body["unreviewed"] == [] and body["comparison"]
+    asked = ["AAPL" if '"symbol": "AAPL"' in p else "MSFT" for p in llm.prompts[:3]]
+    assert asked == ["AAPL", "MSFT", "AAPL"]
+
+
+def test_the_next_run_reviews_only_what_is_missing(client, dev_headers, llm):
+    llm.fail = ("AAPL",)
+    _add_picks("AAPL", "MSFT", "NVDA")
+    client.post("/api/v1/ai/top-picks", headers=dev_headers)
+
+    llm.fail = ()
+    llm.prompts.clear()
+    started = client.post("/api/v1/ai/top-picks", headers=dev_headers).json()["data"]
+    assert started["total"] == 1
+    assert len(llm.prompts) == 2  # AAPL and the comparison
+
+    body = client.get("/api/v1/ai/top-picks", headers=dev_headers).json()["data"]
+    assert [(r["symbol"], r["verdict"]) for r in body["reviews"]] == [
+        ("AAPL", "caution"),
+        ("MSFT", "caution"),
+        ("NVDA", "caution"),
+    ]
+    compared = llm.prompts[-1]
+    assert compared.index('"AAPL"') < compared.index('"MSFT"') < compared.index('"NVDA"')
+
+
+def test_one_ticker_can_be_reviewed_alone(client, dev_headers, llm):
+    llm.fail = ("AAPL",)
+    _add_picks("AAPL", "MSFT")
+    client.post("/api/v1/ai/top-picks", headers=dev_headers)
+
+    llm.fail = ()
+    llm.prompts.clear()
+    started = client.post("/api/v1/ai/top-picks/aapl", headers=dev_headers)
+    assert started.status_code == 202, started.text
+    assert len(llm.prompts) == 1  # that ticker only, no comparison
+    body = client.get("/api/v1/ai/top-picks", headers=dev_headers).json()["data"]
+    assert body["unreviewed"] == []
+    assert client.post("/api/v1/ai/top-picks/ZZZZ", headers=dev_headers).status_code == 404
+
+
 def test_daily_limit(client, dev_headers, llm):
-    _add_picks("AAPL")
-    for _ in range(endpoint.MANUAL_RUNS_PER_DAY):
+    _add_picks(*[f"T{i:02d}" for i in range(10)])
+    for _ in range(3):
         assert client.post("/api/v1/ai/top-picks", headers=dev_headers).status_code == 202
     assert client.post("/api/v1/ai/top-picks", headers=dev_headers).status_code == 429
+    assert client.post("/api/v1/ai/top-picks/T00", headers=dev_headers).status_code == 429
 
     async def total() -> int:
         async with database.get_session() as session:
             return await session.scalar(select(func.count()).select_from(AiReview))
 
-    assert _run(total()) == endpoint.MANUAL_RUNS_PER_DAY
+    assert _run(total()) == endpoint.MANUAL_REVIEWS_PER_DAY + 3  # and three comparisons
 
 
 def test_off_without_a_key(client, dev_headers, monkeypatch):

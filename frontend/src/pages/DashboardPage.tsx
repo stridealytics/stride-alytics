@@ -77,8 +77,14 @@ export function DashboardPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Card
-              title="Top Weekly Picks"
-              subtitle={d.picks.week_of ? `Week of ${d.picks.week_of}` : undefined}
+              title={
+                <>
+                  Top Weekly Picks
+                  {d.picks.week_of && (
+                    <span className="ml-2 text-sm font-normal text-gray-500">Week of {d.picks.week_of}</span>
+                  )}
+                </>
+              }
               actions={<FullScreenLink to="/picks" />}
             >
               {d.picks.top.length === 0 ? (

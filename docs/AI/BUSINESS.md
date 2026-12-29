@@ -47,8 +47,8 @@ These tests catch accidental coupling, not a deliberate edit of both code and te
 - **FR-1300**: Review each of the top 10 weekly picks separately, using financials, technicals, valuation, events and headlines fetched by the app.
 - **FR-1310**: Each review gives a verdict (support, caution, avoid), bull and bear case, risks and missing data.
 - **FR-1320**: Compare the reviewed picks: strongest, weakest and shared risks.
-- **FR-1330**: Run the review automatically each week and on demand (at most 3 a day).
-- **FR-1340**: Show AI output apart from the picks, closed until opened. The pick order does not change.
+- **FR-1330**: Run the review automatically each week and on demand (at most 30 ticker reviews a day).
+- **FR-1340**: Show AI output in its own section at the top of Weekly Picks, collapsed until expanded. The pick order does not change. A ticker's own AI review also shows on its pick card and, below the market gate, on its Analyze page, where the headlines stay visible inside the AI review and the analysis expands on request.
 - **FR-1350**: Review a single ticker from the Analyze page.
 - **FR-1360**: Summarise news and suggest a news flag that only the user can set.
 - **FR-1370**: Compare verdicts with paper-trade results.

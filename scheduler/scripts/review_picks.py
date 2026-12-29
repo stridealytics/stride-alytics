@@ -8,7 +8,6 @@ retries what failed.
 
 import os
 import sys
-import time
 import uuid
 
 import httpx
@@ -106,13 +105,13 @@ def run(store, llm, data, research, pause: float = PAUSE_SECONDS) -> int:
     todo = [p for p in picks if p["symbol"] not in done]
     this_run = {"run_id": str(uuid.uuid4()), "source": "auto", "week_of": week}
     rows = []
-    for position, pick in enumerate(todo):
-        if position:
-            time.sleep(pause)
-        row = ai_review.review_pick(pick, this_run, llm, data, research)
+    for row in ai_review.review_each(todo, this_run, llm, data, research, pause):
         store.add(row)
         rows.append(row)
-        print(f"[INFO] {pick['symbol']}: {row['verdict'] or row['error']}")
+        print(f"[INFO] {row['symbol']}: {row['verdict'] or row['error']}")
+    # Retried picks arrive last; the comparison reads them in rank order.
+    order = [p["symbol"] for p in picks]
+    rows.sort(key=lambda r: order.index(r["symbol"]))
     # Compared only when the whole top ten was reviewed together.
     comparison = None if done else ai_review.compare(rows, this_run, llm)
     if comparison:
