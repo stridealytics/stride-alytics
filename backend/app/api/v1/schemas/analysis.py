@@ -158,6 +158,34 @@ class StrategyRecommendation(BaseModel):
     setup: StrategySetup
 
 
+class ValuationAnalysis(BaseModel):
+    """Information only; not used by any trade rule. Ratios are null when the base is not positive."""
+
+    status: Literal["undervalued", "fairly_valued", "overvalued", "not_available"]
+    intrinsic_value: float | None
+    gap_pct: float | None
+    pe: float | None
+    peg: float | None
+    pb: float | None
+    ps: float | None
+    sector_pe: float | None
+    sector_etf: str | None
+    eps_ttm: float | None
+    growth_rate: float | None
+    growth_used: float | None
+    growth_basis: Literal["long_term", "next_year"] | None
+    aaa_yield: float
+    aaa_yield_is_default: bool
+    is_relatively_cheap: bool
+    is_relatively_expensive: bool
+    method: Literal["graham", "price_to_book"]
+    roe_pct: float | None
+    analyst_target: float | None
+    analyst_target_gap_pct: float | None
+    analyst_count: int | None
+    data: DataStatus
+
+
 class TickerAnalysis(BaseModel):
     symbol: str
     company_name: str | None
@@ -168,6 +196,7 @@ class TickerAnalysis(BaseModel):
     technicals: TechnicalAnalysis
     volatility: VolatilityAnalysis
     relative_strength: RelativeStrength
+    valuation: ValuationAnalysis | None = None  # companies only
     portfolio_correlation: PortfolioCorrelation
     catalysts: list[Catalyst]
     catalysts_data: DataStatus

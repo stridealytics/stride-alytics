@@ -8,7 +8,7 @@ import {
   RegimeCard,
   RelativeStrengthCard,
   StrategyCard,
-  TechnicalsCard,
+  TechnicalsCard, ValuationCard,
 } from "../components/analysis/AnalysisCards";
 import { RecommendedTrades } from "../components/analysis/RecommendedTrades";
 import { TickerSearch } from "../components/search/TickerSearch";
@@ -165,6 +165,7 @@ export function AnalyzePage() {
           <div className="grid gap-3 lg:grid-cols-2">
             <div className="space-y-3">
               <TechnicalsCard a={query.data} />
+              <ValuationCard a={query.data} />
               <RelativeStrengthCard a={query.data} />
               <PortfolioCard a={query.data} />
             </div>

@@ -12,6 +12,7 @@ import {
   savedPriceNote,
   splitStrategies,
 } from "../../utils";
+import { overallScore, tradeScore } from "../../utils/rankTrades";
 import { PickLegs } from "../PickLegs";
 import { SpreadSummary } from "../SpreadSummary";
 import { WatchOnlyNotice } from "../WatchOnlyNotice";
@@ -35,10 +36,10 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
   const pick = usePicks().data?.data.find((p) => p.symbol === a.symbol);
   const picked = pick ? splitStrategies(pick.rationale).parts.map((p) => p.slug) : [];
   const inPick = (name: string) => picked.includes(SLUGS[name]);
-  // Strategies already shown with the pick's contract are not repeated; other pick strategies lead.
-  const names = [...ranked, ...Object.keys(SLUGS).filter((name) => !ranked.includes(name))]
-    .filter((name) => !(pick && hasContract(pick) && inPick(name)))
-    .sort((x, y) => Number(inPick(y)) - Number(inPick(x)));
+  // Strategies already shown with the pick's contract are not repeated.
+  const names = [...ranked, ...Object.keys(SLUGS).filter((name) => !ranked.includes(name))].filter(
+    (name) => !(pick && hasContract(pick) && inPick(name)),
+  );
   // The first request lists the expiries; the second loads the one inside the layer's window.
   const listing = useOptionChain(setup ? a.symbol : "");
   const earningsDate = a.catalysts.find((c) => c.kind === "earnings")?.event_date;
@@ -60,6 +61,15 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
     ? nearbyExpiries(listing.data?.expiries ?? [], expiry, setup?.target_dte_max ?? 0, earningsDate)
     : [];
 
+  // Nothing liquid at the usual expiry: look at the nearest others before giving up.
+  const delta = { min: setup?.target_delta_min ?? 0, max: setup?.target_delta_max ?? 0 };
+  const usualTrades = names.map((name) =>
+    hasRealPrices(chain.data) ? buildIdeaTrade(name, chain.data, delta) : null,
+  );
+  const needMore = hasRealPrices(chain.data) && usualTrades.some((t) => !t || !t.liquid);
+  const first = useOptionChain(needMore && !plan?.shortTerm && alternates[0] ? a.symbol : "", alternates[0]);
+  const second = useOptionChain(needMore && !plan?.shortTerm && alternates[1] ? a.symbol : "", alternates[1]);
+
   const loading = !!setup && (listing.isLoading || chain.isLoading);
   let message: string | null = null;
   if (!setup) message = a.recommendations_reason ?? "No strategy is recommended right now.";
@@ -68,6 +78,13 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
   else if (!hasRealPrices(listing.data)) message = "Live option prices are not available right now.";
   else if (!expiry) message = plan?.note ?? `No expiry is listed ${setup.target_dte_min}–${setup.target_dte_max} days out.`;
   else if (!hasRealPrices(chain.data)) message = "Live option prices are not available right now.";
+
+  const cards = chain.data
+    ? names.map((name, i) => buildCard(a, name, chain.data!, usualTrades[i], [first.data, second.data], delta))
+    : [];
+  // Best first; cards with no score keep their order at the end.
+  cards.sort((x, y) => (y.overall ?? -1) - (x.overall ?? -1));
+  const scored = cards.filter((c) => c.overall !== null).length;
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm tabular-nums shadow-sm">
@@ -93,21 +110,28 @@ export function RecommendedTrades({ a }: { a: TickerAnalysis }) {
           <p className="mb-2 text-xs text-slate-500">{priceSourceNote(chain.dataUpdatedAt)}</p>
         )}
         <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))]">
-          {names.map((name) => (
+          {cards.map((card, i) => (
             <IdeaTrade
-              key={name}
+              key={card.name}
               a={a}
-              name={name}
-              ranked={ranked.includes(name)}
-              inPick={inPick(name)}
+              card={card}
+              position={card.overall === null ? null : `#${i + 1} of ${scored}`}
+              ranked={ranked.includes(card.name)}
+              inPick={inPick(card.name)}
               setup={setup!}
-              chain={chain.data}
+              usualChain={chain.data!}
               pricedAt={chain.dataUpdatedAt}
               shortTerm={plan?.shortTerm ?? false}
-              alternates={plan?.shortTerm ? [] : alternates}
             />
           ))}
         </div>
+        {scored > 0 && (
+          <p className="mt-2 text-xs text-slate-500">
+            Rank compares fit, not the chance of profit. Overall is 60% conditions (trend, market, option premium,
+            strength against SPY, momentum, company financials) and 40% this trade (credit against max loss,
+            liquidity, breakeven distance, support and resistance).
+          </p>
+        )}
         </>
       )}
       {((!message && chain.data) || (pick && hasContract(pick))) && (
@@ -171,37 +195,73 @@ function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
   );
 }
 
-function IdeaTrade({ a, name, ranked, inPick, setup, chain: usualChain, pricedAt, shortTerm, alternates }: {
-  inPick: boolean;
-  a: TickerAnalysis;
+interface Card {
   name: string;
-  ranked: boolean;
-  setup: StrategySetup;
   chain: OptionChain;
-  pricedAt: number;
-  shortTerm: boolean;
-  alternates: string[];
-}) {
-  const { target_delta_min: min, target_delta_max: max } = setup;
-  const usualTrade = buildIdeaTrade(name, usualChain, { min, max });
-  // Nothing liquid at the usual expiry: look at the nearest others before giving up. The requests
-  // are shared by the cards, and are only made once a card needs them.
-  const needMore = !usualTrade || !usualTrade.liquid;
-  const first = useOptionChain(needMore && alternates[0] ? a.symbol : "", alternates[0]);
-  const second = useOptionChain(needMore && alternates[1] ? a.symbol : "", alternates[1]);
-  const better = [first.data, second.data].find(
-    (c) => hasRealPrices(c) && buildIdeaTrade(name, c, { min, max })?.liquid,
-  );
+  trade: ReturnType<typeof buildIdeaTrade>;
+  usedAnother: boolean;
+  exDividend: string | undefined;
+  dividendInside: boolean;
+  assignmentLikely: boolean;
+  /** Null when the strategy is not ranked or has no trade to show. */
+  conditions: number | null;
+  tradeFit: number | null;
+  overall: number | null;
+}
+
+/** The trade one card shows, with its scores. */
+function buildCard(
+  a: TickerAnalysis,
+  name: string,
+  usualChain: OptionChain,
+  usualTrade: ReturnType<typeof buildIdeaTrade>,
+  others: (OptionChain | undefined)[],
+  delta: { min: number; max: number },
+): Card {
+  const better =
+    usualTrade && usualTrade.liquid
+      ? undefined
+      : others.find((c) => hasRealPrices(c) && buildIdeaTrade(name, c, delta)?.liquid);
   const chain = better ?? usualChain;
-  const trade = better ? buildIdeaTrade(name, better, { min, max }) : usualTrade;
-  const usedAnother = !!better;
-  const problems = trade?.checks.filter((c) => c.issues.length > 0) ?? [];
-  const earnings = a.catalysts.find((c) => c.kind === "earnings")?.event_date;
+  const trade = better ? buildIdeaTrade(name, better, delta) : usualTrade;
   const exDividend = a.catalysts.find((c) => c.kind === "ex_dividend")?.event_date;
   // A sold call can be assigned early around the ex-dividend date, when it is in the money.
   const soldCalls = trade?.legs.filter((l) => l.action === "Sell" && l.type === "call") ?? [];
   const dividendInside = !!exDividend && exDividend <= chain.expiry && soldCalls.length > 0;
   const assignmentLikely = dividendInside && soldCalls.some((l) => l.strike < chain.spot);
+  const conditions = a.recommendations.find((i) => i.strategy === name)?.match_score ?? null;
+  const tradeFit =
+    trade && !assignmentLikely
+      ? tradeScore(trade, {
+          spot: chain.spot,
+          dte: chain.dte,
+          realizedVol: a.technicals.realized_vol_30d,
+          support: a.technicals.support,
+          resistance: a.technicals.resistance,
+        })
+      : null;
+  const overall = conditions === null || tradeFit === null ? null : overallScore(conditions, tradeFit);
+  return {
+    name, chain, trade, usedAnother: !!better, exDividend, dividendInside, assignmentLikely,
+    conditions, tradeFit, overall,
+  };
+}
+
+function IdeaTrade({ a, card, position, ranked, inPick, setup, usualChain, pricedAt, shortTerm }: {
+  inPick: boolean;
+  a: TickerAnalysis;
+  card: Card;
+  position: string | null;
+  ranked: boolean;
+  setup: StrategySetup;
+  usualChain: OptionChain;
+  pricedAt: number;
+  shortTerm: boolean;
+}) {
+  const { name, chain, trade, usedAnother, exDividend, dividendInside, assignmentLikely } = card;
+  const { target_delta_min: min, target_delta_max: max } = setup;
+  const problems = trade?.checks.filter((c) => c.issues.length > 0) ?? [];
+  const earnings = a.catalysts.find((c) => c.kind === "earnings")?.event_date;
 
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
@@ -215,6 +275,17 @@ function IdeaTrade({ a, name, ranked, inPick, setup, chain: usualChain, pricedAt
           </span>
         )}
       </p>
+      {position && (
+        <p className="text-xs">
+          <span className="mr-2 rounded bg-indigo-100 px-1.5 py-0.5 font-medium text-indigo-800">{position}</span>
+          {a.gate.entry_status !== "paused" && (
+            <span className="text-slate-500">
+              Overall {Math.round(card.overall!)}/100 · conditions {Math.round(card.conditions!)} · trade{" "}
+              {Math.round(card.tradeFit!)}
+            </span>
+          )}
+        </p>
+      )}
       {inPick && <p className="text-xs font-medium text-indigo-700">In this week's pick.</p>}
       {!ranked && <p className="text-xs text-slate-500">Not ranked for this ticker.</p>}
       <p className="text-xs text-slate-500">

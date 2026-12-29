@@ -31,6 +31,7 @@ from app.services.analysis_data import (  # noqa: E402
     AtmIv,
     Bars,
     EventDates,
+    Growth,
     Profile,
     get_analysis_data_provider,
 )
@@ -301,11 +302,23 @@ class FakeAnalysisData:
             ex_dividend=date.today() + timedelta(days=20),
         )
         self.iv: AtmIv | None = AtmIv(0.30, 30)
+        self.growth_estimate: Growth | None = Growth(10.0, "next_year")
+        self.sector_average_pe: float | None = 25.0
+        self.bond_yield: float | None = 4.4
         self.calls: list[tuple[str, str]] = []
 
     def atm_iv(self, symbol: str, price: float) -> AtmIv | None:
         self.calls.append(("iv", symbol))
         return self.iv
+
+    def growth(self, symbol: str) -> Growth | None:
+        return self.growth_estimate
+
+    def sector_pe(self, etf: str) -> float | None:
+        return self.sector_average_pe
+
+    def aaa_yield(self) -> float | None:
+        return self.bond_yield
 
     def history(self, symbol: str) -> Bars | None:
         self.calls.append(("history", symbol))

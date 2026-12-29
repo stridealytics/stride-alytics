@@ -488,3 +488,93 @@ export function RegimeCard({ a }: { a: TickerAnalysis }) {
     </section>
   );
 }
+
+const VALUATION_LABELS = {
+  undervalued: { text: "Undervalued", tone: "bg-green-100 text-green-800" },
+  fairly_valued: { text: "Fairly valued", tone: "bg-blue-100 text-blue-800" },
+  overvalued: { text: "Overvalued", tone: "bg-red-100 text-red-800" },
+  not_available: { text: "No fair value", tone: "bg-slate-100 text-slate-500" },
+} as const;
+
+/** Colour of a bank's price-to-book number, matching the badge. */
+const PB_COLORS = {
+  undervalued: "text-green-700",
+  fairly_valued: "text-blue-700",
+  overvalued: "text-red-600",
+  not_available: "",
+} as const;
+
+export function ValuationCard({ a }: { a: TickerAnalysis }) {
+  const v = a.valuation;
+  if (!v) return null;
+  const label = VALUATION_LABELS[v.status];
+  const byBook = v.method === "price_to_book";
+  const rows: [string, string, string?][] = [
+    ["P/E", num(v.pe)],
+    [`Sector P/E${v.sector_etf ? ` (${v.sector_etf})` : ""}`, num(v.sector_pe)],
+    ["PEG", num(v.peg)],
+    ["P/B", num(v.pb), byBook ? PB_COLORS[v.status] : undefined],
+    ["P/S", num(v.ps)],
+    ["EPS (12 months)", v.eps_ttm === null ? DASH : fmtUsd(v.eps_ttm)],
+    ["Return on equity", v.roe_pct === null ? DASH : `${v.roe_pct.toFixed(1)}%`],
+  ];
+  const loss = v.eps_ttm !== null && v.eps_ttm <= 0;
+  return (
+    <Section
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          {TITLES.ANALYSIS.VALUATION}
+          <span className={classNames("rounded px-1.5 py-0.5 text-xs font-medium", label.tone)}>{label.text}</span>
+        </span>
+      }
+      data={v.data}
+    >
+      {loss && <p className="text-slate-600">The company lost money over the last 12 months.</p>}
+      {/* Our measure beside the analysts', so a disagreement is seen at once. */}
+      <dl className="mt-2 grid grid-cols-2 gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+          <dt className="text-xs text-slate-500">{byBook ? "Price to book" : "Fair value"}</dt>
+          <dd className={classNames("font-semibold", byBook && PB_COLORS[v.status])}>
+            {byBook ? num(v.pb) : v.intrinsic_value === null ? DASH : fmtUsd(v.intrinsic_value)}
+          </dd>
+          {!byBook && v.gap_pct !== null && <dd className="font-bold"><ColoredPct v={v.gap_pct} /></dd>}
+          <dd className="w-full text-xs text-slate-500">
+            {byBook ? "Cheap under 1, expensive over 2" : "Formula estimate, compared with the price"}
+          </dd>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+          <dt className="text-xs text-slate-500">Analyst target</dt>
+          <dd className="font-semibold">{v.analyst_target === null ? DASH : fmtUsd(v.analyst_target)}</dd>
+          {v.analyst_target_gap_pct !== null && <dd className="font-bold"><ColoredPct v={v.analyst_target_gap_pct} /></dd>}
+          <dd className="w-full text-xs text-slate-500">
+            {v.analyst_count !== null ? `${v.analyst_count} analysts · ` : ""}12-month target
+          </dd>
+        </div>
+      </dl>
+      {(v.is_relatively_cheap || v.is_relatively_expensive) && (
+        <p className={classNames("mt-1 text-xs font-medium", v.is_relatively_cheap ? "text-green-700" : "text-red-600")}>
+          Relatively {v.is_relatively_cheap ? "cheap" : "expensive"} on {loss ? "price to sales" : "PEG and sector P/E"}.
+        </p>
+      )}
+      <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-0.5">
+        {rows.map(([name, value, color]) => (
+          <div key={name} className="flex justify-between border-b border-slate-100 py-0.5">
+            <span className="text-slate-900">{name}</span>
+            <span className={color}>{value}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-slate-500">
+        {byBook ? "Banks and insurers are judged on price to book, because growth formulas overstate them. " : ""}
+        {!byBook && (v.growth_rate === null
+          ? "No analyst growth estimate. "
+          : `EPS growth used ${v.growth_used}% (analyst ${
+              v.growth_basis === "long_term" ? "long-term" : "next-year"
+            } estimate ${v.growth_rate.toFixed(1)}%${v.growth_used !== v.growth_rate ? ", cut back" : ""}). `)}
+        {!byBook &&
+          `AAA bond yield ${v.aaa_yield.toFixed(2)}%${v.aaa_yield_is_default ? " (default, live yield unavailable)" : ""}. Fair value is a rough Graham formula that runs high for fast growers. `}
+        Information only: it does not change the strategy ranking.
+      </p>
+    </Section>
+  );
+}

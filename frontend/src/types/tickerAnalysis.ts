@@ -82,6 +82,35 @@ export interface RelativeReturn {
   sector_return_pct: number | null;
 }
 
+/** Information only; no trade rule uses it. */
+export interface ValuationAnalysis {
+  status: "undervalued" | "fairly_valued" | "overvalued" | "not_available";
+  intrinsic_value: number | null;
+  gap_pct: number | null;
+  pe: number | null;
+  peg: number | null;
+  pb: number | null;
+  ps: number | null;
+  sector_pe: number | null;
+  sector_etf: string | null;
+  eps_ttm: number | null;
+  /** Whole number: 12.5 = 12.5%. */
+  growth_rate: number | null;
+  growth_used: number | null;
+  growth_basis: "long_term" | "next_year" | null;
+  aaa_yield: number;
+  aaa_yield_is_default: boolean;
+  is_relatively_cheap: boolean;
+  is_relatively_expensive: boolean;
+  /** Banks and insurers are judged on price to book, with no fair value. */
+  method: "graham" | "price_to_book";
+  roe_pct: number | null;
+  analyst_target: number | null;
+  analyst_target_gap_pct: number | null;
+  analyst_count: number | null;
+  data: DataStatus;
+}
+
 export interface CorrelationItem {
   held_symbol: string;
   correlation: number | null;
@@ -151,6 +180,8 @@ export interface TickerAnalysis {
   technicals: TechnicalAnalysis;
   volatility: VolatilityAnalysis;
   relative_strength: { periods: RelativeReturn[]; data: DataStatus };
+  /** Companies only. */
+  valuation?: ValuationAnalysis | null;
   portfolio_correlation: PortfolioCorrelation;
   catalysts: Catalyst[];
   catalysts_data: DataStatus;

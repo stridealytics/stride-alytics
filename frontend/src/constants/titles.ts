@@ -1,6 +1,7 @@
 export const TITLES = {
   ANALYSIS: {
     TECHNICALS: "Technicals",
+    VALUATION: "Valuation",
     RELATIVE_STRENGTH: "Relative Strength",
     UPCOMING_DATES: "Upcoming Dates",
     YOUR_PORTFOLIO: "Your Portfolio",

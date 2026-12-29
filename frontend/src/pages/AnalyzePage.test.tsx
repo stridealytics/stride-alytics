@@ -48,6 +48,12 @@ const analysis: TickerAnalysis = {
     iv_rank: null, iv_percentile: null, iv_history_days: 3, iv_history_needed: 200, data: ok,
   },
   relative_strength: { periods: [], data: gone },
+  valuation: {
+    status: "undervalued", intrinsic_value: 180.5, gap_pct: 26.8, pe: 14.2, peg: 0.9, pb: 2.1, ps: 3.4,
+    sector_pe: 22.5, sector_etf: "XLK", eps_ttm: 10, growth_rate: 31, growth_used: 25, growth_basis: "next_year",
+    aaa_yield: 4.4, aaa_yield_is_default: true, is_relatively_cheap: true, is_relatively_expensive: false, method: "graham",
+    roe_pct: 18.2, analyst_target: 165, analyst_target_gap_pct: 16, analyst_count: 24, data: ok,
+  },
   portfolio_correlation: {
     existing_exposure: { open_trades: 1, capital_at_risk: 4200, equity_pct: 4.3, bands: ["B"] },
     threshold: 0.85,
@@ -137,6 +143,11 @@ describe("AnalyzePage", () => {
     expect(screen.getByText(/You already hold ACME/)).toBeInTheDocument();
     expect(screen.getByText("Blocked")).toBeInTheDocument();
     expect(screen.getByText("Unavailable right now.")).toBeInTheDocument();
+    expect(screen.getByText("Undervalued")).toBeInTheDocument();
+    expect(screen.getByText("Analyst target")).toBeInTheDocument();
+    expect(screen.getByText("$165.00")).toBeInTheDocument();
+    expect(screen.getByText("Relatively cheap on PEG and sector P/E.")).toBeInTheDocument();
+    expect(screen.getByText(/next-year estimate 31\.0%, cut back.*default, live yield unavailable/)).toBeInTheDocument();
     expect(screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === "Earnings: Jan 28")).toBeInTheDocument();
   });
 
@@ -189,6 +200,9 @@ describe("AnalyzePage", () => {
     expect(await screen.findAllByText("ACME 130P")).toHaveLength(3);
     expect(screen.getAllByText("ACME 160C")).toHaveLength(2);
     expect(screen.getAllByText("Not ranked for this ticker.")).toHaveLength(3);
+    // Only the ranked one has a place; scores stay hidden while trades are paused.
+    expect(screen.getByText("#1 of 1")).toBeInTheDocument();
+    expect(screen.queryByText(/^Overall /)).not.toBeInTheDocument();
     expect(screen.getByText("$200.00")).toBeInTheDocument(); // net credit
     expect(screen.getByText("$300.00")).toBeInTheDocument(); // max loss
     expect(screen.getAllByText(/52 days/)).toHaveLength(4);
