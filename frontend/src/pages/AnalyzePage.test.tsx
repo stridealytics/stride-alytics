@@ -205,7 +205,7 @@ describe("AnalyzePage", () => {
     expect(screen.queryByText(/^Overall /)).not.toBeInTheDocument();
     expect(screen.getByText("$200.00")).toBeInTheDocument(); // net credit
     expect(screen.getByText("$300.00")).toBeInTheDocument(); // max loss
-    expect(screen.getAllByText(/52 days/)).toHaveLength(4);
+    expect(screen.getAllByText(/\(52d\)/)).toHaveLength(4);
     expect(analyticsApi.chain).toHaveBeenLastCalledWith("ACME", expiry);
   });
 

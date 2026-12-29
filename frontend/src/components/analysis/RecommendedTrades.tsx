@@ -261,6 +261,13 @@ function buildCard(
   };
 }
 
+/** Colour and word for an overall score, so it is not read by colour alone. A ranking aid, not a trading rule. */
+function scoreBand(score: number) {
+  if (score >= 70) return { word: "Strong", tone: "bg-green-100 text-green-800" };
+  if (score >= 50) return { word: "Fair", tone: "bg-amber-100 text-amber-900" };
+  return { word: "Weak", tone: "bg-red-100 text-red-800" };
+}
+
 function IdeaTrade({ a, card, position, ranked, inPick, setup, usualChain, pricedAt, shortTerm }: {
   inPick: boolean;
   a: TickerAnalysis;
@@ -276,35 +283,49 @@ function IdeaTrade({ a, card, position, ranked, inPick, setup, usualChain, price
   const { target_delta_min: min, target_delta_max: max } = setup;
   const problems = trade?.checks.filter((c) => c.issues.length > 0) ?? [];
   const earnings = a.catalysts.find((c) => c.kind === "earnings")?.event_date;
+  // Scores are hidden while new trades are paused.
+  const scoreShown = card.overall !== null && a.gate.entry_status !== "paused";
+
+  const score = scoreShown ? Math.round(card.overall!) : null;
+  const band = score === null ? null : scoreBand(score);
+  // The note above the cards dates the usual chain; a card repeats it only when its prices differ.
+  const otherPrices =
+    chain.source !== usualChain.source || (chain.source === "saved" && chain.as_of !== usualChain.as_of);
 
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-      <p className="font-semibold">
-        <Link to={`/strategies/${SLUGS[name]}?symbol=${a.symbol}`} className="text-indigo-600 hover:underline">
-          {name}
-        </Link>
-        {shortTerm && (
-          <span className="ml-2 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 align-middle text-xs font-medium text-amber-900">
-            Short-term
-          </span>
+      {/* Name and overall score first; rank and the two parts of the score under them. */}
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-semibold">
+          <Link to={`/strategies/${SLUGS[name]}?symbol=${a.symbol}`} className="text-indigo-600 hover:underline">
+            {name}
+          </Link>
+        </p>
+        {band && (
+          <p className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${band.tone}`}>
+            Overall <span className="text-base font-bold">{score}</span>/100 · {band.word}
+          </p>
         )}
-      </p>
-      {position && (
-        <p className="text-xs">
-          <span className="mr-2 rounded bg-indigo-100 px-1.5 py-0.5 font-medium text-indigo-800">{position}</span>
-          {a.gate.entry_status !== "paused" && (
+      </div>
+      {(position || shortTerm || scoreShown) && (
+        <p className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          {position && <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-medium text-indigo-800">{position}</span>}
+          {shortTerm && (
+            <span className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
+              Short-Term
+            </span>
+          )}
+          {scoreShown && (
             <span className="text-slate-500">
-              Overall {Math.round(card.overall!)}/100 · conditions {Math.round(card.conditions!)} · trade{" "}
-              {Math.round(card.tradeFit!)}
+              Conditions {Math.round(card.conditions!)} · Trade {Math.round(card.tradeFit!)}
             </span>
           )}
         </p>
       )}
       {inPick && <p className="text-xs font-medium text-indigo-700">In this week's pick.</p>}
       {!ranked && <p className="text-xs text-slate-500">Not ranked for this ticker.</p>}
-      <p className="text-xs text-slate-500">
-        Priced {longDate(new Date(chain.as_of ?? pricedAt))} · Expires {longDate(new Date(`${chain.expiry}T00:00:00`))} ({chain.dte} days)
-        {` · ${a.symbol} at ${fmtUsd(chain.spot)}`}
+      <p className="whitespace-nowrap text-xs text-slate-500">
+        Exp {longDate(new Date(`${chain.expiry}T00:00:00`))} ({chain.dte}d) · {a.symbol} {fmtUsd(chain.spot)}
       </p>
       {usedAnother && (
         <p className="text-xs text-slate-500">
@@ -375,6 +396,11 @@ function IdeaTrade({ a, card, position, ranked, inPick, setup, usualChain, price
       {earnings && earnings <= chain.expiry && (
         <p className="mt-1 text-xs font-medium text-amber-800">
           Earnings on {longDate(new Date(`${earnings}T00:00:00`))} fall before this expiry.
+        </p>
+      )}
+      {otherPrices && (
+        <p className="mt-1 text-xs font-medium text-amber-800">
+          {savedPriceNote(chain) ?? priceSourceNote(pricedAt)}
         </p>
       )}
     </div>

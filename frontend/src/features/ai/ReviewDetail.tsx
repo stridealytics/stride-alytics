@@ -1,33 +1,23 @@
 import type { AiNewsItem, AiOpinion } from "./types";
+import { usedNews } from "./usedNews";
 
 /** The full opinion on one pick: the headlines it used first, then the summary if not shown yet. */
 export function ReviewDetail({
   opinion,
   news,
   summary,
+  hideNews = false,
 }: {
   opinion: AiOpinion;
   news: AiNewsItem[];
   summary?: string;
+  /** True when the page already shows the headlines outside the review. */
+  hideNews?: boolean;
 }) {
-  const used = news.filter((n) => opinion.news_ids.includes(n.id));
+  const used = usedNews(opinion, news);
   return (
     <div className="mt-2 space-y-1">
-      {used.length > 0 && (
-        <div className="pb-1">
-          <p className="font-medium">News</p>
-          <ul className="list-disc pl-5 text-xs">
-            {used.map((n) => (
-              <li key={n.id}>
-                <a href={n.url} target="_blank" rel="noreferrer noopener" className="text-indigo-600 hover:underline">
-                  {n.title}
-                </a>
-                <span className="text-gray-500"> {[n.publisher, n.published].filter(Boolean).join(", ")}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {!hideNews && <News items={used} />}
       {summary && <p className="text-gray-700">{summary}</p>}
       <Line label="Company Health" text={opinion.business} />
       <Line label="Trade Setup" text={opinion.contract} />
@@ -37,6 +27,30 @@ export function ReviewDetail({
       <Points label="Missing Data" items={opinion.data_gaps} />
       <Unverified figures={opinion.unverified_figures} />
     </div>
+  );
+}
+
+export function News({ items }: { items: AiNewsItem[] }) {
+  return items.length > 0 ? (
+    <div className="pb-1">
+      <p className="font-medium">News</p>
+      <Headlines items={items} />
+    </div>
+  ) : null;
+}
+
+function Headlines({ items }: { items: AiNewsItem[] }) {
+  return (
+    <ul className="list-disc pl-5 text-xs">
+      {items.map((n) => (
+        <li key={n.id}>
+          <a href={n.url} target="_blank" rel="noreferrer noopener" className="text-indigo-600 hover:underline">
+            {n.title}
+          </a>
+          <span className="text-gray-500"> {[n.publisher, n.published].filter(Boolean).join(", ")}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

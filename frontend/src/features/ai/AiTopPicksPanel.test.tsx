@@ -66,6 +66,17 @@ describe("AI review on a pick card", () => {
   });
 });
 
+describe("AI review on the Analyze page", () => {
+  it("keeps the news visible inside the one section, without repeating it", async () => {
+    vi.clearAllMocks();
+    vi.mocked(aiApi.topPicks).mockResolvedValue(data() as never);
+    const { container } = renderWithRouter(<AiPickNote symbol="NVDA" newsVisible />);
+    const link = await screen.findByRole("link", { name: "A headline" });
+    expect(container.querySelector("details")).not.toContainElement(link);
+    expect(screen.getAllByRole("link", { name: "A headline", hidden: true })).toHaveLength(1);
+  });
+});
+
 describe("a failed review on a pick card", () => {
   it("can be run again for that ticker alone", async () => {
     vi.clearAllMocks();

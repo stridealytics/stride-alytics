@@ -3,19 +3,29 @@ import { Sparkles } from "lucide-react";
 import { extractErrorMessage } from "../../api/errors";
 import { Badge, Button } from "../../components/ui";
 import { useAiReviewPick, useAiTopPicks } from "./hooks";
-import { ReviewDetail } from "./ReviewDetail";
+import { News, ReviewDetail } from "./ReviewDetail";
 import { LABELS, TONES } from "./tones";
 import type { AiTopPicks } from "./types";
+import { usedNews } from "./usedNews";
 
 /** One pick's AI opinion, at the foot of its card. Renders nothing for a pick without one. */
-export function AiPickNote({ symbol, className = "" }: { symbol: string; className?: string }) {
+export function AiPickNote({
+  symbol,
+  className = "",
+  newsVisible = false,
+}: {
+  symbol: string;
+  className?: string;
+  /** Keeps the headlines visible while the rest of the review is closed. */
+  newsVisible?: boolean;
+}) {
   const data = useAiTopPicks().data;
   const review = data?.reviews.find((r) => r.symbol === symbol);
   if (!data || !review) return null;
   if (!review.opinion || !review.verdict) {
     return <FailedNote symbol={symbol} error={review.error} data={data} className={className} />;
   }
-  return (
+  const note = (
     <details className={`border-t border-gray-200 pt-2 text-sm ${className}`}>
       <summary className="flex cursor-pointer items-center gap-2">
         <span className="font-medium text-indigo-700">AI Review</span>
@@ -23,6 +33,22 @@ export function AiPickNote({ symbol, className = "" }: { symbol: string; classNa
       </summary>
       <ReviewDetail opinion={review.opinion} news={review.news} summary={review.opinion.summary} />
     </details>
+  );
+  const news = usedNews(review.opinion, review.news);
+  if (!newsVisible || news.length === 0) return note;
+  // One section: every headline stays visible, the analysis expands and collapses below them.
+  return (
+    <section className={`space-y-2 text-sm ${className}`}>
+      <p className="flex items-center gap-2">
+        <span className="font-medium text-indigo-700">AI Review</span>
+        <Badge tone={TONES[review.verdict]}>{LABELS[review.verdict]}</Badge>
+      </p>
+      <News items={news} />
+      <details>
+        <summary className="cursor-pointer text-xs text-indigo-600">Show Full Review</summary>
+        <ReviewDetail opinion={review.opinion} news={review.news} summary={review.opinion.summary} hideNews />
+      </details>
+    </section>
   );
 }
 

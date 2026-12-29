@@ -83,13 +83,14 @@ export function AnalyzePage() {
       )}
       {query.data && (
         <>
+          <GateCard a={query.data} />
           <TickerHeader a={query.data} live={live} />
           <DriftBanner a={query.data} live={live.quote} />
-          <GateCard a={query.data} />
           {/* Advisory only, and only for a ticker in this week's top ten; renders nothing otherwise. */}
           <AiPickNote
             symbol={query.data.symbol}
-            className="rounded-xl border bg-white px-4 !pt-3 pb-3 shadow-sm"
+            newsVisible
+            className="rounded-xl border !border-indigo-200 bg-indigo-50/40 px-4 !pt-3 pb-3 shadow-sm"
           />
           <div className="grid gap-3 lg:grid-cols-2">
             <div className="space-y-3">
