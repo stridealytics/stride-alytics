@@ -13,6 +13,7 @@
 | GitHub Actions | Scheduler and CI | 2,000 minutes a month on private repos, unlimited on public repos. |
 | Market data APIs | yfinance, Polygon, FMP | Rate-limited. Batch daily; yfinance is unofficial and can break without notice. |
 | Notifications | Slack or Discord webhook | Free. |
+| Google Gemini API | AI review ([AI documentation](../AI/README.md)) | Free tier, rate-limited (see AI Studio). Free-tier data may be used by Google. |
 
 Current total: **$0 per month.**
 

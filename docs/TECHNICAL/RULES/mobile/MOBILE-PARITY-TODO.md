@@ -33,7 +33,7 @@ before mobile parity is complete.
       - `MOBILE-DATA-FLOW.md` — `expo-secure-store` instead of `localStorage`, `expo-constants` instead of `import.meta.env`, offline‑first cache rules.
 - [ ] **Add `mobile` row to [RULES/README.md `Folder map`](../README.md)** with placeholder links.
 - [ ] **Update [00-ARCHITECTURE-INDEX.md](../../00-ARCHITECTURE-INDEX.md)** rules section to mention the new mobile folder once it exists.
-- [ ] **Mirror all [frontend/src/types/](../../../../mobile/src/types) (when added) from `frontend/src/types/`** to keep wire‑shape parity. Today `mobile/src/types/` does not exist — flag in any future PR that adds a new backend type.
+- [ ] **Mirror all [frontend/src/types/](../../../../frontend/src/types) (when added) from `frontend/src/types/`** to keep wire‑shape parity. Today `mobile/src/types/` does not exist — flag in any future PR that adds a new backend type.
 - [ ] **Confirm `mobile/src/api/client.ts` reads the URL via `expo-constants`** (not `import.meta.env` — Vite‑only) and uses `expo-secure-store` for the token (not `localStorage`). Audit before the rule doc ships.
 - [ ] **Confirm `mobile/App.tsx` does not duplicate API I/O** — it should only wire up `expo-router` and providers; all HTTP goes through `mobile/src/api/`.
 - [ ] **Add a one‑screen smoke test** (vitest + React Native Testing Library) so the rule docs can cite a passing example.

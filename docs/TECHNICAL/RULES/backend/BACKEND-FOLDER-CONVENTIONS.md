@@ -102,3 +102,9 @@ drop a `<name>.py`, register it in `pyproject.toml
 - [BACKEND-CODING-STANDARDS.md](./BACKEND-CODING-STANDARDS.md)
 - [../api-flow/API-FLOW.md](../api-flow/API-FLOW.md) §2 — backend checklist
 - [../../03-FOLDER-STRUCTURE.md](../../03-FOLDER-STRUCTURE.md)
+
+## Feature module: `app/ai/`
+
+The AI layer is grouped by feature, not by layer. It may import from the rest of `app`; nothing else may
+import it, apart from the route and table registration (`tests/ai/test_isolation.py`). New AI code goes
+there. See [AI documentation](../../../AI/README.md).

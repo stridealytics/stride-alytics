@@ -84,3 +84,8 @@ frontend/
 - [FRONTEND-CODING-STANDARDS.md](./FRONTEND-CODING-STANDARDS.md)
 - [../api-flow/API-FLOW.md](../api-flow/API-FLOW.md)
 - [../../03-FOLDER-STRUCTURE.md](../../03-FOLDER-STRUCTURE.md)
+
+## Feature folder: `src/features/ai/`
+
+All AI panels, API calls, hooks and types live here, not in the shared `api/`, `hooks/` or `types/`
+files. Pages import only the panel. See [AI documentation](../../../AI/README.md).

@@ -1,0 +1,47 @@
+flowchart LR
+    home["Home dashboard"]
+    subgraph find["Find ideas"]
+        picks["Weekly Picks"]
+        analyze["Analyze Ticker"]
+        screener["Screener"]
+        matrix["Strategy Matrix and Guide"]
+        watch["Watchlist"]
+        chain["Option Chain and Greeks"]
+    end
+    subgraph decide["Decide and enter"]
+        regime["Regime"]
+        sizing["Position Sizing"]
+        scen["Scenarios"]
+        gate["Do-Not-Trade gate"]
+    end
+    subgraph manage["Manage"]
+        port["Portfolio and trades"]
+        exits["Exit Alerts"]
+        heat["Heat Dashboard"]
+    end
+    subgraph learn["Review"]
+        history["Recommendation History"]
+        paper["Paper Results"]
+        log["Signal Log"]
+    end
+    ai["AI view (advisory)"]
+    settings["Settings"]
+
+    home --> picks
+    home --> exits
+    home --> port
+    picks --> analyze
+    watch --> analyze
+    screener --> analyze
+    matrix --> screener
+    analyze --> sizing
+    sizing --> gate
+    regime --> gate
+    gate --> port
+    port --> exits
+    port --> heat
+    picks -. "tracked" .-> paper
+    paper --> history
+    gate -. "decisions" .-> log
+    picks -. "second opinion" .-> ai
+    settings -. "limits" .-> gate

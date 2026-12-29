@@ -1,0 +1,39 @@
+flowchart TB
+    user(["User"])
+    subgraph web["Frontend (Vercel)"]
+        spa["React + Vite app"]
+    end
+    subgraph api["Backend (Render)"]
+        routes["FastAPI /api/v1"]
+    end
+    subgraph db["Supabase"]
+        pg[("PostgreSQL")]
+        auth["Auth"]
+        cron["pg_cron"]
+    end
+    subgraph gha["GitHub Actions"]
+        alpha["Alpha screener"]
+        jobs["Scheduler jobs"]
+    end
+    yahoo["Yahoo Finance"]
+    gemini["Gemini (optional)"]
+    chat["Slack or Discord alerts"]
+    dash["Streamlit dashboard"]
+
+    user --> spa
+    spa -- "REST with JWT" --> routes
+    spa -. "sign in" .-> auth
+    routes -- "sign in, verify token" --> auth
+    routes --> pg
+    routes -- "live prices and chains" --> yahoo
+    routes -. "AI review" .-> gemini
+    routes -- "run a job" --> gha
+    cron -- "starts daily run" --> alpha
+    alpha --> yahoo
+    alpha --> pg
+    jobs --> yahoo
+    jobs --> pg
+    jobs -. "AI review" .-> gemini
+    jobs --> chat
+    alpha --> chat
+    dash --> pg

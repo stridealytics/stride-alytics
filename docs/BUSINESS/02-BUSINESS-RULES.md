@@ -81,6 +81,11 @@ SPY against its 200-day average puts the market in one of three modes. The numbe
 
 BR-111, BR-112 and BR-113 have no override: they apply even when gate enforcement is switched off in Settings, and also when the market mode cannot be determined. All other Do-Not-Trade rules still apply in a downtrend; in particular a regime score below 25 (BR-015) still blocks everything, including call credit spreads. Back-dated entries are record-keeping and are not checked. Closing and managing open positions is never blocked.
 
+## 5.2 AI Advisory Rules
+
+BR-130 to BR-137 are in [AI business rules and requirements](../AI/BUSINESS.md). In short: AI output is
+advisory and never changes a score, rank, pick, trade, gate result or setting.
+
 ## 6. Market Regime Rules
 
 - **BR-100**: Market regime score (0–100) is computed from multiple inputs, including volatility (VIX), trend (SPY 50/200 MA), IV Rank, breadth, and macro sentiment.

@@ -1,5 +1,6 @@
 """SQLAlchemy ORM models — import everything from here."""
 
+import app.ai.model  # noqa: F401  (registers the AI layer's table)
 from app.models.alerts import AlertAck, WeeklyPick
 from app.models.iv_history import IvHistory
 from app.models.logs import AuditLog, ImmutableRecordError, SignalLog

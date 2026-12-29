@@ -27,6 +27,12 @@ Welcome to the **StrideAlytics Documentation** – your comprehensive guide to t
 
 ---
 
+### 🤖 [AI/](AI/)
+**Everything about the AI / LLM features:** [index](AI/README.md), business rules and requirements, design
+and diagrams, plan.
+
+---
+
 ### 💻 [TECHNICAL/](TECHNICAL/)
 **System Architecture, Implementation, and Deployment**
 
@@ -35,7 +41,7 @@ Welcome to the **StrideAlytics Documentation** – your comprehensive guide to t
 |----------|---------|
 | **00-ARCHITECTURE-INDEX.md** | Navigation hub for all technical documentation |
 | **01-SYSTEM-OVERVIEW.md** | System components, tech stack, and platform architecture |
-| **02-SYSTEM-DIAGRAMS.md** | Visual representations of system architecture and data flows |
+| **02-SYSTEM-DIAGRAMS.md** | Architecture, functional and data flow diagrams drawn from the code (sources in `TECHNICAL/diagrams/`) |
 | **03-FOLDER-STRUCTURE.md** | Complete monorepo directory tree and organization |
 | **BLUEPRINT.md** | Master blueprint with design decisions and architecture rationale |
 

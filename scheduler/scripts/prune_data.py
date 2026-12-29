@@ -54,6 +54,7 @@ def plan(today: date, now: datetime) -> list[tuple[str, str, str]]:
     rules.append(
         ("screener_history", "created_at", f"lt.{(now - timedelta(days=HISTORY_DAYS)).isoformat()}")
     )
+    rules.append(("ai_reviews", "created_at", f"lt.{(now - timedelta(days=PICKS_DAYS)).isoformat()}"))
     rules.append(("stock_closes", "as_of", f"lt.{(today - timedelta(days=PICKS_DAYS)).isoformat()}"))
     return rules
 

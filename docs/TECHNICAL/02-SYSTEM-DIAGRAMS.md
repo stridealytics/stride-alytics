@@ -1,469 +1,336 @@
-# StrideAlytics — System Diagrams
+# StrideAlytics: System Diagrams
 
-**Visual representations of system architecture, data flow, and deployment topology**
+Drawn from the code on 2026-12-29. Edit the `.mmd` file in [diagrams/](diagrams/) and copy it here.
 
-> **SCOPE NOTE (2026-11-14):** Personal use on free tiers. Mobile elements in these diagrams are **DEFERRED**. Instances, scaling and paid plans shown reflect the future paid vision.
+The AI review has its own diagrams in [docs/AI/DESIGN.md](../AI/DESIGN.md).
 
----
+## 1. System architecture
 
-## 1. High-Level System Architecture
+Who talks to what.
 
-### ASCII Diagram
-
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│                      StrideAlytics System                            │
-└──────────────────────────────────────────────────────────────────────┘
-
-                    ┌────────────────┐
-                    │  Web App       │
-                    │  (Vercel)      │
-                    │  React + Tailwind  │
-                    └────────┬───────┘
-                             │
-                             │
-                    ┌────────┴───────┐
-                    │                │
-         ┌──────────▼────────┐    ┌──┴──────────────┐
-         │   Mobile App      │    │  Backend API   │
-         │   (EAS Build)     │    │  (Render)      │
-         │ React Native+     │    │  FastAPI       │
-         │ Expo             │    │                │
-         └──────────────────┘    └────────┬───────┘
-                                          │
-                                          │
-                            ┌─────────────▼────────────┐
-                            │   Supabase              │
-                            │   Database + Auth      │
-                            │   PostgreSQL + JWT     │
-                            └─────────────┬───────────┘
-                                          │
-                                          │
-                            ┌─────────────▼────────────┐
-                            │  GitHub Actions         │
-                            │  Schedulers (CRON)      │
-                            └────────────────────────┘
-```
-
-### Mermaid Diagram
+Source: [system-architecture.mmd](diagrams/system-architecture.mmd)
 
 ```mermaid
-flowchart TD
-    A["🎨 Web App (React + Tailwind)<br/>Vercel"]
-    B["📱 Mobile App (React Native + Expo)<br/>EAS Build"]
-    C["⚙️ Backend API (FastAPI)<br/>Render"]
-    D["🗄️ Database (Supabase PostgreSQL)<br/>Auth + JWT"]
-    E["⏰ Schedulers (GitHub Actions)<br/>CRON Jobs"]
-    F["🔄 CI/CD Pipeline<br/>GitHub Actions"]
-    
-    A --> C
-    B --> C
-    C --> D
-    E --> D
-    F --> A
-    F --> B
-    F --> C
+flowchart TB
+    user(["User"])
+    subgraph web["Frontend (Vercel)"]
+        spa["React + Vite app"]
+    end
+    subgraph api["Backend (Render)"]
+        routes["FastAPI /api/v1"]
+    end
+    subgraph db["Supabase"]
+        pg[("PostgreSQL")]
+        auth["Auth"]
+        cron["pg_cron"]
+    end
+    subgraph gha["GitHub Actions"]
+        alpha["Alpha screener"]
+        jobs["Scheduler jobs"]
+    end
+    yahoo["Yahoo Finance"]
+    gemini["Gemini (optional)"]
+    chat["Slack or Discord alerts"]
+    dash["Streamlit dashboard"]
+
+    user --> spa
+    spa -- "REST with JWT" --> routes
+    spa -. "sign in" .-> auth
+    routes -- "sign in, verify token" --> auth
+    routes --> pg
+    routes -- "live prices and chains" --> yahoo
+    routes -. "AI review" .-> gemini
+    routes -- "run a job" --> gha
+    cron -- "starts daily run" --> alpha
+    alpha --> yahoo
+    alpha --> pg
+    jobs --> yahoo
+    jobs --> pg
+    jobs -. "AI review" .-> gemini
+    jobs --> chat
+    alpha --> chat
+    dash --> pg
 ```
 
----
+## 2. Functional map
 
-## 2. Request/Response Flow
+How a user moves from idea to trade to review.
 
-### User Interaction Flow (Detailed)
+Source: [functional-map.mmd](diagrams/functional-map.mmd)
 
-```
-┌──────────────────────────────────────────────────────────────────┐
-│                     User Request Flow                           │
-└──────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    home["Home dashboard"]
+    subgraph find["Find ideas"]
+        picks["Weekly Picks"]
+        analyze["Analyze Ticker"]
+        screener["Screener"]
+        matrix["Strategy Matrix and Guide"]
+        watch["Watchlist"]
+        chain["Option Chain and Greeks"]
+    end
+    subgraph decide["Decide and enter"]
+        regime["Regime"]
+        sizing["Position Sizing"]
+        scen["Scenarios"]
+        gate["Do-Not-Trade gate"]
+    end
+    subgraph manage["Manage"]
+        port["Portfolio and trades"]
+        exits["Exit Alerts"]
+        heat["Heat Dashboard"]
+    end
+    subgraph learn["Review"]
+        history["Recommendation History"]
+        paper["Paper Results"]
+        log["Signal Log"]
+    end
+    ai["AI view (advisory)"]
+    settings["Settings"]
 
-1. USER INITIATES REQUEST
-   Web/Mobile App (UI Component)
-   └─ User clicks, submits form, refreshes page
-   
-2. CLIENT-SIDE PROCESSING
-   React Component / State Management (Zustand)
-   └─ Build request payload
-   └─ Add authentication token
-   
-3. NETWORK REQUEST
-   Axios / React Query
-   └─ HTTP request to Backend API
-   └─ Endpoint: /api/v1/screener, /api/v1/greeks, etc.
-   
-4. BACKEND PROCESSING
-   FastAPI Router
-   └─ Route to handler
-   └─ Validate input (Pydantic)
-   └─ Check authentication (JWT)
-   
-5. BUSINESS LOGIC
-   FastAPI Services
-   └─ Process data
-   └─ Call external APIs (yfinance)
-   └─ Run calculations
-   
-6. DATABASE QUERY
-   Supabase PostgreSQL
-   └─ Execute SQL query
-   └─ Apply RLS policies
-   └─ Return data
-   
-7. RESPONSE CONSTRUCTION
-   FastAPI Response
-   └─ Serialize data (JSON)
-   └─ Add pagination headers
-   └─ Return to client
-   
-8. RESPONSE HANDLING
-   React Query / Zustand
-   └─ Cache response
-   └─ Update component state
-   
-9. UI UPDATE
-   React Component
-   └─ Re-render with new data
-   └─ Display to user
+    home --> picks
+    home --> exits
+    home --> port
+    picks --> analyze
+    watch --> analyze
+    screener --> analyze
+    matrix --> screener
+    analyze --> sizing
+    sizing --> gate
+    regime --> gate
+    gate --> port
+    port --> exits
+    port --> heat
+    picks -. "tracked" .-> paper
+    paper --> history
+    gate -. "decisions" .-> log
+    picks -. "second opinion" .-> ai
+    settings -. "limits" .-> gate
 ```
 
----
+## 3. Backend layers
 
-## 3. Data Flow Diagram
+Dependencies point down: endpoints use services and domain rules; domain code is pure.
 
-```
-┌────────────────────────────────────────────────────────────┐
-│                  Data Flow Architecture                   │
-└────────────────────────────────────────────────────────────┘
+Source: [backend-layers.mmd](diagrams/backend-layers.mmd)
 
-EXTERNAL DATA SOURCES
-    │
-    ├─ yfinance (Market data)
-    ├─ Options data APIs
-    └─ Market feeds
-        │
-        ▼
-┌──────────────────────────────────────────┐
-│ GitHub Actions (Scheduled Tasks)         │
-│  - Fetch data from external APIs         │
-│  - Run calculations                      │
-│  - Process & normalize data              │
-└──────────────────────────────────────────┘
-        │
-        ▼
-┌──────────────────────────────────────────┐
-│ Backend Service Layer                    │
-│  - Aggregate data                        │
-│  - Apply business logic                  │
-│  - Cache results                         │
-└──────────────────────────────────────────┘
-        │
-        ▼
-┌──────────────────────────────────────────┐
-│ Database (Supabase PostgreSQL)           │
-│  - Store processed data                  │
-│  - Apply security (RLS)                  │
-│  - Version management                    │
-└──────────────────────────────────────────┘
-        │
-        ├─────────────────────────────┬──────────────────┐
-        ▼                             ▼                  ▼
-    Web App                       Mobile App         Backend API
-    (React)                    (React Native)     (Scheduled Tasks)
-        │                             │                  │
-        └─────────────────────────────┴──────────────────┘
-                        │
-                        ▼
-                    User Dashboard
+```mermaid
+flowchart TB
+    req["HTTP request"] --> mw["Middleware: auth, errors"]
+    mw --> ep["api/v1/endpoints + schemas"]
+    ep --> svc["services: orchestration and external data"]
+    ep --> dom["domain: pure rules and formulas"]
+    svc --> dom
+    ep --> repo["repositories"]
+    svc --> repo
+    repo --> models["models"]
+    models --> db[("PostgreSQL, or SQLite in tests")]
+    svc --> ext["Yahoo, Supabase Auth, Gemini"]
+    shared["scheduler scripts"] -. "reuse the same rules" .-> dom
 ```
 
----
+## 4. Scheduled data pipeline
 
-## 4. Component Interaction Diagram
+All times UTC. The alpha run is started by Supabase pg_cron because GitHub schedules ran late.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│            Frontend Component Architecture              │
-└─────────────────────────────────────────────────────────┘
+Source: [data-pipeline.mmd](diagrams/data-pipeline.mmd)
 
-User Interface Layer
-├─ Pages (Dashboard, Screener, Greeks, Regime, Picks, TradeLog)
-│
-Components Layer
-├─ UI Components (Buttons, Cards, Modals, Tables)
-├─ Chart Components (planned; no chart library installed yet)
-├─ Layout Components (Sidebar, Navbar, Shell)
-│
-State Management Layer (Zustand Stores)
-├─ auth.store → User, JWT token, permissions
-├─ screener.store → Filters, results, pagination
-├─ greeks.store → Options data, calculations
-├─ ui.store → Modal states, notifications
-│
-API Client Layer (Axios + React Query)
-├─ Query hooks → Fetch operations
-├─ Mutation hooks → Update operations
-├─ Cache management
-│
-Network Layer
-└─ REST API (Backend)
-```
+```mermaid
+flowchart TB
+    subgraph daily["Weekdays"]
+        a["15:30 UTC alpha run"]
+        p["17:30 UTC paper tracking"]
+        s["15:15 to 20:15 UTC hourly option snapshots"]
+        c["22:00 UTC market close: chains, Greeks, regime, IV"]
+    end
+    subgraph weekly["Friday 22:00 and Saturday 12:00 UTC"]
+        g["generate_picks"]
+        r["review_picks (AI)"]
+        x["prune_data"]
+    end
+    alphaT[("daily_metrics, option_scores, bands, weekly_watchlist")]
+    picks[("weekly_picks")]
+    paperT[("paper_trades, paper_marks, stock_closes")]
+    snap[("option_snapshots")]
+    market[("options, market_regime, iv_history")]
+    ai[("ai_reviews")]
 
----
-
-## 5. Database Schema Relationships (Simplified)
-
-```
-┌──────────────────────────────────────────────────────────┐
-│             Supabase Database Structure                  │
-└──────────────────────────────────────────────────────────┘
-
-┌──────────────┐
-│    users     │
-├──────────────┤
-│ id (PK)      │◄──────────┐
-│ email        │           │
-│ name         │           │
-│ created_at   │           │
-└──────────────┘           │
-                           │
-                    ┌──────┴──────┐
-                    │             │
-            ┌───────▼──────┐  ┌──┴────────┐
-            │ portfolios   │  │ trade_log │
-            ├──────────────┤  ├───────────┤
-            │ id (PK)      │  │ id (PK)   │
-            │ user_id (FK) │◄─┤ user_id   │
-            │ name         │  │ symbol    │
-            │ created_at   │  │ entry     │
-            └──────────────┘  │ exit      │
-                             │ created_at│
-                             └───────────┘
-
-            ┌──────────────┐
-            │   options    │
-            ├──────────────┤
-            │ id (PK)      │
-            │ symbol       │
-            │ strike       │
-            │ expiry       │
-            │ greeks_data  │
-            │ updated_at   │
-            └──────────────┘
+    a --> alphaT
+    alphaT --> g --> picks
+    picks --> r --> ai
+    alphaT --> p --> paperT
+    picks --> p
+    picks --> s --> snap
+    c --> market
+    x -. "removes old rows" .-> alphaT
+    x -.-> picks
+    x -.-> market
+    x -.-> ai
 ```
 
----
+## 5. Alpha screener pipeline
 
-## 6. Deployment Architecture
+`alpha/app/main.py`. It never invents data.
 
-### Infrastructure Topology
+Source: [alpha-pipeline.mmd](diagrams/alpha-pipeline.mmd)
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│                  Deployment Infrastructure                  │
-└──────────────────────────────────────────────────────────────┘
-
-INTERNET
-    │
-    ├─────────────────────────────────────────┬────────────────┐
-    ▼                                         ▼                ▼
-┌─────────────────┐              ┌──────────────────┐   ┌──────────┐
-│  Vercel CDN     │              │  Render.com      │   │ Supabase │
-│  (Web App)      │              │  (Backend API)   │   │ (Postgres│
-│                 │              │                  │   │  + Auth) │
-│ - Global Edge   │              │ - Python Runtime │   │          │
-│ - Auto-scaling  │              │ - FastAPI Server │   │ - Cloud  │
-│ - SSL/TLS       │              │ - Auto-scaling   │   │ - RLS    │
-└────────┬────────┘              └────────┬─────────┘   │ - Backup │
-         │                               │              └──────────┘
-         └───────────────┬───────────────┘
-                         │
-                    API Calls
-                    (HTTPS/JWT)
-
-┌─────────────────────────────────────────────────────────┐
-│         Mobile Apps (Expo EAS Build)                   │
-├─────────────────────────────────────────────────────────┤
-│ - iOS App Store / Google Play Store                    │
-│ - Push notification services                          │
-│ - Crash reporting                                     │
-└─────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────┐
-│         GitHub Runners (CI/CD + Schedulers)            │
-├─────────────────────────────────────────────────────────┤
-│ - Build & test workflows                              │
-│ - Deploy to Vercel / Render                           │
-│ - Scheduled CRON jobs                                 │
-└─────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    start["Check settings"] --> load["Load data: Yahoo, else stored rows, else local CSV"]
+    load --> ok{"Real data?"}
+    ok -- "no" --> fail["Stop and alert. Nothing written"]
+    ok -- "yes" --> score["Score options"]
+    score --> bands["Assign bands"]
+    bands --> strat["Tag strategies"]
+    strat --> filt["Daily filters"]
+    filt --> watch["Weekly watchlist"]
+    watch --> write["Write changes to Supabase"]
+    write --> contracts["Choose contracts (live data only)"]
+    contracts --> sheets["Google Sheets (only if configured)"]
 ```
 
----
+## 6. Ticker analysis
 
-## 7. CI/CD Pipeline Flow
+`services/analysis.py`.
 
-```
-┌────────────────────────────────────────────────────────────┐
-│              CI/CD Pipeline Workflow                       │
-└────────────────────────────────────────────────────────────┘
+Source: [ticker-analysis.mmd](diagrams/ticker-analysis.mmd)
 
-Developer Push to GitHub
-    │
-    ▼
-GitHub Actions Triggered
-    │
-    ├─ LINT & FORMAT
-    │  ├─ ESLint (Frontend/Mobile)
-    │  ├─ Prettier
-    │  └─ Pylint (Backend)
-    │
-    ├─ UNIT TESTS
-    │  ├─ Frontend: Vitest + React Testing Library
-    │  ├─ Mobile: Jest
-    │  └─ Backend: pytest
-    │
-    ├─ BUILD
-    │  ├─ Frontend: npm run build
-    │  ├─ Mobile: EAS build
-    │  └─ Backend: Docker build
-    │
-    ├─ DEPLOY (if tests pass)
-    │  ├─ Frontend → Vercel
-    │  ├─ Backend → Render
-    │  ├─ Database → Migrations
-    │  └─ Mobile → EAS (TestFlight/Internal)
-    │
-    └─ PRODUCTION (on release)
-       └─ Manual approval
-          ├─ Frontend → Vercel (production)
-          ├─ Backend → Render (production)
-          └─ Mobile → App Stores
-
-All deployed ✅
+```mermaid
+flowchart LR
+    req["GET /analysis/{symbol}"] --> data["Price history, profile, events, implied volatility"]
+    req --> acct["Settings, equity, regime, open positions"]
+    data --> tech["Technicals and relative strength"]
+    data --> val["Valuation"]
+    data --> vol["Volatility and IV rank"]
+    data --> cat["Catalysts"]
+    acct --> gate["Gate result"]
+    tech --> rec["Strategy recommendations"]
+    vol --> rec
+    cat --> rec
+    acct --> rec
+    rec --> out["Analyze page"]
+    val --> out
+    gate --> out
+    out --> legs["Trade legs and ranking, worked out in the browser from the option chain"]
 ```
 
----
+## 7. Recording a trade
 
-## 8. Authentication & Authorization Flow
+Every new entry passes the Do-Not-Trade gate unless switched off.
 
-```
-┌──────────────────────────────────────────────────────────┐
-│           Auth & Authorization Flow                     │
-└──────────────────────────────────────────────────────────┘
+Source: [trade-entry.mmd](diagrams/trade-entry.mmd)
 
-1. LOGIN
-   User enters credentials (email/password)
-        ▼
-   Frontend sends to Backend
-        ▼
-   Backend calls Supabase Auth API
-        ▼
-   Supabase returns JWT token + refresh token
-        ▼
-   Frontend stores JWT (localStorage/secureStore)
+```mermaid
+sequenceDiagram
+    actor User
+    participant App as Web app
+    participant API as POST /trades
+    participant Gate as Gate rules
+    participant DB as Database
 
-2. API REQUEST
-   Frontend includes JWT in Authorization header
-        ▼
-   Backend validates JWT signature
-        ▼
-   Backend extracts user_id from JWT
-        ▼
-   Backend queries pass user_id to database
-
-3. DATABASE ACCESS
-   Supabase applies RLS policies
-        ▼
-   Policy check: user_id matches row user_id
-        ▼
-   Row is returned or denied
-        ▼
-   Backend returns authorized data to frontend
-
-4. REFRESH
-   When JWT expires
-        ▼
-   Frontend uses refresh token to get new JWT
-        ▼
-   Supabase issues new JWT
-        ▼
-   Frontend stores new JWT, continues operation
+    User->>App: Record a trade
+    App->>API: Trade details
+    API->>DB: Settings, open trades, realized P&L
+    alt Back-dated entry
+        API->>DB: Note that the gate was skipped
+    else New entry
+        API->>Gate: Regime, limits, symbol data, correlation
+        Note over Gate: Downtrend rules apply even with the gate off
+        Gate-->>API: Pass, or reasons
+    end
+    alt Blocked
+        API->>DB: Signal log
+        API-->>App: 409 with every reason
+    else Allowed
+        API->>DB: Save the trade
+        API-->>App: 201
+    end
 ```
 
----
+## 8. Paper tracking
 
-## 9. Error Handling & Monitoring
+BR-121: `domain/paper.py` and `paper_track.py`.
 
-```
-┌─────────────────────────────────────────────────────┐
-│         Error Handling Architecture                │
-└─────────────────────────────────────────────────────┘
+Source: [paper-tracking.mmd](diagrams/paper-tracking.mmd)
 
-Frontend Error
-    ▼
-Error Boundary / Try-Catch
-    ▼
-Log to console / Sentry (optional)
-    ▼
-Show user-friendly message
-    ▼
-Retry or fallback option
-
-Backend Error
-    ▼
-FastAPI exception handler
-    ▼
-Log to structlog / CloudWatch
-    ▼
-Return JSON error response
-    ▼
-Frontend receives error code
-    ▼
-Display in UI
-
-Database Error
-    ▼
-Supabase returns error
-    ▼
-Backend catches & transforms
-    ▼
-Returns 4xx/5xx status
-    ▼
-Frontend handles appropriately
+```mermaid
+flowchart TB
+    run["Weekday run while New York is open"] --> check["Price every open paper trade"]
+    check --> rule{"Exit rule met?"}
+    rule -- "credit: target half the credit, stop at twice" --> close["Close and record"]
+    rule -- "debit: target 50% or 75% of max profit, stop at half" --> close
+    rule -- "21 days to expiry" --> close
+    rule -- "no" --> keep["Keep open"]
+    run --> enter["Open trades for the last watchlist before this week"]
+    enter --> quotes{"Quotes available?"}
+    quotes -- "yes" --> open["Sell at bid, buy at ask"]
+    quotes -- "no" --> later["Try again next run"]
+    close --> report["Recommendation History and Paper Results"]
 ```
 
----
+## 9. Sign-in
 
-## 10. Scaling Scenario
+Development also accepts stub `dev:` tokens.
 
+Source: [auth-flow.mmd](diagrams/auth-flow.mmd)
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant App as Web app
+    participant API as Backend
+    participant SB as Supabase Auth
+
+    User->>App: Email and password
+    App->>API: POST /auth/login
+    API->>SB: Sign in
+    SB-->>API: Access and refresh tokens
+    API-->>App: Tokens
+    App->>API: Request with the access token
+    API->>API: Verify signature (shared secret or published keys)
+    API-->>App: Data for that user
+    App->>API: POST /auth/refresh when the token expires
 ```
-┌──────────────────────────────────────────────────────────┐
-│              High-Traffic Scaling                       │
-└──────────────────────────────────────────────────────────┘
 
-Normal Load                 High Load
-─────────────────────────────────────────────
-Vercel 1 instance    →     Vercel auto-scale
-Render 1 dyno        →     Render auto-scale
-Database pool: 50    →     Database pool: 200
-Redis: None          →     Redis cluster
-CDN cache: Standard  →     CDN cache: Aggressive
-API rate: Unlimited  →     API rate: Throttled
+## 10. Data model
 
-Bottleneck Analysis:
-1. Database connections → Increase pool size
-2. API response time → Add Redis caching
-3. Frontend load → Verify CDN caching
-4. Mobile app → Paginate data, lazy load
+Main relations of the application tables. Market, alpha and log tables stand alone; `ai_reviews` keeps a pick id without a foreign key.
+
+Source: [data-model.mmd](diagrams/data-model.mmd)
+
+```mermaid
+erDiagram
+    users ||--o{ portfolios : owns
+    portfolios ||--o{ trades : holds
+    users ||--o{ trades : records
+    users ||--|| user_settings : has
+    users ||--o{ watchlists : has
+    watchlists ||--o{ watchlist_items : contains
+    users ||--o{ symbol_flags : sets
+    users ||--o{ scenarios : saves
+    users ||--o{ alert_acks : acknowledges
+    trades ||--o{ alert_acks : "raised for"
+    paper_trades ||--o{ paper_marks : "priced by"
+    weekly_picks ||--o{ ai_reviews : "reviewed in"
 ```
 
----
+## 11. Build, deploy and operations
 
-## Next Steps
+`.github/workflows/`.
 
-- **See Folder Structure?** → [03-FOLDER-STRUCTURE](./03-FOLDER-STRUCTURE.md)
-- **Understand Layers?** → [LAYERS/](./LAYERS/)
-- **Deployment Details?** → [06-DEPLOYMENT-LAYER](./LAYERS/06-DEPLOYMENT-LAYER.md)
-- **CI/CD Details?** → [07-CI-CD-LAYER](./LAYERS/07-CI-CD-LAYER.md)
+Source: [deployment.mmd](diagrams/deployment.mmd)
 
----
-
-**Version:** A | **Last Updated:** 2026-06-15
+```mermaid
+flowchart LR
+    dev["Push or pull request to develop or main"] --> ci["CI: backend, frontend, alpha, database, scheduler"]
+    dev --> be["backend-ci-cd (backend changes)"]
+    dev --> fe["frontend-ci-cd (frontend changes)"]
+    be --> render["Render deploy hook"]
+    fe --> vercel["Vercel deploy"]
+    main["Push to main with database changes, or manual run"] --> mig["database-migrate"]
+    mig --> supa[("Supabase")]
+    sun["Sunday 06:00 UTC"] --> backup["database-backup"]
+    supa --> backup
+    six["Every 6 hours"] --> health["health-check"]
+    health --> render
+```

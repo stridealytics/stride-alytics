@@ -135,6 +135,10 @@ This document defines the application-level requirements for the StrideAlytics p
 - **FR-920**: Phase 2 adds scenario simulation and basic EV scoring.
 - **FR-930**: Phase 3 adds correlation/backtesting and broker integration.
 
+## 2.13 AI Review (advisory)
+
+FR-1300 to FR-1380 are in [AI business rules and requirements](../AI/BUSINESS.md).
+
 ## 3. Data Requirements
 
 ### 3.1 Core Data Models

@@ -22,7 +22,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: scheduler
@@ -50,6 +50,14 @@ jobs:
 
       - name: Generate weekly picks
         run: uv run python scripts/generate_picks.py
+
+      # Advisory only: a failure here leaves the picks as they are.
+      - name: AI review of the top picks
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+        run: uv run python scripts/review_picks.py
 
       - name: Prune old data
         if: always()

@@ -32,6 +32,12 @@ Documented but not (fully) built. Status per requirement is in `../BUSINESS/05-I
 | **True margin** (BR-080) | Margin % is capital at risk / equity; no broker feed | Pending 24 |
 | **Smart rolling, backtesting, broker integration, WebSocket streaming, paid news feed** | Not built; Roll and Hedge are suggestions only | — (Planned) |
 
+## A0. Code bugs found while documenting
+
+| Found | Effect | Status |
+|---|---|---|
+| (2026-12-29) `alpha/app/main.py` read a table `market_regime_scores`; the app writes `market_regime` | Strategy tags were never adjusted for the market regime | Fixed 2026-12-29 (`alpha/tests/test_regime_state.py`); takes effect on the first alpha run from `develop` |
+
 ## A2. API
 
 | Documented | Actual |

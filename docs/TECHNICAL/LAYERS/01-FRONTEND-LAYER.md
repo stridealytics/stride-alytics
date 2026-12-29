@@ -39,6 +39,12 @@ The code samples in this document are the original design. Where they differ, th
 
 ---
 
+## Current state (2026-12-29)
+
+Where this differs from the text below, this section is right.
+
+Pages and what they do: [System overview §3](../01-SYSTEM-OVERVIEW.md). The AI feature is self-contained in `features/ai/` ([AI documentation](../../AI/README.md)).
+
 ## 1. Technology Stack
 
 | Tool | Purpose | Version |

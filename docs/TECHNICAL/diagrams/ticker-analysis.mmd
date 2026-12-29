@@ -1,0 +1,16 @@
+flowchart LR
+    req["GET /analysis/{symbol}"] --> data["Price history, profile, events, implied volatility"]
+    req --> acct["Settings, equity, regime, open positions"]
+    data --> tech["Technicals and relative strength"]
+    data --> val["Valuation"]
+    data --> vol["Volatility and IV rank"]
+    data --> cat["Catalysts"]
+    acct --> gate["Gate result"]
+    tech --> rec["Strategy recommendations"]
+    vol --> rec
+    cat --> rec
+    acct --> rec
+    rec --> out["Analyze page"]
+    val --> out
+    gate --> out
+    out --> legs["Trade legs and ranking, worked out in the browser from the option chain"]

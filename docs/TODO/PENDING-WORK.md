@@ -18,6 +18,7 @@ Delete an item when it is done and validated (see [README](README.md)). Last upd
 | 25 | Decide the open-interest rule and stale-earnings fail-safe (live-data findings, 2026-11-14) | P1 | you | Findings recorded |
 | 26 | Rotate the possibly exposed Google service-account key | P1 | you | Template fixed; rotate the key in Google Cloud |
 | 27 | Apply the architecture-review hardening (migration 013, pooler URL, signup off, new workflows) | P1 | you | Code done and tested; needs your Supabase and GitHub access |
+| 28 | Switch on and check the AI review | P1 | you | Built and tested without the live model; needs a Gemini key (migration 025 applied 2026-12-29) |
 | 6 | Run live data ingestion for alpha | P2 | you | Free data chosen; `INGEST_LIVE=1` set; run once to check |
 | 7 | Remove old duplicate rows in Supabase | P2 | you | Needs the database |
 | 8 | Password-protect the Streamlit dashboard | P2 | you | Needs hosting access |
@@ -90,6 +91,12 @@ Delete an item when it is done and validated (see [README](README.md)). Last upd
 - You do: (1) apply `database/migrations/013_alpha_rls_and_numeric_widen.sql` on Supabase; (2) set `DATABASE_URL` on Render to the **transaction pooler** string; (3) turn off "Allow new users to sign up" in Supabase and create your user; (4) confirm `SUPABASE_KEY` in alpha/GitHub secrets is the service_role key; (5) set `DASHBOARD_PASSWORD` on Streamlit; (6) run `Weekly Jobs` once with `prune_dry_run` and `Market Close Jobs` once from the Actions tab; (7) check `secrets/github-secrets.txt` holds names only.
 - Optional: a free 10-minute UptimeRobot ping to `/health` keeps Render awake in market hours (otherwise the first request waits 30 to 60 s; the frontend retries reads once).
 - Done when: both workflows are green on GitHub and the app works after a Render sleep.
+
+### 28. Switch on and check the AI review
+- Done 2026-12-29: `025_ai_reviews.sql` applied to Supabase.
+- Create a free Gemini key and add `GEMINI_API_KEY` to the GitHub secrets and to Render.
+- Run one review and compare its figures with the page. Steps: `../AI/DESIGN.md`.
+- Done when: a weekly run saves ten reviews.
 
 ## P2
 

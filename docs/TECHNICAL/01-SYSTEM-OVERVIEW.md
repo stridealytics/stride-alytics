@@ -1,282 +1,189 @@
-# StrideAlytics — System Overview
+# StrideAlytics: System Overview
 
-> **SCOPE NOTE (2026-11-14):** Current scope is **personal use only on free tiers**. The **Mobile Application (§2.2)** and push notifications are **DEFERRED**. Paid services (Redis, Datadog, SendGrid, staging environments) are not required.
+> **Scope:** personal use on free tiers. The mobile app, PRO plan and billing are deferred or removed.
+> Last checked against the code: 2026-12-29.
 
-**Comprehensive description of the multi-platform analytics system architecture**
+## 1. What it is
 
----
+A rules-based system for analysing stocks and selling options: it screens a ticker universe, publishes
+weekly picks with a chosen contract, analyses single tickers, gates new trades with Do-Not-Trade rules,
+watches open positions and paper-tracks its own picks. An optional AI layer gives a second opinion and
+changes nothing ([AI documentation](../AI/README.md)). No orders are sent to a broker.
 
-## 1. Executive Summary
+## 2. Parts
 
-StrideAlytics is a **production-ready, multi-platform analytics system** designed for trading insights, options analysis, and investment decision-making.
+| Part | Folder | Technology | Runs on |
+|---|---|---|---|
+| Web app | `frontend/` | React 19, Vite, TailwindCSS 4, React Query, Zustand | Vercel |
+| API | `backend/` | FastAPI, SQLAlchemy, Python 3.12 | Render |
+| Screener pipeline and dashboard | `alpha/` | Python, pandas, Streamlit | GitHub Actions; dashboard separately |
+| Scheduled jobs | `scheduler/` | Python scripts | GitHub Actions |
+| Database and sign-in | `database/` | Supabase PostgreSQL, Auth, RLS, pg_cron | Supabase |
+| Second web app | `next-app/` | Next.js | See `next-app/AGENTS.md` |
+| Mobile (deferred) | `mobile/` | Expo, React Native | Not deployed |
 
-**Key Characteristics:**
-- ✅ **Multi-Platform:** Web, mobile, backend services
-- ✅ **Real-time Data:** Live market feeds, options greeks, regime analysis
-- ✅ **Scalable:** Monorepo with separate layers for independent scaling
-- ✅ **Secure:** JWT-based auth, Row-Level Security (RLS) on database
-- ✅ **Automated:** CRON jobs for data collection and analysis
-- ✅ **Cloud-Native:** Serverless-friendly deployment on Vercel, Render, Supabase
+Source: [system-architecture.mmd](diagrams/system-architecture.mmd)
 
----
+```mermaid
+flowchart TB
+    user(["User"])
+    subgraph web["Frontend (Vercel)"]
+        spa["React + Vite app"]
+    end
+    subgraph api["Backend (Render)"]
+        routes["FastAPI /api/v1"]
+    end
+    subgraph db["Supabase"]
+        pg[("PostgreSQL")]
+        auth["Auth"]
+        cron["pg_cron"]
+    end
+    subgraph gha["GitHub Actions"]
+        alpha["Alpha screener"]
+        jobs["Scheduler jobs"]
+    end
+    yahoo["Yahoo Finance"]
+    gemini["Gemini (optional)"]
+    chat["Slack or Discord alerts"]
+    dash["Streamlit dashboard"]
 
-## 2. Platform Components
-
-### 2.1 Web Application
-**Tech Stack:** React 19 + Vite + TailwindCSS 4 + custom UI components  
-**Deployment:** Vercel  
-**Purpose:** Main dashboard for traders and analysts
-
-**Key Features:**
-- Dashboard with KPIs and real-time metrics
-- Options screener with filtering and sorting
-- Greeks calculator and visualization
-- Market regime analysis
-- Weekly picks and recommendations
-- Trade log tracking
-
-### 2.2 Mobile Application
-**Tech Stack:** React Native + Expo + NativeWind  
-**Deployment:** Expo EAS Build (iOS/Android)  
-**Purpose:** On-the-go access to analytics
-
-**Key Features:**
-- All dashboard features in mobile-first UI
-- Push notifications for alerts
-- Offline-capable screens
-- Biometric authentication
-
-### 2.3 Backend API
-**Tech Stack:** FastAPI + Uvicorn + Python 3.12–3.15
-
-**Deployment:** Render  
-**Purpose:** Core business logic, data processing, external integrations
-
-**Key Features:**
-- REST endpoints for all data queries
-- Real-time WebSocket connections (optional)
-- Data aggregation from external APIs (yfinance, etc.)
-- Options analysis calculations
-- Market regime detection
-
-### 2.4 Database
-**Tech Stack:** Supabase (PostgreSQL 15+) + Auth  
-**Deployment:** Supabase Cloud  
-**Purpose:** Persistent storage, authentication, authorization
-
-**Key Features:**
-- PostgreSQL relational data
-- Supabase Auth (JWT-based)
-- Row-Level Security (RLS) policies
-- Migrations and versioning
-- Real-time subscriptions (optional)
-
-### 2.5 Schedulers
-**Tech Stack:** GitHub Actions + Python  
-**Purpose:** Automated tasks (data collection, analysis, cleanup)
-
-**Key Features:**
-- CRON jobs for market data collection
-- Daily/weekly report generation
-- Data cleanup and archival
-- Health checks and monitoring
-
----
-
-## 3. System Architecture
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                  StrideAlytics Platform                 │
-├─────────────────────────────────────────────────────────┤
-│                                                         │
-│  PRESENTATION LAYER                                    │
-│  ┌──────────────────┐        ┌──────────────────┐     │
-│  │  Web App         │        │  Mobile App      │     │
-│  │  (Vercel)        │        │  (EAS Build)     │     │
-│  └────────┬─────────┘        └────────┬─────────┘     │
-│           │                           │                │
-│           └───────────────┬───────────┘                │
-│                           ▼                            │
-│  ────────────────────────────────────────────────     │
-│                                                        │
-│  API LAYER                                           │
-│  ┌──────────────────────────────────────┐            │
-│  │      Backend API (FastAPI/Render)    │            │
-│  │  ├─ Endpoints (REST/GraphQL)         │            │
-│  │  ├─ Business Logic                   │            │
-│  │  ├─ External Integrations            │            │
-│  │  └─ Caching & Performance            │            │
-│  └────────┬─────────────────────────────┘            │
-│           │                                          │
-│           ▼                                          │
-│  ────────────────────────────────────────────────   │
-│                                                      │
-│  DATA LAYER                                         │
-│  ┌──────────────────────────────────────┐          │
-│  │    Database (Supabase PostgreSQL)    │          │
-│  │  ├─ Core Tables                      │          │
-│  │  ├─ Authentication (JWT)             │          │
-│  │  ├─ RLS Policies                     │          │
-│  │  └─ Migrations                       │          │
-│  └──────────────────────────────────────┘          │
-│                                                     │
-├─────────────────────────────────────────────────────┤
-│                                                     │
-│  AUTOMATION LAYER                                  │
-│  ┌──────────────────────────────────────┐         │
-│  │   GitHub Actions (Schedulers)        │         │
-│  │  ├─ Data Collection CRON             │         │
-│  │  ├─ Report Generation                │         │
-│  │  └─ Health Checks                    │         │
-│  └──────────────────────────────────────┘         │
-│                                                     │
-└─────────────────────────────────────────────────────┘
+    user --> spa
+    spa -- "REST with JWT" --> routes
+    spa -. "sign in" .-> auth
+    routes -- "sign in, verify token" --> auth
+    routes --> pg
+    routes -- "live prices and chains" --> yahoo
+    routes -. "AI review" .-> gemini
+    routes -- "run a job" --> gha
+    cron -- "starts daily run" --> alpha
+    alpha --> yahoo
+    alpha --> pg
+    jobs --> yahoo
+    jobs --> pg
+    jobs -. "AI review" .-> gemini
+    jobs --> chat
+    alpha --> chat
+    dash --> pg
 ```
 
----
+## 3. Functionality
 
-## 4. Technology Stack Summary
+Source: [functional-map.mmd](diagrams/functional-map.mmd)
 
-| Layer | Technology | Purpose |
-|-------|-----------|---------|
-| **Frontend** | React 19, Vite, TailwindCSS 4, custom UI components | Web UI dashboard |
-| **Mobile** | React Native, Expo, NativeWind | Mobile UI application |
-| **Backend** | FastAPI, Uvicorn, Pydantic | REST API, business logic |
-| **Database** | PostgreSQL (Supabase), Migrations | Data persistence |
-| **Auth** | Supabase Auth, JWT | User authentication & authorization |
-| **Caching** | Redis (optional) | Performance optimization |
-| **Schedulers** | GitHub Actions, Python scripts | Automation & CRON jobs |
-| **Deployment** | Vercel, Render, Supabase | Cloud hosting |
-| **CI/CD** | GitHub Actions, Docker | Build & deployment automation |
+```mermaid
+flowchart LR
+    home["Home dashboard"]
+    subgraph find["Find ideas"]
+        picks["Weekly Picks"]
+        analyze["Analyze Ticker"]
+        screener["Screener"]
+        matrix["Strategy Matrix and Guide"]
+        watch["Watchlist"]
+        chain["Option Chain and Greeks"]
+    end
+    subgraph decide["Decide and enter"]
+        regime["Regime"]
+        sizing["Position Sizing"]
+        scen["Scenarios"]
+        gate["Do-Not-Trade gate"]
+    end
+    subgraph manage["Manage"]
+        port["Portfolio and trades"]
+        exits["Exit Alerts"]
+        heat["Heat Dashboard"]
+    end
+    subgraph learn["Review"]
+        history["Recommendation History"]
+        paper["Paper Results"]
+        log["Signal Log"]
+    end
+    ai["AI view (advisory)"]
+    settings["Settings"]
 
----
-
-## 5. Data Flow
-
-### 5.1 User Request Flow
-```
-User (Web/Mobile)
-    ↓
-Frontend/Mobile App
-    ↓ (HTTP/REST API)
-Backend API (FastAPI)
-    ↓
-Database (Supabase)
-    ↓
-Response (JSON)
-    ↑
-Frontend/Mobile App
-    ↓
-Rendered UI
-```
-
-### 5.2 Scheduled Data Update Flow
-```
-GitHub Actions (CRON)
-    ↓
-Run Python Script
-    ↓
-Fetch External Data (yfinance, etc.)
-    ↓
-Process & Calculate Metrics
-    ↓
-Write to Database
-    ↓
-Trigger Notifications (optional)
-```
-
----
-
-## 6. Key Features
-
-| Feature | Layer(s) | Status |
-|---------|----------|--------|
-| User Authentication | Auth + Backend + Database | ✅ Core |
-| Options Screener | Frontend/Mobile + Backend | ✅ Core |
-| Greeks Calculator | Backend + Frontend | ✅ Core |
-| Market Regime Analysis | Backend + Frontend | ✅ Core |
-| Weekly Picks | Backend + Frontend | ✅ Core |
-| Trade Log | Frontend/Mobile + Backend | ✅ Core |
-| Real-time Updates | WebSocket (optional) | 🔄 Optional |
-| Push Notifications | Mobile + Backend | 🔄 Optional |
-| Advanced Charting | Frontend (not built yet) | 🔄 Planned |
-| Data Export | Backend + Frontend | 🔄 Optional |
-
----
-
-## 7. Security Considerations
-
-- **Authentication:** Supabase Auth with JWT tokens
-- **Authorization:** Row-Level Security (RLS) policies on database
-- **API:** Rate limiting, input validation (Pydantic)
-- **Data:** Encrypted at transit (HTTPS) and at rest
-- **Secrets:** Environment variables (no hardcoding)
-- **CI/CD:** Secure GitHub Actions workflows
-
----
-
-## 8. Scalability & Performance
-
-| Aspect | Strategy |
-|--------|----------|
-| **Frontend Load** | Vercel CDN + edge caching |
-| **API Calls** | React Query caching + pagination |
-| **Database Queries** | Indexes, query optimization, RLS |
-| **Compute** | Render auto-scaling |
-| **Background Jobs** | Async tasks, scheduled cleanup |
-| **Real-time Updates** | WebSocket connections (optional) |
-
----
-
-## 9. Deployment Environments
-
-| Environment | Web | Mobile | API | Database |
-|-------------|-----|--------|-----|----------|
-| **Development** | localhost:5173 | Expo Dev Client | localhost:8000 | Local/Dev Supabase |
-| **Staging** | preview.stridealytics... | TestFlight | staging-api... | Staging Supabase |
-| **Production** | stridealytics.vercel.app | App Store/Play | api.stridealytics... | Production Supabase |
-
----
-
-## 10. Integration Points
-
-### External APIs
-- **yfinance** - Market data, historical prices, options data
-- **Other Data Providers** - Additional market feeds (optional)
-
-### Internal Services
-- **Backend ↔ Database** - Direct SQL queries via Supabase client
-- **Frontend ↔ Backend** - REST API over HTTPS
-- **Mobile ↔ Backend** - REST API over HTTPS
-- **Schedulers ↔ Backend** - Direct database access via Python client
-
----
-
-## 11. Project Structure (High-Level)
-
-```
-stridealytics/
-├── frontend/              # React web application
-├── mobile/                # React Native mobile app
-├── backend/               # FastAPI backend services
-├── database/              # Supabase migrations & schema
-├── scheduler/             # GitHub Actions workflows
-└── infra/                 # Deployment & infrastructure configs
+    home --> picks
+    home --> exits
+    home --> port
+    picks --> analyze
+    watch --> analyze
+    screener --> analyze
+    matrix --> screener
+    analyze --> sizing
+    sizing --> gate
+    regime --> gate
+    gate --> port
+    port --> exits
+    port --> heat
+    picks -. "tracked" .-> paper
+    paper --> history
+    gate -. "decisions" .-> log
+    picks -. "second opinion" .-> ai
+    settings -. "limits" .-> gate
 ```
 
-See [03-FOLDER-STRUCTURE](./03-FOLDER-STRUCTURE.md) for complete details.
+| Page | What it does |
+|---|---|
+| Home | Portfolio value, P&L, alerts, top picks |
+| Weekly Picks | The screener's picks with contract, rank and news flag; advisory AI view of the top 10 |
+| Analyze Ticker | Technicals, valuation, volatility, catalysts, gate result and suggested trades |
+| Screener, Option Chain, Greeks | Filter option contracts, view chains, calculate Greeks |
+| Strategy Matrix, Strategy Guide | Strategies by market regime, and how each works |
+| Regime | 0 to 100 market score and state |
+| Position Sizing, Scenarios | Contracts that fit the risk limits; stress tests |
+| Portfolio | Trades, holdings, band usage, export |
+| Exit Alerts, Heat Dashboard | What needs action; concentration of risk |
+| Watchlist | Saved symbols with news flags |
+| Paper Results, Recommendation History | How the screener's picks would have done |
+| Signal Log | Gate and regime decisions, audit trail |
+| Settings | Account size, limits, regime weights, gate on or off |
 
----
+Requirements are in [04-APPLICATION-REQUIREMENTS](../BUSINESS/04-APPLICATION-REQUIREMENTS.md), their status
+in [05-IMPLEMENTATION-STATUS](../BUSINESS/05-IMPLEMENTATION-STATUS.md).
 
-## 12. Next Steps
+## 4. API
 
-- **Understanding Layers?** → Read specific [LAYERS/](./LAYERS/) documents
-- **Viewing Diagrams?** → See [02-SYSTEM-DIAGRAMS](./02-SYSTEM-DIAGRAMS.md)
-- **Folder Details?** → Check [03-FOLDER-STRUCTURE](./03-FOLDER-STRUCTURE.md)
-- **Tech Stack?** → Review [LIBRARIES-BY-LAYER](./REFERENCES/LIBRARIES-BY-LAYER.md)
-- **Deployment?** → Go to [06-DEPLOYMENT-LAYER](./LAYERS/06-DEPLOYMENT-LAYER.md) + [07-CI-CD-LAYER](./LAYERS/07-CI-CD-LAYER.md)
+| Area | Endpoints (under `/api/v1`) |
+|---|---|
+| auth | `POST /auth/login`, `POST /auth/signup`, `POST /auth/refresh`, `GET /auth/me` |
+| market | `GET /market/tickers` |
+| screener | `POST /screener/run`, `GET /screener/limits` |
+| greeks | `POST /greeks/calculate` |
+| regime | `GET /regime/score`, `GET /regime/history`, `GET /regime/{symbol}` |
+| portfolio | `GET /portfolio`, `POST /portfolio`, `GET /portfolio/bands`, `GET /portfolio/risk`, `GET /portfolio/{portfolio_id}`, `PATCH /portfolio/{portfolio_id}`, `DELETE /portfolio/{portfolio_id}` |
+| trades | `GET /trades`, `GET /trades/export.csv`, `GET /trades/{portfolio_id}`, `POST /trades`, `PATCH /trades/{trade_id}`, `POST /trades/{trade_id}/close` |
+| watchlists | `GET /watchlists`, `POST /watchlists`, `GET /watchlists/{watchlist_id}`, `DELETE /watchlists/{watchlist_id}`, `POST /watchlists/{watchlist_id}/symbols`, `DELETE /watchlists/{watchlist_id}/symbols/{symbol}`, `GET /watchlists/{watchlist_id}/export.csv` |
+| settings | `GET /settings/thresholds`, `GET /settings`, `PUT /settings`, `POST /settings/disclaimer` |
+| logs | `GET /logs/signals`, `GET /logs/audit`, `GET /logs/audit.csv` |
+| gate | `GET /gate`, `POST /gate/check` |
+| sizing | `POST /sizing/calculate` |
+| symbols | `GET /symbols/names`, `GET /symbols/flags`, `PUT /symbols/{symbol}/flag` |
+| alerts | `GET /alerts/exits`, `POST /alerts/ack`, `GET /alerts/acks` |
+| picks | `GET /picks`, `GET /picks/{pick_id}` |
+| paper | `GET /paper/report`, `GET /paper/history` |
+| pipeline | `POST /pipeline/trigger/{job}` |
+| dashboard | `GET /dashboard/summary` |
+| scenarios | `POST /scenarios/run`, `GET /scenarios`, `POST /scenarios`, `DELETE /scenarios/{scenario_id}` |
+| strategy-matrix | `GET /strategy-matrix` |
+| options | `GET /options/chain` |
+| analytics | `GET /analytics/ev-calibration` |
+| analysis | `GET /analysis/{symbol}` |
+| ai | `GET /ai/top-picks`, `POST /ai/top-picks` |
 
----
+## 5. Where rules live
 
-**Version:** A | **Last Updated:** 2026-06-15
+| Decision | Single place |
+|---|---|
+| What becomes a pick | `alpha/app/screener/`; `generate_picks.py` only copies it |
+| Entry gate, downtrend rules, sizing, alerts, paper exits | `backend/app/domain/` |
+| Strategy recommendation | `backend/app/domain/recommend.py` |
+| Trade legs and their ranking on Analyze | `frontend/src/utils/pickTrade.ts`, `rankTrades.ts` |
+| AI opinion (advisory) | `backend/app/ai/` |
+
+## 6. Security
+
+Supabase Auth tokens verified by the backend; row-level security in the database; secrets only in
+environment variables and GitHub secrets. There is no API rate limiting.
+
+## 7. Read next
+
+[System diagrams](02-SYSTEM-DIAGRAMS.md), [folder structure](03-FOLDER-STRUCTURE.md), [layers](LAYERS/),
+[AI layer](../AI/README.md), [local setup](../../LOCAL-DEV-SETUP.md).

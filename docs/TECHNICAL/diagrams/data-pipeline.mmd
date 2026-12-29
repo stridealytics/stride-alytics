@@ -1,0 +1,30 @@
+flowchart TB
+    subgraph daily["Weekdays"]
+        a["15:30 UTC alpha run"]
+        p["17:30 UTC paper tracking"]
+        s["15:15 to 20:15 UTC hourly option snapshots"]
+        c["22:00 UTC market close: chains, Greeks, regime, IV"]
+    end
+    subgraph weekly["Friday 22:00 and Saturday 12:00 UTC"]
+        g["generate_picks"]
+        r["review_picks (AI)"]
+        x["prune_data"]
+    end
+    alphaT[("daily_metrics, option_scores, bands, weekly_watchlist")]
+    picks[("weekly_picks")]
+    paperT[("paper_trades, paper_marks, stock_closes")]
+    snap[("option_snapshots")]
+    market[("options, market_regime, iv_history")]
+    ai[("ai_reviews")]
+
+    a --> alphaT
+    alphaT --> g --> picks
+    picks --> r --> ai
+    alphaT --> p --> paperT
+    picks --> p
+    picks --> s --> snap
+    c --> market
+    x -. "removes old rows" .-> alphaT
+    x -.-> picks
+    x -.-> market
+    x -.-> ai

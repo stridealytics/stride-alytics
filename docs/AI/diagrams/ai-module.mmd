@@ -1,0 +1,13 @@
+flowchart LR
+    core["Existing app: data, domain rules, endpoints"]
+    subgraph ai["AI module"]
+        be["backend/app/ai"]
+        fe["frontend/src/features/ai"]
+    end
+    wiring["Plug-in lines: router, models, PicksPage, weekly script"]
+
+    be -- "may read" --> core
+    wiring --> be
+    wiring --> fe
+    fe -- "/api/v1/ai" --> be
+    core -. "must not import" .-x be
