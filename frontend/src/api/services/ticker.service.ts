@@ -10,7 +10,7 @@
 import { marketApi } from "../endpoints";
 import type { TickerData } from "../../types/market";
 
-const DEFAULT_TICKERS: readonly string[] = ["SPY", "QQQ", "DIA", "VIX"];
+const DEFAULT_TICKERS: readonly string[] = ["SPY", "QQQ", "DIA", "VIX", "SPX", "IXIC", "DJI", "RUT"];
 const POLL_INTERVAL_MS = 30_000;
 
 export interface TickerServiceOptions {
