@@ -18,7 +18,7 @@ Delete an item when it is done and validated (see [README](README.md)). Last upd
 | 25 | Decide the open-interest rule and stale-earnings fail-safe (live-data findings, 2026-11-14) | P1 | you | Findings recorded |
 | 26 | Rotate the possibly exposed Google service-account key | P1 | you | Template fixed; rotate the key in Google Cloud |
 | 27 | Apply the architecture-review hardening (migration 013, pooler URL, signup off, new workflows) | P1 | you | Code done and tested; needs your Supabase and GitHub access |
-| 28 | Switch on and check the AI review | P1 | you | Built and tested without the live model; needs a Gemini key (migration 025 applied 2026-12-29) |
+| 28 | Switch on and check the AI review | P1 | you | Runs locally with a Gemini key; production needs the key, and AI View has no live answer yet |
 | 6 | Run live data ingestion for alpha | P2 | you | Free data chosen; `INGEST_LIVE=1` set; run once to check |
 | 7 | Remove old duplicate rows in Supabase | P2 | you | Needs the database |
 | 8 | Password-protect the Streamlit dashboard | P2 | you | Needs hosting access |
@@ -94,8 +94,10 @@ Delete an item when it is done and validated (see [README](README.md)). Last upd
 
 ### 28. Switch on and check the AI review
 - Done 2026-12-29: `025_ai_reviews.sql` applied to Supabase.
-- Create a free Gemini key and add `GEMINI_API_KEY` to the GitHub secrets and to Render.
-- Run one review and compare its figures with the page. Steps: `../AI/DESIGN.md`.
+- Done 2026-12-29: run locally with a Gemini key.
+- Add `GEMINI_API_KEY` to the GitHub secrets and to Render.
+- When the free limit resets, run the reviews again (older ones have no Your Rules or AI View) and
+  compare the figures with the page. Steps: `../AI/DESIGN.md`.
 - Done when: a weekly run saves ten reviews.
 
 ## P2

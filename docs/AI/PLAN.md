@@ -15,7 +15,7 @@
 
 | # | Feature | Status |
 |---|---------|--------|
-| 1 | **Top 10 weekly picks review**: one review per pick, then a comparison; weekly and on a button | Built, not yet run against the live model |
+| 1 | **Top 10 weekly picks review**: one review per pick with Your Rules and AI View, then a comparison; weekly and on a button | Built; AI View not yet seen from the live model |
 | 2 | **Single-ticker review** on the Analyze page: explain and challenge | Planned |
 | 3 | **News and catalyst research**: may suggest a news flag; the user sets it (BR-021) | Headlines feed feature 1; the flag suggestion is planned |
 | 4 | **Accuracy tracking**: compare verdicts with paper-trade results | Verdicts are stored; the comparison is planned |
@@ -29,15 +29,21 @@
   company metrics, valuation (without a sector P/E), up to 4 years of key financial statement rows,
   earnings and ex-dividend dates, up to 8 headlines. Missing items are left out.
 - **Output per pick:** verdict (`support`, `caution`, `avoid`), summary, business health, contract view,
-  bull case, bear case, risks, missing data, headlines used.
+  bull case, bear case, risks, missing data, headlines used, and the AI's suggestion (strategy, why, what
+  would change its view).
+- **Your Rules:** the Analyze ranking and pause state, stored with each review. It uses the Settings regime
+  weights but no account size or holdings, so account and correlation pauses show only on the Analyze page,
+  which uses today's live ranking. Reviews made before this have neither line until they are run again.
 - **Comparison:** strongest, weakest, shared risks.
 - **Failures:** a failed pick is tried once more after the others. If some are still missing, the button
   reviews only those (it still counts as one of the daily runs). Each ticker shows its newest successful
   review of the week.
 - **When:** after `generate_picks.py` in `weekly.yml` (`source = auto`); "Review Top 10 Now" on the page or
   "Run AI Review" on a failed card (`source = manual`, 30 ticker reviews a day). The Saturday rerun retries only failed picks.
-- **Screen:** "AI Review: Top 10" at the top of Weekly Picks, collapsed until expanded; then every ticker is listed.
-  Each reviewed pick's card also shows its own review, collapsed.
+- **Screen:** "AI Review: Top 10" at the top of Weekly Picks, collapsed until expanded; each row also
+  shows "Your Rules" and "AI View". A pick card shows the two lines, with the rest behind "Show Full
+  Review" / "Hide Full Review". The Analyze page also shows the reasons and headlines. All states:
+  [What the user sees](BUSINESS.md#what-the-user-sees).
 - **Code:** see [Module layout](DESIGN.md#module-layout); weekly step `scheduler/scripts/review_picks.py`, migration
   `025_ai_reviews.sql`.
 

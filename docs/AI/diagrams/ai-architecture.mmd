@@ -14,9 +14,10 @@ flowchart LR
 
     sources["Yahoo: prices, financials, headlines"]
     model["Gemini free tier"]
-    ui["AI review panel on Weekly Picks"]
+    ui["AI Review on Weekly Picks and Analyze"]
 
     picks -- "read only" --> facts
+    analysis -- "Your Rules, read only" --> facts
     sources --> facts
     facts --> review
     review --> client
