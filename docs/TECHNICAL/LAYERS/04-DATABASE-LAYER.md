@@ -20,6 +20,14 @@ The **Database Layer** provides persistent data storage, user authentication, an
 
 ---
 
+## Current state (2026-12-29)
+
+Where this differs from the text below, this section is right.
+
+- **Application tables:** `ai_reviews`, `alert_acks`, `weekly_picks`, `iv_history`, `signal_log`, `audit_events`, `market_regime`, `options`, `paper_trades`, `paper_marks`, `stock_closes`, `portfolios`, `scenarios`, `option_snapshots`, `ticker_universe`, `trades`, `users`, `user_settings`, `watchlists`, `watchlist_items`, `symbol_flags`.
+- **Alpha tables** (`alpha/app/supabase_schema.sql`): `daily_metrics`, `option_scores`, `bands`, `weekly_watchlist`, `alpha_trades`, `alpha_audit_log`, `ticker_universe`, `alpha_state`.
+- The latest migration is `025_ai_reviews`. There is no `trade_log` table. Relations: [data model](../02-SYSTEM-DIAGRAMS.md).
+
 ## 1. Technology Stack
 
 | Tool | Purpose |

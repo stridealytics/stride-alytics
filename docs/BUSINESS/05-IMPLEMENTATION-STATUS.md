@@ -38,6 +38,10 @@ Last updated: 2026-11-14, after **Phase 4 (analytics)**.
 | **FR-1100–1160** Strategy Design Matrix | **Built** (grid, filters, gate overlay); strategy detail page **Planned** | Six strategies x three regimes with availability, layers, bands and gate status; each cell links to the Screener, not a dedicated strategy page (FR-1140 / BR-093) |
 | **FR-1200–1240** Dedicated section pages on real data | **Built** | Exit Alerts, Weekly Picks, Portfolio (Active Holdings and Active Trades are its tabs) and Strategy Matrix. Weekly Picks stay empty until the scheduler has written `weekly_picks` rows; short put and call spread picks carry a contract, target and stop (migrations 019 and 021) when one passes the limits in [ALPHA_BUSINESS_LOGIC](ALPHA_BUSINESS_LOGIC.md) |
 
+## AI review (advisory)
+
+Status of FR-1300 to FR-1380 and BR-130 to BR-137: [AI business rules and requirements](../AI/BUSINESS.md).
+
 ## Business rules
 
 | Rule | Status |

@@ -1,0 +1,24 @@
+sequenceDiagram
+    actor User
+    participant App as Web app
+    participant API as POST /trades
+    participant Gate as Gate rules
+    participant DB as Database
+
+    User->>App: Record a trade
+    App->>API: Trade details
+    API->>DB: Settings, open trades, realized P&L
+    alt Back-dated entry
+        API->>DB: Note that the gate was skipped
+    else New entry
+        API->>Gate: Regime, limits, symbol data, correlation
+        Note over Gate: Downtrend rules apply even with the gate off
+        Gate-->>API: Pass, or reasons
+    end
+    alt Blocked
+        API->>DB: Signal log
+        API-->>App: 409 with every reason
+    else Allowed
+        API->>DB: Save the trade
+        API-->>App: 201
+    end

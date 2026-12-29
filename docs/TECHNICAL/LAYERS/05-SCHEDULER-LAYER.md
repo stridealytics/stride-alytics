@@ -12,6 +12,22 @@
 
 ---
 
+## Current state (2026-12-29)
+
+Where this differs from the text below, this section is right.
+
+| Workflow | When (UTC) | Runs |
+|---|---|---|
+| `alpha-daily-run` | Mon-Fri 15:30, started by Supabase pg_cron | `alpha/app/main.py` |
+| `paper-tracking` | Mon-Fri 17:30 | `paper_track.py` |
+| `option-snapshots` | Mon-Fri, hourly 15:15 to 20:15 | `snapshot_options.py` |
+| `market-close` | Mon-Fri 22:00 | `fetch_market_data.py`, `calculate_greeks.py`, `generate_regime.py`, `record_iv.py` |
+| `weekly` | Fri 22:00, Sat 12:00 | `generate_picks.py`, `review_picks.py`, `prune_data.py` |
+| `health-check` | every 6 hours | `health_check.py` |
+| `database-backup` | Sun 06:00 | database dump |
+
+Diagram: [data pipeline](../02-SYSTEM-DIAGRAMS.md).
+
 ## Overview
 
 The **Scheduler Layer** automates recurring tasks like data collection, analysis, report generation, and system maintenance using GitHub Actions CRON jobs and event-driven workflows.

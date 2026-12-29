@@ -59,8 +59,8 @@ docs/TECHNICAL/RULES/
 | `frontend/src/types/**` | [api-flow/API-FLOW.md](api-flow/API-FLOW.md) §3, [frontend/FRONTEND-CODING-STANDARDS.md](frontend/FRONTEND-CODING-STANDARDS.md) |
 | `database/migrations/**` | [database/DATABASE-MIGRATIONS.md](database/DATABASE-MIGRATIONS.md) |
 | `database/rls-policies/**` | [database/DATABASE-RLS-POLICIES.md](database/DATABASE-RLS-POLICIES.md) |
-| `mobile/**` (today) | [mobile/MOBILE-PARITY-TODO.md](mobile/MOBILE-PARITY-TODO.md) — most rules translate 1:1 from [frontend/](../frontend/) |
-| `docs/**` | [../README.md](../README.md) + [../../README.md](../../README.md) (no rule doc — just style) |
+| `mobile/**` (today) | [mobile/MOBILE-PARITY-TODO.md](mobile/MOBILE-PARITY-TODO.md) — most rules translate 1:1 from [frontend/](frontend/) |
+| `docs/**` | [docs/README.md](../../README.md) (no rule doc — just style) |
 | Anything else | Read [../00-ARCHITECTURE-INDEX.md](../00-ARCHITECTURE-INDEX.md) first |
 
 ## Active TODOs (cross-cutting)

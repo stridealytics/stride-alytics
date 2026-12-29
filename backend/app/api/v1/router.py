@@ -12,6 +12,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
+from app.ai.router import router as ai_router
 from app.api.v1.endpoints import (
     alerts,
     analysis,
@@ -63,6 +64,7 @@ router.include_router(strategy_matrix.router, prefix="/strategy-matrix", tags=["
 router.include_router(options.router, prefix="/options", tags=["options"])
 router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
 router.include_router(analysis.router, prefix="/analysis", tags=["analysis"])
+router.include_router(ai_router, prefix="/ai", tags=["ai"])
 
 
 @router.get("/health", tags=["health"])

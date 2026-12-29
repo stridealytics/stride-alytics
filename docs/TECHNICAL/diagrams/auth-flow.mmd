@@ -1,0 +1,15 @@
+sequenceDiagram
+    actor User
+    participant App as Web app
+    participant API as Backend
+    participant SB as Supabase Auth
+
+    User->>App: Email and password
+    App->>API: POST /auth/login
+    API->>SB: Sign in
+    SB-->>API: Access and refresh tokens
+    API-->>App: Tokens
+    App->>API: Request with the access token
+    API->>API: Verify signature (shared secret or published keys)
+    API-->>App: Data for that user
+    App->>API: POST /auth/refresh when the token expires

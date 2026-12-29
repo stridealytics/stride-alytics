@@ -1,0 +1,13 @@
+erDiagram
+    users ||--o{ portfolios : owns
+    portfolios ||--o{ trades : holds
+    users ||--o{ trades : records
+    users ||--|| user_settings : has
+    users ||--o{ watchlists : has
+    watchlists ||--o{ watchlist_items : contains
+    users ||--o{ symbol_flags : sets
+    users ||--o{ scenarios : saves
+    users ||--o{ alert_acks : acknowledges
+    trades ||--o{ alert_acks : "raised for"
+    paper_trades ||--o{ paper_marks : "priced by"
+    weekly_picks ||--o{ ai_reviews : "reviewed in"

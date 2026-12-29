@@ -1,0 +1,12 @@
+flowchart TB
+    start["Check settings"] --> load["Load data: Yahoo, else stored rows, else local CSV"]
+    load --> ok{"Real data?"}
+    ok -- "no" --> fail["Stop and alert. Nothing written"]
+    ok -- "yes" --> score["Score options"]
+    score --> bands["Assign bands"]
+    bands --> strat["Tag strategies"]
+    strat --> filt["Daily filters"]
+    filt --> watch["Weekly watchlist"]
+    watch --> write["Write changes to Supabase"]
+    write --> contracts["Choose contracts (live data only)"]
+    contracts --> sheets["Google Sheets (only if configured)"]

@@ -1,0 +1,161 @@
+# AI: Architecture and Design
+
+[AI documentation index](README.md)
+
+## Architecture
+
+The AI layer reads from the rule-based system and writes only to its own table.
+Source: [ai-architecture.mmd](diagrams/ai-architecture.mmd).
+
+```mermaid
+flowchart LR
+    subgraph core["Rule-based system (unchanged)"]
+        market["Market data"] --> formulas["Formulas and rules"]
+        formulas --> picks[("weekly_picks")]
+        formulas --> analysis["Analysis, gate, paper tracking"]
+    end
+
+    subgraph ai["app/ai module (advisory, read-only)"]
+        facts["data: gather facts"]
+        review["rules and service: prompts, checks"]
+        client["llm: Gemini client"]
+        store[("ai_reviews")]
+    end
+
+    sources["Yahoo: prices, financials, headlines"]
+    model["Gemini free tier"]
+    ui["AI view panel on Weekly Picks"]
+
+    picks -- "read only" --> facts
+    sources --> facts
+    facts --> review
+    review --> client
+    client <--> model
+    review --> store
+    store --> ui
+```
+
+Flow of the top 10 review. Source: [ai-top10-review.mmd](diagrams/ai-top10-review.mmd).
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Page as Weekly Picks page
+    participant API as Backend
+    participant Job as Weekly job
+    participant AI as Gemini
+    participant DB as Database
+
+    Note over Job,DB: Automatic, after picks are generated
+    Job->>DB: Read the latest week's picks
+    loop Each of the top 10 not yet reviewed
+        Job->>AI: Facts for one pick
+        AI-->>Job: JSON opinion
+        Job->>DB: Save to ai_reviews (auto)
+    end
+    Job->>AI: The reviews, to compare
+    Job->>DB: Save the comparison
+
+    Note over User,DB: On demand, 3 times a day at most
+    User->>Page: Review top 10 now
+    Page->>API: POST /api/v1/ai/top-picks
+    API-->>Page: 202 accepted
+    API->>AI: Same steps, in the background
+    API->>DB: Save to ai_reviews (manual)
+    loop While running
+        Page->>API: GET /api/v1/ai/top-picks
+        API-->>Page: Progress and saved reviews
+    end
+```
+
+## Module boundary
+
+Source: [ai-module.mmd](diagrams/ai-module.mmd).
+
+```mermaid
+flowchart LR
+    core["Existing app: data, domain rules, endpoints"]
+    subgraph ai["AI module"]
+        be["backend/app/ai"]
+        fe["frontend/src/features/ai"]
+    end
+    wiring["Plug-in lines: router, models, PicksPage, weekly script"]
+
+    be -- "may read" --> core
+    wiring --> be
+    wiring --> fe
+    fe -- "/api/v1/ai" --> be
+    core -. "must not import" .-x be
+```
+
+## Module layout
+
+The AI layer is its own module in the backend and the frontend, grouped by feature. This is the one
+exception to the group-by-layer convention; the layers stay as separate files inside it.
+
+| Path | Holds |
+|---|---|
+| `backend/app/ai/router.py` | `/api/v1/ai/*` |
+| `backend/app/ai/rules.py` | Prompts, output shapes, checks (pure) |
+| `backend/app/ai/data.py`, `service.py` | Gathering facts, running a review |
+| `backend/app/ai/llm.py`, `config.py` | Model client and AI settings |
+| `backend/app/ai/model.py`, `repository.py` | The `ai_reviews` table |
+| `backend/tests/ai/` | Its tests |
+| `frontend/src/features/ai/` | Panel, API calls, hooks, types, test |
+
+**Rule:** `ai` may read from the rest of the app; nothing else may import it. The exceptions are the
+lines that plug it in: the route (`api/v1/router.py`), the table (`models/__init__.py`), the panel
+(`PicksPage.tsx`) and the weekly script.
+
+**To remove it:** delete the two folders, those lines, the weekly step and script, the `GEMINI_API_KEY`
+entries and the pruning rule, then run `025_ai_reviews_down.sql`.
+
+This is separation of code, not a security boundary: the module runs in the backend process with the same
+database access.
+
+## Where the other parts of the repo stand
+
+- **Alpha:** no AI code and no changes. It decides the picks as before; the AI reads the published
+  `weekly_picks` afterwards.
+- **Database:** one additive migration, `025_ai_reviews.sql` with `025_ai_reviews_down.sql`. No existing table
+  changes. Signed-in users can read the table; only the backend and the scheduler write it.
+
+## Data
+
+One table, `ai_reviews` (migration 025): one row per pick review and one per comparison, never updated.
+It holds the run, source (`auto` or `manual`), week, symbol, model, prompt version, the exact input, the
+output, verdict and error. Rows older than 365 days are pruned.
+
+## API
+
+| Method and path | Does |
+|---|---|
+| `GET /api/v1/ai/top-picks` | Latest review of this week's picks, progress, and picks not yet reviewed |
+| `POST /api/v1/ai/top-picks` | Starts a review: `202`; `503` without a key; `409` if running or no picks; `429` over 3 a day |
+
+## Setup
+
+1. Create a free key at [AI Studio](https://aistudio.google.com).
+2. Apply `database/migrations/025_ai_reviews.sql` in the Supabase SQL Editor.
+   Or run the `database-migrate` workflow with `target` = `025_ai_reviews.sql`. It runs by itself only on
+   a push to `main`, so merging into `develop` does not apply it.
+3. Add `GEMINI_API_KEY` to the GitHub repository secrets (weekly run) and to Render (button).
+   Optional: the `AI_MODEL` repository variable and Render setting.
+4. Locally, set `GEMINI_API_KEY` in `backend/.env`.
+
+Without the key the AI layer is off.
+
+## Verification
+
+- Automated (no network): `backend/tests/ai/`,
+  `scheduler/tests/test_review_picks.py`, `frontend/src/features/ai/AiTopPicksPanel.test.tsx`.
+- Still to do with a real key: run one review, compare every figure with the page, check that the model
+  ID and rate limits hold, and judge the answers on 10 real picks.
+
+## Limits to keep in mind
+
+- A verdict is an opinion. Nothing shows yet that it improves results.
+- Free data has gaps: no earnings call transcripts or analyst research, headlines only, no company
+  financials for ETFs.
+- The check on figures is a warning, not proof: a wrong figure that matches another input value passes.
+- A run started by the button is lost if the backend restarts; saved reviews stay.

@@ -1,0 +1,12 @@
+flowchart TB
+    req["HTTP request"] --> mw["Middleware: auth, errors"]
+    mw --> ep["api/v1/endpoints + schemas"]
+    ep --> svc["services: orchestration and external data"]
+    ep --> dom["domain: pure rules and formulas"]
+    svc --> dom
+    ep --> repo["repositories"]
+    svc --> repo
+    repo --> models["models"]
+    models --> db[("PostgreSQL, or SQLite in tests")]
+    svc --> ext["Yahoo, Supabase Auth, Gemini"]
+    shared["scheduler scripts"] -. "reuse the same rules" .-> dom

@@ -1,0 +1,12 @@
+flowchart LR
+    dev["Push or pull request to develop or main"] --> ci["CI: backend, frontend, alpha, database, scheduler"]
+    dev --> be["backend-ci-cd (backend changes)"]
+    dev --> fe["frontend-ci-cd (frontend changes)"]
+    be --> render["Render deploy hook"]
+    fe --> vercel["Vercel deploy"]
+    main["Push to main with database changes, or manual run"] --> mig["database-migrate"]
+    mig --> supa[("Supabase")]
+    sun["Sunday 06:00 UTC"] --> backup["database-backup"]
+    supa --> backup
+    six["Every 6 hours"] --> health["health-check"]
+    health --> render

@@ -21,6 +21,14 @@ stridealytics/
 
 ---
 
+## Current state (2026-12-29)
+
+Where this differs from the text below, this section is right.
+
+The trees below are the original design and are not exact. Top level today: `alpha/` (screener pipeline and Streamlit), `backend/`, `frontend/`, `next-app/`, `mobile/` (deferred), `scheduler/`, `database/`, `infra/`, `scripts/`, `docs/`.
+
+---
+
 ## 1. Frontend (React + Vite + Tailwind)
 
 ```

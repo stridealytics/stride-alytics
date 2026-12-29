@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor User
+    participant Page as Weekly Picks page
+    participant API as Backend
+    participant Job as Weekly job
+    participant AI as Gemini
+    participant DB as Database
+
+    Note over Job,DB: Automatic, after picks are generated
+    Job->>DB: Read the latest week's picks
+    loop Each of the top 10 not yet reviewed
+        Job->>AI: Facts for one pick
+        AI-->>Job: JSON opinion
+        Job->>DB: Save to ai_reviews (auto)
+    end
+    Job->>AI: The reviews, to compare
+    Job->>DB: Save the comparison
+
+    Note over User,DB: On demand, 3 times a day at most
+    User->>Page: Review top 10 now
+    Page->>API: POST /api/v1/ai/top-picks
+    API-->>Page: 202 accepted
+    API->>AI: Same steps, in the background
+    API->>DB: Save to ai_reviews (manual)
+    loop While running
+        Page->>API: GET /api/v1/ai/top-picks
+        API-->>Page: Progress and saved reviews
+    end

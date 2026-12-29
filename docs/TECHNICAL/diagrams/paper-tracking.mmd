@@ -1,0 +1,12 @@
+flowchart TB
+    run["Weekday run while New York is open"] --> check["Price every open paper trade"]
+    check --> rule{"Exit rule met?"}
+    rule -- "credit: target half the credit, stop at twice" --> close["Close and record"]
+    rule -- "debit: target 50% or 75% of max profit, stop at half" --> close
+    rule -- "21 days to expiry" --> close
+    rule -- "no" --> keep["Keep open"]
+    run --> enter["Open trades for the last watchlist before this week"]
+    enter --> quotes{"Quotes available?"}
+    quotes -- "yes" --> open["Sell at bid, buy at ask"]
+    quotes -- "no" --> later["Try again next run"]
+    close --> report["Recommendation History and Paper Results"]
