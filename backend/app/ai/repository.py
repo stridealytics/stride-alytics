@@ -22,27 +22,31 @@ async def add_review(session: AsyncSession, row: dict[str, Any]) -> None:
     await session.commit()
 
 
-async def latest_run(session: AsyncSession, week_of: date) -> list[AiReview]:
-    """Every row of the newest run for ``week_of``."""
-    run_id = await session.scalar(
-        select(AiReview.run_id)
-        .where(AiReview.week_of == week_of)
-        .order_by(AiReview.created_at.desc())
-        .limit(1)
-    )
-    if run_id is None:
-        return []
+async def week_reviews(session: AsyncSession, week_of: date) -> list[AiReview]:
+    """Every row for ``week_of``, oldest first."""
     rows = await session.scalars(
-        select(AiReview).where(AiReview.run_id == run_id).order_by(AiReview.created_at)
+        select(AiReview).where(AiReview.week_of == week_of).order_by(AiReview.created_at)
     )
     return list(rows.all())
 
 
-async def manual_runs_today(session: AsyncSession) -> int:
+def best_per_symbol(rows: list[AiReview]) -> dict[str, AiReview]:
+    """Each ticker's newest successful review, or its newest failure if it has none."""
+    best: dict[str, AiReview] = {}
+    for row in rows:
+        if row.kind == "pick" and (
+            row.output or not (row.symbol in best and best[row.symbol].output)
+        ):
+            best[row.symbol] = row
+    return best
+
+
+async def manual_reviews_today(session: AsyncSession) -> int:
+    """Ticker reviews asked for by hand today (comparisons are not counted)."""
     start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     count = await session.scalar(
-        select(func.count(func.distinct(AiReview.run_id))).where(
-            AiReview.source == "manual", AiReview.created_at >= start
+        select(func.count()).where(
+            AiReview.source == "manual", AiReview.kind == "pick", AiReview.created_at >= start
         )
     )
     return int(count or 0)

@@ -31,9 +31,13 @@
 - **Output per pick:** verdict (`support`, `caution`, `avoid`), summary, business health, contract view,
   bull case, bear case, risks, missing data, headlines used.
 - **Comparison:** strongest, weakest, shared risks.
-- **When:** after `generate_picks.py` in `weekly.yml` (`source = auto`); "Review top 10 now" on the page
-  (`source = manual`, 3 a day). The Saturday rerun retries only failed picks.
-- **Screen:** "AI view of the top 10" below the picks, closed until opened.
+- **Failures:** a failed pick is tried once more after the others. If some are still missing, the button
+  reviews only those (it still counts as one of the daily runs). Each ticker shows its newest successful
+  review of the week.
+- **When:** after `generate_picks.py` in `weekly.yml` (`source = auto`); "Review Top 10 Now" on the page or
+  "Run AI Review" on a failed card (`source = manual`, 30 ticker reviews a day). The Saturday rerun retries only failed picks.
+- **Screen:** "AI Review: Top 10" at the top of Weekly Picks, collapsed until expanded; then every ticker is listed.
+  Each reviewed pick's card also shows its own review, collapsed.
 - **Code:** see [Module layout](DESIGN.md#module-layout); weekly step `scheduler/scripts/review_picks.py`, migration
   `025_ai_reviews.sql`.
 

@@ -324,3 +324,32 @@ def test_a_chosen_contract_is_not_judged_by_the_ticker_level_spread():
     picks = gp.build_picks(rows, "2026-01-05", liquidity=liquidity)
     assert {p["symbol"] for p in picks} == {"PUT", "CONDOR"}
     assert all("thin liquidity" not in p["rationale"] for p in picks)
+
+
+def test_only_the_reason_changes_on_picks_without_a_contract(monkeypatch):
+    gp = importlib.import_module("generate_picks")
+    answers = [[{"week_of": "2026-12-28"}], [{"symbol": "AAPL", "contract_note": "old"}]]
+    patched = []
+
+    class Answer:
+        def __init__(self, data=None):
+            self.data = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.data
+
+    class Table:
+        def get(self, url, **kwargs):
+            return Answer(answers.pop(0))
+
+        def patch(self, url, **kwargs):
+            patched.append(kwargs["json"])
+            return Answer()
+
+    rows = [{"ticker": "AAPL", "contract_note": "new"}, {"ticker": "MSFT", "contract_note": "x"}]
+    monkeypatch.setattr(gp, "fetch_latest_watchlist", lambda client: (date(2026, 12, 29), rows))
+    assert gp.refresh_notes(Table()) == 1
+    assert patched == [{"contract_note": "new"}]

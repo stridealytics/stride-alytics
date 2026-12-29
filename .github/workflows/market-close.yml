@@ -58,6 +58,10 @@ jobs:
         if: always()
         run: uv run python scripts/record_iv.py
 
+      - name: Refresh why picks have no contract
+        if: always()
+        run: uv run python scripts/generate_picks.py --notes-only
+
       - name: Notify Slack on failure
         if: failure()
         env:

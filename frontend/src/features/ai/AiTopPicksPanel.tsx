@@ -1,17 +1,16 @@
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { extractErrorMessage } from "../../api/errors";
-import { useAiReviewTopPicks, useAiTopPicks } from "./hooks";
 import { Badge, Button, Card } from "../../components/ui";
-import type { AiPickReview, AiVerdict } from "./types";
+import { useAiReviewTopPicks, useAiTopPicks } from "./hooks";
+import { Line, Points, ReviewDetail, Unverified } from "./ReviewDetail";
+import type { AiComparison, AiPickReview, AiVerdict } from "./types";
+import { LABELS, TONES } from "./tones";
 
-const TONES: Record<AiVerdict, "green" | "yellow" | "red"> = {
-  support: "green",
-  caution: "yellow",
-  avoid: "red",
-};
+const VERDICTS = Object.keys(TONES) as AiVerdict[];
 
-/** The AI's opinion on the top ten picks. It changes nothing above it, and starts closed. */
+/** The AI's opinion on the top ten picks. It changes none of them, and starts collapsed. */
 export function AiTopPicksPanel() {
   const [open, setOpen] = useState(false);
   const query = useAiTopPicks();
@@ -19,23 +18,51 @@ export function AiTopPicksPanel() {
   const data = query.data;
   if (!data) return null;
 
+  const failed = data.reviews.filter((r) => !r.verdict).length;
+  const waiting = data.unreviewed.filter((s) => !data.reviews.some((r) => r.symbol === s));
+  // With some picks missing the button reviews only those.
+  const missing = data.reviews.some((r) => r.verdict) ? data.unreviewed.length : 0;
+
   return (
     <Card
-      title="AI view of the top 10"
+      className="border-indigo-200"
+      bodyClassName="space-y-3"
+      title={
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="flex items-center gap-2 text-left"
+        >
+          <ChevronDown aria-hidden className={`h-4 w-4 transition-transform ${open ? "" : "-rotate-90"}`} />
+          AI Review: Top 10
+        </button>
+      }
       subtitle="A second opinion from an AI model. It changes no pick, rank or rule, and it can be wrong."
       actions={
-        <>
-          <Button size="sm" variant="secondary" onClick={() => setOpen(!open)}>
-            {open ? "Hide" : "Show"}
+        data.enabled && (
+          <Button size="sm" loading={review.isPending || data.running} onClick={() => review.mutate()}>
+            {missing > 0 ? `Review ${missing} Missing` : "Review Top 10 Now"}
           </Button>
-          {data.enabled && (
-            <Button size="sm" loading={review.isPending || data.running} onClick={() => review.mutate()}>
-              Review top 10 now
-            </Button>
-          )}
-        </>
+        )
       }
     >
+      <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
+        {VERDICTS.map((verdict) => {
+          const count = data.reviews.filter((r) => r.verdict === verdict).length;
+          return count ? (
+            <Badge key={verdict} tone={TONES[verdict]}>
+              {count} {LABELS[verdict]}
+            </Badge>
+          ) : null;
+        })}
+        {failed > 0 && <Badge tone="gray">{failed} Failed</Badge>}
+        <span>
+          {data.reviewed_at
+            ? `${data.source === "auto" ? "Weekly review" : "Your review"}, ${new Date(data.reviewed_at).toLocaleString()}`
+            : "Not reviewed yet."}
+        </span>
+      </div>
       {data.running && (
         <p role="status" className="text-sm text-gray-600">
           Reviewing {data.done} of {data.total}. This takes a few minutes.
@@ -49,103 +76,64 @@ export function AiTopPicksPanel() {
       {!data.enabled && (
         <p className="text-sm text-gray-600">The AI review is off. Add GEMINI_API_KEY to switch it on.</p>
       )}
-      {!open ? (
-        <p className="text-sm text-gray-500">
-          {data.reviewed_at
-            ? `Last reviewed ${new Date(data.reviewed_at).toLocaleString()}. Hidden until you choose Show.`
-            : "Not reviewed yet."}
-        </p>
-      ) : (
+      {open && (
         <div className="space-y-3">
+          {data.comparison && <Compared comparison={data.comparison} />}
+          <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200">
+            {data.reviews.map((r) => (
+              <Review key={r.symbol} review={r} />
+            ))}
+            {waiting.map((symbol) => (
+              <Row key={symbol} symbol={symbol} note="Not reviewed yet." />
+            ))}
+          </ul>
           {data.model && (
             <p className="text-xs text-gray-500">
-              {data.source === "auto" ? "Weekly review" : "Your review"} by {data.model}. News is headlines only.
+              By {data.model}. News is headlines only. Open a ticker for the full review.
             </p>
           )}
-          {data.unreviewed.length > 0 && data.reviews.length > 0 && (
-            <p className="text-xs text-amber-800">No review yet for {data.unreviewed.join(", ")}.</p>
-          )}
-          {data.comparison && (
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
-              <p className="whitespace-pre-line">{data.comparison.summary}</p>
-              <Line label="Strongest" text={data.comparison.strongest.join(", ")} />
-              <Line label="Weakest" text={data.comparison.weakest.join(", ")} />
-              <Points label="Shared risks" items={data.comparison.overlaps} />
-              <Unverified figures={data.comparison.unverified_figures} />
-            </div>
-          )}
-          {data.reviews.map((r) => (
-            <Review key={r.symbol} review={r} />
-          ))}
         </div>
       )}
     </Card>
   );
 }
 
-function Review({ review: { symbol, verdict, error, opinion, news } }: { review: AiPickReview }) {
-  if (!opinion || !verdict) {
-    return <p className="text-sm text-gray-500">{`${symbol}: ${error ?? "No review."}`}</p>;
-  }
-  const used = news.filter((n) => opinion.news_ids.includes(n.id));
+function Compared({ comparison }: { comparison: AiComparison }) {
   return (
-    <details className="rounded-lg border border-gray-200 p-3 text-sm">
-      <summary className="cursor-pointer">
-        <span className="mr-2 font-semibold">{symbol}</span>
-        <Badge tone={TONES[verdict]}>{verdict}</Badge>
-        <span className="ml-2 text-gray-700">{opinion.summary}</span>
-      </summary>
-      <div className="mt-2 space-y-1">
-        <Line label="Business" text={opinion.business} />
-        <Line label="Contract" text={opinion.contract} />
-        <Points label="For" items={opinion.bull_case} />
-        <Points label="Against" items={opinion.bear_case} />
-        <Points label="Risks" items={opinion.risks} />
-        <Points label="Missing data" items={opinion.data_gaps} />
-        {used.length > 0 && (
-          <ul className="list-disc pl-5 text-xs">
-            {used.map((n) => (
-              <li key={n.id}>
-                <a href={n.url} target="_blank" rel="noreferrer noopener" className="text-indigo-600 hover:underline">
-                  {n.title}
-                </a>
-                <span className="text-gray-500"> {[n.publisher, n.published].filter(Boolean).join(", ")}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Unverified figures={opinion.unverified_figures} />
-      </div>
-    </details>
+    <div className="rounded-lg bg-indigo-50 p-3 text-sm">
+      <p className="whitespace-pre-line">{comparison.summary}</p>
+      <Line label="Strongest" text={comparison.strongest.join(", ")} />
+      <Line label="Weakest" text={comparison.weakest.join(", ")} />
+      <Points label="Shared Risks" items={comparison.overlaps} />
+      <Unverified figures={comparison.unverified_figures} />
+    </div>
   );
 }
 
-function Line({ label, text }: { label: string; text: string }) {
-  return text ? (
-    <p>
-      <span className="font-medium">{label}: </span>
-      {text}
-    </p>
-  ) : null;
+/** A ticker without a review to open. */
+function Row({ symbol, note }: { symbol: string; note: string }) {
+  return (
+    <li className="flex gap-3 p-3 text-sm">
+      <span className="w-14 flex-shrink-0 font-semibold">{symbol}</span>
+      <span className="text-gray-500">{note}</span>
+    </li>
+  );
 }
 
-function Points({ label, items }: { label: string; items: string[] }) {
-  return items.length > 0 ? (
-    <div>
-      <p className="font-medium">{label}</p>
-      <ul className="list-disc pl-5">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </div>
-  ) : null;
-}
-
-function Unverified({ figures }: { figures: number[] }) {
-  return figures.length > 0 ? (
-    <p className="text-xs text-amber-800">
-      Check these figures, which are not in the data the AI was given: {figures.join(", ")}.
-    </p>
-  ) : null;
+function Review({ review: { symbol, verdict, error, opinion, news } }: { review: AiPickReview }) {
+  if (!opinion || !verdict) return <Row symbol={symbol} note={error ?? "No review."} />;
+  return (
+    <li>
+      <details className="p-3 text-sm">
+        <summary className="flex cursor-pointer items-start gap-3">
+          <span className="w-14 flex-shrink-0 font-semibold">{symbol}</span>
+          <span className="w-16 flex-shrink-0">
+            <Badge tone={TONES[verdict]}>{LABELS[verdict]}</Badge>
+          </span>
+          <span className="text-gray-700">{opinion.summary}</span>
+        </summary>
+        <ReviewDetail opinion={opinion} news={news} />
+      </details>
+    </li>
+  );
 }

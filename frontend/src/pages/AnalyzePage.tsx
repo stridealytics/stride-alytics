@@ -10,6 +10,7 @@ import {
   StrategyCard,
   TechnicalsCard, ValuationCard,
 } from "../components/analysis/AnalysisCards";
+import { AiPickNote } from "../features/ai/AiPickNote";
 import { RecommendedTrades } from "../components/analysis/RecommendedTrades";
 import { TickerSearch } from "../components/search/TickerSearch";
 import { useLiveQuote, useTickerAnalysis, type LiveQuote } from "../hooks/queries";
@@ -162,6 +163,11 @@ export function AnalyzePage() {
           </div>
           <DriftBanner a={query.data} live={live.quote} />
           <GateCard a={query.data} />
+          {/* Advisory only, and only for a ticker in this week's top ten; renders nothing otherwise. */}
+          <AiPickNote
+            symbol={query.data.symbol}
+            className="rounded-xl border bg-white px-4 !pt-3 pb-3 shadow-sm"
+          />
           <div className="grid gap-3 lg:grid-cols-2">
             <div className="space-y-3">
               <TechnicalsCard a={query.data} />

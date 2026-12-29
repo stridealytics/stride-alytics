@@ -1,0 +1,71 @@
+import type { AiNewsItem, AiOpinion } from "./types";
+
+/** The full opinion on one pick: the headlines it used first, then the summary if not shown yet. */
+export function ReviewDetail({
+  opinion,
+  news,
+  summary,
+}: {
+  opinion: AiOpinion;
+  news: AiNewsItem[];
+  summary?: string;
+}) {
+  const used = news.filter((n) => opinion.news_ids.includes(n.id));
+  return (
+    <div className="mt-2 space-y-1">
+      {used.length > 0 && (
+        <div className="pb-1">
+          <p className="font-medium">News</p>
+          <ul className="list-disc pl-5 text-xs">
+            {used.map((n) => (
+              <li key={n.id}>
+                <a href={n.url} target="_blank" rel="noreferrer noopener" className="text-indigo-600 hover:underline">
+                  {n.title}
+                </a>
+                <span className="text-gray-500"> {[n.publisher, n.published].filter(Boolean).join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {summary && <p className="text-gray-700">{summary}</p>}
+      <Line label="Company Health" text={opinion.business} />
+      <Line label="Trade Setup" text={opinion.contract} />
+      <Points label="Strengths" items={opinion.bull_case} />
+      <Points label="Concerns" items={opinion.bear_case} />
+      <Points label="Key Risks" items={opinion.risks} />
+      <Points label="Missing Data" items={opinion.data_gaps} />
+      <Unverified figures={opinion.unverified_figures} />
+    </div>
+  );
+}
+
+export function Line({ label, text }: { label: string; text: string }) {
+  return text ? (
+    <p>
+      <span className="font-medium">{label}: </span>
+      {text}
+    </p>
+  ) : null;
+}
+
+export function Points({ label, items }: { label: string; items: string[] }) {
+  return items.length > 0 ? (
+    <div>
+      <p className="font-medium">{label}</p>
+      <ul className="list-disc pl-5">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  ) : null;
+}
+
+export function Unverified({ figures }: { figures: number[] }) {
+  return figures.length > 0 ? (
+    <p className="text-xs text-amber-800">
+      Check these figures, which are not in the data the AI was given: {figures.join(", ")}.
+    </p>
+  ) : null;
+}
