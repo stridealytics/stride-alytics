@@ -132,7 +132,9 @@ strategy, why, what would change it), `your_rules` (the ranking it was shown) an
 sets the last two and overrides a suggestion that the pause or downtrend rules do not allow.
 
 `ai/ranking.py` calls private functions of `services/analysis.py` so that "Your Rules" matches the
-Analyze page without changing it. A change there must keep `tests/ai` passing.
+Analyze page. A change there must keep `tests/ai` passing. The weekly job runs without FastAPI or
+SQLAlchemy, so what `ranking.py` imports must not load them at module level; check with
+`cd scheduler; uv run pytest tests -q`.
 
 ## API
 

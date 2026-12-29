@@ -12,9 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from functools import partial
-from typing import Any, Literal, TypeVar
+from typing import TYPE_CHECKING, Any, Literal, TypeVar
 
-from app.api.deps import Ctx
 from app.api.v1.schemas import analysis as s
 from app.domain import downtrend as dt
 from app.domain import gate as g
@@ -27,8 +26,13 @@ from app.domain.correlation import correlations_with_held
 from app.services.analysis_data import AnalysisData, AtmIv, Bars, EventDates, Growth, Profile
 from app.services.position_data import PositionDataProvider
 from app.services.returns_data import ReturnsProvider
-from app.services.trading import Account, load_account, master_gate
 from app.utils.logger import get_logger
+
+# The weekly AI job reuses the ranking here without the web server installed, so anything that
+# needs FastAPI or the database is imported where it is used.
+if TYPE_CHECKING:
+    from app.api.deps import Ctx
+    from app.services.trading import Account
 
 log = get_logger(__name__)
 
@@ -359,6 +363,8 @@ def parse_held(symbol: str) -> str:
 
 
 def _gate(account: Account, entry: g.GateResult) -> s.GateSummary:
+    from app.services.trading import master_gate
+
     master = master_gate(account)
     market: Literal["clear", "blocked", "unknown"] = "clear"
     # BR-010 can come from the ticker alone: in a downtrend most symbols are closed (BR-110).
@@ -491,6 +497,8 @@ async def analyze_ticker(
     iv_past = await ctx.repo.iv_history(
         symbol, date.today() - timedelta(days=iv_rank.LOOKBACK_DAYS)
     )
+
+    from app.services.trading import load_account
 
     # Only load_account touches the database here; the other calls are provider fetches.
     # Two groups: mypy cannot type more than six awaitables in one gather.
