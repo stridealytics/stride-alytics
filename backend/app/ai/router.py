@@ -68,7 +68,7 @@ async def latest(ctx: Ctx = Depends(get_ctx), llm: LLM | None = Depends(get_llm)
                     "symbol": r.symbol,
                     "verdict": r.verdict,
                     "error": r.error,
-                    "opinion": r.output,
+                    "opinion": _opinion(r),
                     "news": r.input.get("news", []),
                 }
                 for r in shown
@@ -81,6 +81,15 @@ async def latest(ctx: Ctx = Depends(get_ctx), llm: LLM | None = Depends(get_llm)
             ],
         },
     }
+
+
+def _opinion(row: Any) -> dict[str, Any] | None:
+    """The stored opinion. Older ones get ``has_contract`` from the pick they were made from."""
+    output: dict[str, Any] | None = row.output
+    pick = (row.input or {}).get("pick")
+    if not output or "has_contract" in output or pick is None:
+        return output
+    return {**output, "has_contract": ai.has_contract(pick)}
 
 
 @router.post("/top-picks", status_code=202)
@@ -110,7 +119,16 @@ async def start(
     _progress.update(done=0, total=len(todo))
     run = {"run_id": str(uuid.uuid4()), "source": "manual", "week_of": week}
     order = [p["symbol"] for p in picks]
-    background.add_task(_run, todo, kept, order, run, llm, research)
+    background.add_task(
+        _run,
+        todo,
+        kept,
+        order,
+        run,
+        llm,
+        research,
+        await ai_repo.regime_weights(ctx.repo.s, ctx.user_id),
+    )
     return {"success": True, "data": {"total": len(todo)}}
 
 
@@ -132,7 +150,16 @@ async def start_one(
     await _check_can_run(ctx)
     _progress.update(done=0, total=1)
     run = {"run_id": str(uuid.uuid4()), "source": "manual", "week_of": week}
-    background.add_task(_run, [pick], [], None, run, llm, research)
+    background.add_task(
+        _run,
+        [pick],
+        [],
+        None,
+        run,
+        llm,
+        research,
+        await ai_repo.regime_weights(ctx.repo.s, ctx.user_id),
+    )
     return {"success": True, "data": {"total": 1}}
 
 
@@ -157,10 +184,13 @@ async def _run(
     run: dict[str, Any],
     llm: LLM,
     research: tuple[Any, Any],
+    weights: dict[str, float] | None,
 ) -> None:
     rows: list[dict[str, Any]] = []
     try:
-        reviews = ai_review.review_each(todo, run, llm, *research, pause=settings.AI_PAUSE_SECONDS)
+        reviews = ai_review.review_each(
+            todo, run, llm, *research, pause=settings.AI_PAUSE_SECONDS, weights=weights
+        )
         while row := await asyncio.to_thread(next, reviews, None):
             await _save(row)
             rows.append(row)

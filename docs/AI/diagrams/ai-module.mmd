@@ -4,7 +4,7 @@ flowchart LR
         be["backend/app/ai"]
         fe["frontend/src/features/ai"]
     end
-    wiring["Plug-in lines: router, models, PicksPage, weekly script"]
+    wiring["Plug-in lines: router, models, PicksPage, AnalyzePage, weekly script"]
 
     be -- "may read" --> core
     wiring --> be

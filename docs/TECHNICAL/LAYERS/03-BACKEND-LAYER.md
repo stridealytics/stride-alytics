@@ -616,3 +616,13 @@ JWT_SECRET=your_secret
 ---
 
 **Version:** A | **Last Updated:** 2026-11-24
+
+## Ticker analysis: strategy ranking and valuation
+
+- `domain/recommend.py` ranks Put Credit Spread, Call Credit Spread, Iron Condor and Cash-Secured Put by a
+  match score: trend 30, regime 25, premium 15, relative strength 10, momentum 10, fundamentals 10. A
+  factor without data is left out; below 70 of 100 covered, the strategy is not ranked. The score is not
+  a win probability, and the weights are judgement, not business rules.
+- `domain/valuation.py` estimates whether the stock is under, fairly or over valued. It is shown on the
+  Analyze page and does not enter the ranking.
+- The AI's "Your Rules" line reuses this ranking ([AI design](../../AI/DESIGN.md#data)).

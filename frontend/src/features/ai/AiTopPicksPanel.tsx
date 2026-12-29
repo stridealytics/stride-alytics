@@ -4,9 +4,11 @@ import { useState } from "react";
 import { extractErrorMessage } from "../../api/errors";
 import { Badge, Button, Card } from "../../components/ui";
 import { useAiReviewTopPicks, useAiTopPicks } from "./hooks";
+import { aiChoice } from "./choice";
+import { Why } from "./Recommendations";
 import { Line, Points, ReviewDetail, Unverified } from "./ReviewDetail";
 import type { AiComparison, AiPickReview, AiVerdict } from "./types";
-import { LABELS, TONES } from "./tones";
+import { LABELS, TONES, verdictBadge } from "./tones";
 
 const VERDICTS = Object.keys(TONES) as AiVerdict[];
 
@@ -19,6 +21,8 @@ export function AiTopPicksPanel() {
   if (!data) return null;
 
   const failed = data.reviews.filter((r) => !r.verdict).length;
+  const judged = data.reviews.filter((r) => r.opinion?.has_contract !== false);
+  const noTrade = data.reviews.filter((r) => r.verdict && r.opinion?.has_contract === false).length;
   const waiting = data.unreviewed.filter((s) => !data.reviews.some((r) => r.symbol === s));
   // With some picks missing the button reviews only those.
   const missing = data.reviews.some((r) => r.verdict) ? data.unreviewed.length : 0;
@@ -50,13 +54,14 @@ export function AiTopPicksPanel() {
     >
       <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
         {VERDICTS.map((verdict) => {
-          const count = data.reviews.filter((r) => r.verdict === verdict).length;
+          const count = judged.filter((r) => r.verdict === verdict).length;
           return count ? (
             <Badge key={verdict} tone={TONES[verdict]}>
               {count} {LABELS[verdict]}
             </Badge>
           ) : null;
         })}
+        {noTrade > 0 && <Badge tone="gray">{noTrade} No Trade To Review</Badge>}
         {failed > 0 && <Badge tone="gray">{failed} Failed</Badge>}
         <span>
           {data.reviewed_at
@@ -123,17 +128,33 @@ function Row({ symbol, note }: { symbol: string; note: string }) {
 
 function Review({ review: { symbol, verdict, error, opinion, news } }: { review: AiPickReview }) {
   if (!opinion || !verdict) return <Row symbol={symbol} note={error ?? "No review."} />;
+  const badge = verdictBadge(opinion, verdict);
+  const rules = opinion.your_rules;
+  const choice = aiChoice(opinion.suggestion, !!rules?.paused);
   return (
     <li>
       <details className="p-3 text-sm">
         <summary className="flex cursor-pointer items-start gap-3">
           <span className="w-14 flex-shrink-0 font-semibold">{symbol}</span>
-          <span className="w-16 flex-shrink-0">
-            <Badge tone={TONES[verdict]}>{LABELS[verdict]}</Badge>
+          <span className="w-36 flex-shrink-0 whitespace-nowrap">
+            <Badge tone={badge.tone}>{badge.label}</Badge>
           </span>
-          <span className="text-gray-700">{opinion.summary}</span>
+          <span className="text-gray-700">
+            {opinion.summary}
+            {rules && (
+              <span className="mt-1 block text-xs text-gray-500">
+                Your Rules:{" "}
+                <span className="font-medium text-gray-800">
+                  {rules.paused ? "Wait" : (rules.strategy ?? "No Ranking")}
+                </span>
+                {" · "}AI View:{" "}
+                <span className="font-medium text-violet-800">{choice?.strategy ?? "No Suggestion"}</span>
+              </span>
+            )}
+          </span>
         </summary>
         <ReviewDetail opinion={opinion} news={news} />
+        <Why opinion={opinion} />
       </details>
     </li>
   );

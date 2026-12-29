@@ -37,6 +37,13 @@ marked `support`. If they do not, the review adds reading time and no value.
 | 136 | A failure of the AI leaves the rest of the app as it was. | Errors are stored per pick; the weekly step is `continue-on-error` |
 | 137 | Only reviews made before the paper trade opens count towards AI accuracy. | Saved with `source = auto`; the comparison is not built yet |
 
+**Your Rules and AI View.** Each review shows the formula ranking ("Your Rules", set by code) beside the
+model's own choice ("AI View"). The model may choose only Cash-Secured Put, Put or Call Credit Spread,
+Iron Condor, Butterfly, Jade Lizard, Poor Man's Covered Call, Bull Call or Bear Put Debit Spread, or
+Wait: never a short strangle or a naked call. While new trades are paused both say Wait; in a downtrend
+SPY, QQQ and IWM allow only the Call Credit Spread or Wait. A choice outside the ranking is marked as
+not scored by your rules. It gives no strikes, and it changes nothing (BR-130).
+
 Also: headlines are untrusted text. Links come only from the fetched list and unknown headline ids are
 dropped.
 
@@ -48,11 +55,33 @@ These tests catch accidental coupling, not a deliberate edit of both code and te
 - **FR-1310**: Each review gives a verdict (support, caution, avoid), bull and bear case, risks and missing data.
 - **FR-1320**: Compare the reviewed picks: strongest, weakest and shared risks.
 - **FR-1330**: Run the review automatically each week and on demand (at most 30 ticker reviews a day).
-- **FR-1340**: Show AI output in its own section at the top of Weekly Picks, collapsed until expanded. The pick order does not change. A ticker's own AI review also shows on its pick card and, below the market gate, on its Analyze page, where the headlines stay visible inside the AI review and the analysis expands on request.
+- **FR-1340**: Show AI output apart from the formula results: "AI Review: Top 10" at the top of Weekly Picks, collapsed until expanded, and each ticker's own "AI Review" at the foot of its pick card (above Check Gate) and on the Analyze page. Headlines sit inside the review. The pick order does not change. A failed ticker shows "Failed" with "Run AI Review".
+- **FR-1345**: Show "Your Rules" and "AI View" together on the pick card, the Analyze page and the top 10
+  panel, with why and what would change the AI's view. A pick with no contract shows "No Trade To Review"
+  in place of the verdict.
 - **FR-1350**: Review a single ticker from the Analyze page.
 - **FR-1360**: Summarise news and suggest a news flag that only the user can set.
 - **FR-1370**: Compare verdicts with paper-trade results.
 - **FR-1380**: Review the open portfolio weekly, only when switched on.
+
+## What the user sees
+
+| Situation | Where it shows |
+|---|---|
+| The AI's verdict on a pick with a contract | Badge: **Support**, **Caution** or **Avoid** |
+| The pick has no contract | Badge: **No Trade To Review**, in place of the verdict (older reviews too) |
+| The review failed | Badge: **Failed**, the reason, and **Run AI Review** |
+| AI View matches the top ranked strategy | **Agrees** |
+| AI View is ranked, but not first | **Differs** |
+| AI View is not in the ranking | **Not In Your Ranking**, with "Not scored by your rules" |
+| The AI chooses not to trade | **AI View: Wait** |
+| New trades are paused | **Your Rules: Wait (New Trades Are Paused)**, and AI View says Wait |
+| The ranking could not be worked out | "No suggestion: the strategy ranking could not be worked out." |
+| The review was made before Your Rules existed | "Run the review again to see Your Rules and AI View." |
+
+The badge judges the pick; Wait, Paused, Agrees and Differs belong to the two recommendation lines.
+Cash-Secured Put, the two credit spreads and Iron Condor link to "See Live Trade"; Butterfly, Jade
+Lizard and Poor Man's Covered Call link to their guide; the two debit spreads show the name only.
 
 ## Implementation status
 
@@ -60,7 +89,8 @@ Added 2026-12-29. Not yet run against the live model.
 
 | Requirement | Status |
 |---|---|
-| **FR-1300–1340** Top 10 review, comparison, weekly and on demand, separate panel | Built; needs `GEMINI_API_KEY` (migration 025 applied 2026-12-29) |
+| **FR-1300–1340** Top 10 review, comparison, weekly and on demand, separate panel | Built; run locally 2026-12-29 (migration 025 applied) |
+| **FR-1345** Your Rules and AI View, No Trade To Review | Built; no live AI View yet (free limit reached) |
 | **FR-1350** Single-ticker review | Planned |
 | **FR-1360** News summary and flag suggestion | Partial: headlines feed the pick review; no flag suggestion |
 | **FR-1370** Accuracy against paper trades | Partial: verdicts are stored; no comparison yet |

@@ -1,4 +1,4 @@
-"""Reads and writes ``ai_reviews`` only."""
+"""Reads and writes ``ai_reviews``. The one other query is a read of the regime weights."""
 
 from __future__ import annotations
 
@@ -10,6 +10,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.model import AiReview
+from app.models import UserSettings
+
+
+async def regime_weights(session: AsyncSession, user_id: UUID) -> dict[str, float] | None:
+    """The weights from Settings, or None for the defaults. Never creates the settings row."""
+    return await session.scalar(
+        select(UserSettings.regime_weights).where(UserSettings.user_id == user_id)
+    )
 
 
 async def add_review(session: AsyncSession, row: dict[str, Any]) -> None:

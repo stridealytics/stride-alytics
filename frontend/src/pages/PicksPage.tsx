@@ -146,7 +146,7 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
             {blocked && <WatchOnlyNotice reason={blocked} tags={pick.blocked_tags} />}
           </div>
         )}
-        <AiPickNote symbol={pick.symbol} className="mt-3" />
+        <AiPickNote symbol={pick.symbol} className="mt-3" paused={!!blocked} />
         {!blocked && !spread && (
           <div className="mt-3 flex justify-end">
             <Button

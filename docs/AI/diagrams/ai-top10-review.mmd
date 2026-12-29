@@ -9,7 +9,8 @@ sequenceDiagram
     Note over Job,DB: Automatic, after picks are generated
     Job->>DB: Read the latest week's picks
     loop Each of the top 10 not yet reviewed
-        Job->>AI: Facts for one pick
+        Job->>Job: Work out Your Rules from the formulas
+        Job->>AI: Facts for one pick and the allowed strategies
         AI-->>Job: JSON opinion
         Job->>DB: Save to ai_reviews (auto)
     end
@@ -17,7 +18,7 @@ sequenceDiagram
     Job->>DB: Save the comparison
 
     Note over User,DB: On demand, up to 30 ticker reviews a day
-    User->>Page: Review top 10 now
+    User->>Page: Review Top 10 Now
     Page->>API: POST /api/v1/ai/top-picks
     API-->>Page: 202 accepted
     API->>AI: Same steps, in the background

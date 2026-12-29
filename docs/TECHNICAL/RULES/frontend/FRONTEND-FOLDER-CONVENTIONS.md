@@ -89,3 +89,8 @@ frontend/
 
 All AI panels, API calls, hooks and types live here, not in the shared `api/`, `hooks/` or `types/`
 files. Pages import only the panel. See [AI documentation](../../../AI/README.md).
+
+## UI text
+
+- Labels, headings, buttons and badges use Title Case: "AI Review: Top 10", "Run AI Review", "Check Gate".
+- Sentences and other text start with a capital.

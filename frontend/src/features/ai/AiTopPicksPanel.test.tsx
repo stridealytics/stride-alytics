@@ -70,10 +70,71 @@ describe("AI review on the Analyze page", () => {
   it("keeps the news visible inside the one section, without repeating it", async () => {
     vi.clearAllMocks();
     vi.mocked(aiApi.topPicks).mockResolvedValue(data() as never);
-    const { container } = renderWithRouter(<AiPickNote symbol="NVDA" newsVisible />);
+    const { container } = renderWithRouter(<AiPickNote symbol="NVDA" detail />);
     const link = await screen.findByRole("link", { name: "A headline" });
     expect(container.querySelector("details")).not.toContainElement(link);
     expect(screen.getAllByRole("link", { name: "A headline", hidden: true })).toHaveLength(1);
+  });
+});
+
+describe("your rules beside the AI view", () => {
+  const two = {
+    ...opinion,
+    has_contract: false,
+    suggestion: { strategy: "Bear Put Debit Spread", reason: "Premium is cheap.", change_my_view: "A higher close." },
+    your_rules: {
+      paused: false,
+      strategy: "Call Credit Spread",
+      score: 76,
+      ranked: [{ strategy: "Call Credit Spread", score: 76 }],
+      as_of: "2026-12-29",
+    },
+  };
+  const review = { symbol: "NVDA", verdict: "avoid", error: null, opinion: two, news: [] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(aiApi.topPicks).mockResolvedValue(data({ reviews: [review] }) as never);
+  });
+
+  it("shows both, and that there was no trade to judge", async () => {
+    renderWithRouter(<AiPickNote symbol="NVDA" />);
+    expect(await screen.findByText("No Trade To Review")).toBeInTheDocument();
+    expect(screen.queryByText("Avoid")).not.toBeInTheDocument();
+    expect(screen.getByText("Call Credit Spread")).toBeInTheDocument();
+    expect(screen.getByText("Bear Put Debit Spread")).toBeInTheDocument();
+    expect(screen.getByText("Not In Your Ranking")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See Live Trade" })).toHaveAttribute(
+      "href",
+      "/strategies/call-credit-spread?symbol=NVDA",
+    );
+  });
+
+  it("says Wait when new trades are paused", async () => {
+    renderWithRouter(<AiPickNote symbol="NVDA" paused />);
+    expect(await screen.findByText("Wait (New Trades Are Paused)")).toBeInTheDocument();
+    expect(screen.getByText("Wait")).toBeInTheDocument();
+    expect(screen.queryByText("Bear Put Debit Spread")).not.toBeInTheDocument();
+  });
+});
+
+describe("a review without Your Rules", () => {
+  const withRules = (your_rules?: null) => {
+    const review = { symbol: "NVDA", verdict: "avoid", error: null, opinion: { ...opinion, your_rules }, news: [] };
+    vi.mocked(aiApi.topPicks).mockResolvedValue(data({ reviews: [review] }) as never);
+    renderWithRouter(<AiPickNote symbol="NVDA" />);
+  };
+
+  it("asks for another run when it is an older review", async () => {
+    withRules(undefined);
+    expect(await screen.findByText("Run the review again to see Your Rules and AI View.")).toBeInTheDocument();
+  });
+
+  it("says so when the ranking could not be worked out", async () => {
+    withRules(null);
+    expect(
+      await screen.findByText("No suggestion: the strategy ranking could not be worked out."),
+    ).toBeInTheDocument();
   });
 });
 

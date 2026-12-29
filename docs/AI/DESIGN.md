@@ -24,9 +24,10 @@ flowchart LR
 
     sources["Yahoo: prices, financials, headlines"]
     model["Gemini free tier"]
-    ui["AI review panel on Weekly Picks"]
+    ui["AI Review on Weekly Picks and Analyze"]
 
     picks -- "read only" --> facts
+    analysis -- "Your Rules, read only" --> facts
     sources --> facts
     facts --> review
     review --> client
@@ -49,7 +50,8 @@ sequenceDiagram
     Note over Job,DB: Automatic, after picks are generated
     Job->>DB: Read the latest week's picks
     loop Each of the top 10 not yet reviewed
-        Job->>AI: Facts for one pick
+        Job->>Job: Work out Your Rules from the formulas
+        Job->>AI: Facts for one pick and the allowed strategies
         AI-->>Job: JSON opinion
         Job->>DB: Save to ai_reviews (auto)
     end
@@ -79,7 +81,7 @@ flowchart LR
         be["backend/app/ai"]
         fe["frontend/src/features/ai"]
     end
-    wiring["Plug-in lines: router, models, PicksPage, weekly script"]
+    wiring["Plug-in lines: router, models, PicksPage, AnalyzePage, weekly script"]
 
     be -- "may read" --> core
     wiring --> be
@@ -98,6 +100,7 @@ exception to the group-by-layer convention; the layers stay as separate files in
 | `backend/app/ai/router.py` | `/api/v1/ai/*` |
 | `backend/app/ai/rules.py` | Prompts, output shapes, checks (pure) |
 | `backend/app/ai/data.py`, `service.py` | Gathering facts, running a review |
+| `backend/app/ai/ranking.py` | "Your Rules": reads the Analyze ranking and gate, without account data |
 | `backend/app/ai/llm.py`, `config.py` | Model client and AI settings |
 | `backend/app/ai/model.py`, `repository.py` | The `ai_reviews` table |
 | `backend/tests/ai/` | Its tests |
@@ -124,13 +127,20 @@ database access.
 
 One table, `ai_reviews` (migration 025): one row per pick review and one per comparison, never updated.
 It holds the run, source (`auto` or `manual`), week, symbol, model, prompt version, the exact input, the
-output, verdict and error. Rows older than 365 days are pruned.
+output, verdict and error. Rows older than 365 days are pruned. The output also holds `suggestion` (the AI's
+strategy, why, what would change it), `your_rules` (the ranking it was shown) and `has_contract`; code
+sets the last two and overrides a suggestion that the pause or downtrend rules do not allow.
+
+`ai/ranking.py` calls private functions of `services/analysis.py` so that "Your Rules" matches the
+Analyze page. A change there must keep `tests/ai` passing. The weekly job runs without FastAPI or
+SQLAlchemy, so what `ranking.py` imports must not load them at module level; check with
+`cd scheduler; uv run pytest tests -q`.
 
 ## API
 
 | Method and path | Does |
 |---|---|
-| `GET /api/v1/ai/top-picks` | Latest review of this week's picks, progress, and picks not yet reviewed |
+| `GET /api/v1/ai/top-picks` | Latest review of this week's picks, progress, and picks not yet reviewed; fills `has_contract` for older reviews |
 | `POST /api/v1/ai/top-picks` | Starts a review: `202`; `503` without a key; `409` if running or no picks; `429` over 30 ticker reviews a day |
 | `POST /api/v1/ai/top-picks/{symbol}` | Reviews one of the top ten, without a new comparison: same errors, `404` if not in the ten |
 
@@ -150,8 +160,8 @@ Without the key the AI layer is off.
 
 - Automated (no network): `backend/tests/ai/`,
   `scheduler/tests/test_review_picks.py`, `frontend/src/features/ai/AiTopPicksPanel.test.tsx`.
-- Still to do with a real key: run one review, compare every figure with the page, check that the model
-  ID and rate limits hold, and judge the answers on 10 real picks.
+- Run live locally on 2026-12-29: the model answered, with some failures (503, and 429 for the free limit).
+- Still to do: see a live "AI View", compare every figure with the page, and judge the answers on 10 picks.
 
 ## Limits to keep in mind
 
