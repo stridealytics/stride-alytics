@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import { extractErrorMessage } from "../../api/errors";
@@ -35,7 +35,8 @@ export function AiTopPicksPanel() {
           className="flex items-center gap-2 text-left"
         >
           <ChevronDown aria-hidden className={`h-4 w-4 transition-transform ${open ? "" : "-rotate-90"}`} />
-          AI Review: Top 10
+          <Sparkles aria-hidden className="h-4 w-4 text-violet-700" />
+          <span className="text-violet-700">AI Review: Top 10</span>
         </button>
       }
       subtitle="A second opinion from an AI model. It changes no pick, rank or rule, and it can be wrong."

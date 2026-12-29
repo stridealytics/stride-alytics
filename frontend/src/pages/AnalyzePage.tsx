@@ -90,7 +90,7 @@ export function AnalyzePage() {
           <AiPickNote
             symbol={query.data.symbol}
             newsVisible
-            className="rounded-xl border !border-indigo-200 bg-indigo-50/40 px-4 !pt-3 pb-3 shadow-sm"
+            className="rounded-xl border !border-slate-300 bg-slate-50 px-4 !pt-3 pb-3 shadow-sm"
           />
           <div className="grid gap-3 lg:grid-cols-2">
             <div className="space-y-3">

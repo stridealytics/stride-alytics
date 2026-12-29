@@ -28,7 +28,10 @@ export function AiPickNote({
   const note = (
     <details className={`border-t border-gray-200 pt-2 text-sm ${className}`}>
       <summary className="flex cursor-pointer items-center gap-2">
-        <span className="font-medium text-indigo-700">AI Review</span>
+        <span className="font-medium text-violet-700">
+          <Sparkles aria-hidden className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
+          AI Review
+        </span>
         <Badge tone={TONES[review.verdict]}>{LABELS[review.verdict]}</Badge>
       </summary>
       <ReviewDetail opinion={review.opinion} news={review.news} summary={review.opinion.summary} />
@@ -40,7 +43,10 @@ export function AiPickNote({
   return (
     <section className={`space-y-2 text-sm ${className}`}>
       <p className="flex items-center gap-2">
-        <span className="font-medium text-indigo-700">AI Review</span>
+        <span className="font-medium text-violet-700">
+          <Sparkles aria-hidden className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
+          AI Review
+        </span>
         <Badge tone={TONES[review.verdict]}>{LABELS[review.verdict]}</Badge>
       </p>
       <News items={news} />
@@ -67,7 +73,10 @@ function FailedNote({
   return (
     <div className={`border-t border-gray-200 pt-2 text-sm ${className}`}>
       <div className="flex items-center gap-2">
-        <span className="font-medium text-indigo-700">AI Review</span>
+        <span className="font-medium text-violet-700">
+          <Sparkles aria-hidden className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
+          AI Review
+        </span>
         <Badge tone="gray">Failed</Badge>
         {data.enabled && (
           <Button
