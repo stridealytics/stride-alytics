@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 
@@ -8,6 +8,7 @@ import type { RegimeState } from "../types";
 import { Card, PageHeader } from "../components/ui";
 import { classNames } from "../utils";
 import { PickTradeCard } from "./PickTradeCard";
+import { StrategyLiveTrade, StrategyTickerHeader } from "./StrategyLiveTrade";
 
 type Availability = "available" | "limited" | "blocked";
 
@@ -308,7 +309,71 @@ function AvailBadge({ a }: { a: Availability }) {
   );
 }
 
-function StrategyDetail({ s, compact = false }: { s: StrategyDef; compact?: boolean }) {
+/** Made-up numbers that show how the strategy works, marked so they are not read as prices. */
+function SampleTrade({ s, reason }: { s: StrategyDef; reason?: string }) {
+  return (
+    <>
+      <p role="note" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <span className="font-semibold">Sample Data, Not Live Prices.</span> {reason}
+      </p>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            Sample Trade — {s.sample.underlying} @ {s.sample.underlyingPrice}
+          </p>
+          <div className="rounded-md border border-slate-200 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-[10px] text-slate-500 uppercase tracking-wider">
+                <tr>
+                  <th className="px-3 py-2 text-left font-semibold">Action</th>
+                  <th className="px-3 py-2 text-left font-semibold">Contract</th>
+                  <th className="px-3 py-2 text-right font-semibold">Price</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {s.legs.map((leg) => (
+                  <tr key={`${leg.action}-${leg.contract}`} className={leg.action === "Sell" ? "bg-white" : "bg-slate-50/60"}>
+                    <td className={classNames("px-3 py-2 font-semibold text-xs", leg.action === "Sell" ? "text-green-700" : "text-slate-400")}>
+                      {leg.action}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-xs text-slate-700">{leg.contract}</td>
+                    <td className="px-3 py-2 text-right font-mono text-xs text-slate-700">{leg.price}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* key numbers */}
+        <div className="grid grid-cols-2 gap-3">
+          {s.sample.credit && (
+            <div className="rounded-md border border-green-100 bg-green-50 px-3 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-green-600 mb-0.5">Credit received</p>
+              <p className="text-sm font-semibold text-green-800">{s.sample.credit}</p>
+            </div>
+          )}
+          <div className="rounded-md border border-green-100 bg-green-50 px-3 py-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-green-600 mb-0.5">Max profit</p>
+            <p className="text-sm font-semibold text-green-800">{s.sample.maxProfit}</p>
+          </div>
+          <div className="rounded-md border border-red-100 bg-red-50 px-3 py-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-red-600 mb-0.5">Max loss</p>
+            <p className="text-sm font-semibold text-red-800">{s.sample.maxLoss}</p>
+          </div>
+          <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-0.5">Breakeven</p>
+            <p className="text-sm font-semibold text-slate-700">{s.sample.breakeven}</p>
+          </div>
+        </div>
+
+        {s.sample.note && (
+          <p className="text-xs text-slate-500 italic leading-relaxed">{s.sample.note}</p>
+        )}
+    </>
+  );
+}
+
+function StrategyDetail({ s, compact = false, trade }: { s: StrategyDef; compact?: boolean; trade?: ReactNode }) {
   return (
     <div className="space-y-4">
       {/* debit strategy banner */}
@@ -372,62 +437,8 @@ function StrategyDetail({ s, compact = false }: { s: StrategyDef; compact?: bool
 
       </div>
 
-      {/* ── RIGHT: sample trade ── */}
-      <div className="space-y-4">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-            Sample Trade — {s.sample.underlying} @ {s.sample.underlyingPrice}
-          </p>
-          <div className="rounded-md border border-slate-200 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-[10px] text-slate-500 uppercase tracking-wider">
-                <tr>
-                  <th className="px-3 py-2 text-left font-semibold">Action</th>
-                  <th className="px-3 py-2 text-left font-semibold">Contract</th>
-                  <th className="px-3 py-2 text-right font-semibold">Price</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {s.legs.map((leg) => (
-                  <tr key={`${leg.action}-${leg.contract}`} className={leg.action === "Sell" ? "bg-white" : "bg-slate-50/60"}>
-                    <td className={classNames("px-3 py-2 font-semibold text-xs", leg.action === "Sell" ? "text-green-700" : "text-slate-400")}>
-                      {leg.action}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-xs text-slate-700">{leg.contract}</td>
-                    <td className="px-3 py-2 text-right font-mono text-xs text-slate-700">{leg.price}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* key numbers */}
-        <div className="grid grid-cols-2 gap-3">
-          {s.sample.credit && (
-            <div className="rounded-md border border-green-100 bg-green-50 px-3 py-2.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-green-600 mb-0.5">Credit received</p>
-              <p className="text-sm font-semibold text-green-800">{s.sample.credit}</p>
-            </div>
-          )}
-          <div className="rounded-md border border-green-100 bg-green-50 px-3 py-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-green-600 mb-0.5">Max profit</p>
-            <p className="text-sm font-semibold text-green-800">{s.sample.maxProfit}</p>
-          </div>
-          <div className="rounded-md border border-red-100 bg-red-50 px-3 py-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-red-600 mb-0.5">Max loss</p>
-            <p className="text-sm font-semibold text-red-800">{s.sample.maxLoss}</p>
-          </div>
-          <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-0.5">Breakeven</p>
-            <p className="text-sm font-semibold text-slate-700">{s.sample.breakeven}</p>
-          </div>
-        </div>
-
-        {s.sample.note && (
-          <p className="text-xs text-slate-500 italic leading-relaxed">{s.sample.note}</p>
-        )}
-      </div>
+      {/* ── RIGHT: the trade ── */}
+      <div className="space-y-4">{trade ?? <SampleTrade s={s} />}</div>
     </div>
 
     {/* full-width tip + action buttons row */}
@@ -485,9 +496,21 @@ export function StrategyDetailPage() {
         <ArrowLeft className="w-4 h-4" /> Back to Strategy Guide
       </Link>
       <PageHeader title={s.name} subtitle={s.tagline} />
+      <StrategyTickerHeader pickId={pickId} symbol={search.get("symbol")} />
       {pickId && <PickTradeCard key={`${s.slug}-${pickId}`} slug={s.slug} pickId={pickId} />}
-      <Card title={pickId ? "Example" : undefined}>
-        <StrategyDetail s={s} />
+      <Card>
+        <StrategyDetail
+          s={s}
+          trade={
+            <StrategyLiveTrade
+              key={s.slug}
+              slug={s.slug}
+              pickId={pickId}
+              symbol={search.get("symbol")}
+              sample={(reason) => <SampleTrade s={s} reason={reason} />}
+            />
+          }
+        />
       </Card>
     </div>
   );

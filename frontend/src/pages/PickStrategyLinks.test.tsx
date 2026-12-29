@@ -11,9 +11,11 @@ vi.mock("../api/endpoints", () => ({
   picksApi: { list: vi.fn() },
   gateApi: { check: vi.fn() },
   analyticsApi: { chain: vi.fn() },
+  analysisApi: { get: vi.fn() },
+  marketApi: { tickers: vi.fn().mockResolvedValue({ success: true, data: {} }) },
 }));
 
-import { analyticsApi, picksApi } from "../api/endpoints";
+import { analysisApi, analyticsApi, picksApi } from "../api/endpoints";
 
 const pick = {
   id: "p1",
@@ -55,6 +57,7 @@ describe("Weekly pick strategy links", () => {
     vi.clearAllMocks();
     vi.mocked(picksApi.list).mockResolvedValue({ success: true, data: [pick], week_of: "2026-12-14" } as never);
     vi.mocked(analyticsApi.chain).mockResolvedValue(chain("live") as never);
+    vi.mocked(analysisApi.get).mockRejectedValue(new Error("offline"));
   });
 
   it("links each strategy of a pick", async () => {
@@ -73,5 +76,36 @@ describe("Weekly pick strategy links", () => {
     expect(screen.getAllByText("$150.00")).toHaveLength(2); // net credit and max profit
     expect(screen.getByText("$350.00")).toBeInTheDocument(); // max loss
     expect(screen.getByText("$501.50")).toBeInTheDocument(); // breakeven
+  });
+
+  it("marks the example as sample data when the live data cannot be loaded", async () => {
+    renderWithRouter(app);
+    await userEvent.click(await screen.findByRole("link", { name: "Bear Call Spread" }));
+    expect(await screen.findByRole("note", {}, { timeout: 3000 })).toHaveTextContent(
+      "Sample Data, Not Live Prices. Live data for NVDA could not be loaded.",
+    );
+  });
+
+  it("shows the ticker's live trade instead of the sample", async () => {
+    const expiry = new Date(Date.now() + 50 * 86_400_000).toISOString().slice(0, 10);
+    vi.mocked(analyticsApi.chain).mockResolvedValue({ ...chain("live"), expiry, expiries: [expiry], dte: 50 } as never);
+    vi.mocked(analysisApi.get).mockResolvedValue({
+      symbol: "NVDA",
+      catalysts: [],
+      regime: { market_mode: "normal" },
+      gate: { entry_status: "contract_check_required" },
+      technicals: { realized_vol_30d: 0.3, support: [], resistance: [] },
+      recommendations: [
+        {
+          strategy: "Call Credit Spread",
+          match_score: 70,
+          setup: { target_dte_min: 45, target_dte_max: 60, target_delta_min: 0.1, target_delta_max: 0.18 },
+        },
+      ],
+    } as never);
+    renderWithRouter(app);
+    await userEvent.click(await screen.findByRole("link", { name: "Bear Call Spread" }));
+    expect(await screen.findByRole("heading", { name: "Live Trade: NVDA" })).toBeInTheDocument();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
 });

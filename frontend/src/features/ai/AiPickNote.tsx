@@ -1,3 +1,5 @@
+import { Sparkles } from "lucide-react";
+
 import { extractErrorMessage } from "../../api/errors";
 import { Badge, Button } from "../../components/ui";
 import { useAiReviewPick, useAiTopPicks } from "./hooks";
@@ -51,6 +53,7 @@ function FailedNote({
             disabled={data.running}
             onClick={() => run.mutate()}
           >
+            <Sparkles aria-hidden className="mr-1 h-3.5 w-3.5" />
             Run AI Review
           </Button>
         )}
