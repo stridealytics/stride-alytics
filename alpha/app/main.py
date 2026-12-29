@@ -182,17 +182,17 @@ def _after_load(df: pd.DataFrame) -> None:
 def _fetch_regime_state() -> str | None:
     """Return the latest regime state string (e.g. ``"DEFENSIVE"``) from Supabase, or None.
 
-    Queries the market_regime_scores table if present. Failures are non-fatal so the pipeline
-    still runs without regime data when the table is missing or the query fails.
+    Reads ``market_regime``, written each weekday by ``scheduler/scripts/generate_regime.py``.
+    Failures are non-fatal so the pipeline still runs without regime data.
     """
     try:
         from app.database.supabase_client import get_supabase_client
 
         client = get_supabase_client()
         result = (
-            client.table("market_regime_scores")
+            client.table("market_regime")
             .select("state")
-            .order("created_at", desc=True)
+            .order("as_of", desc=True)
             .limit(1)
             .execute()
         )
