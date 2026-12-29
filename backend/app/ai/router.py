@@ -85,10 +85,11 @@ async def latest(ctx: Ctx = Depends(get_ctx), llm: LLM | None = Depends(get_llm)
 
 def _opinion(row: Any) -> dict[str, Any] | None:
     """The stored opinion. Older ones get ``has_contract`` from the pick they were made from."""
+    output: dict[str, Any] | None = row.output
     pick = (row.input or {}).get("pick")
-    if not row.output or "has_contract" in row.output or pick is None:
-        return row.output
-    return {**row.output, "has_contract": ai.has_contract(pick)}
+    if not output or "has_contract" in output or pick is None:
+        return output
+    return {**output, "has_contract": ai.has_contract(pick)}
 
 
 @router.post("/top-picks", status_code=202)
