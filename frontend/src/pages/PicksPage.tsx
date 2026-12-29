@@ -131,56 +131,58 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           </>
         )}
       </dl>
-      {!blocked && !spread && (
-        <div className="mt-3 flex justify-end">
-          <Button
-            size="sm"
-            variant="secondary"
-            loading={gate.isPending}
-            onClick={() =>
-              gate.mutate({
-                symbol: pick.symbol,
-                trade_type: pick.side,
-                strike: option ? pick.strike : null,
-                expiry: option ? pick.expiry : null,
-                ...(pick.long_strike ? { long_strike: pick.long_strike, credit: pick.entry_price } : {}),
-              })
-            }
-          >
-            Check gate
-          </Button>
-        </div>
-      )}
-      {gate.data && (
-        <div className="mt-3">
-          <GateResultPanel
-            clear={gate.data.clear}
-            status={gate.data.status}
-            reasons={gate.data.reasons}
-            notEvaluated={gate.data.not_evaluated}
-          />
-        </div>
-      )}
-      {gate.isError && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
-          Could not check the gate. Try again.
-        </p>
-      )}
-      {/* Notices sit at the bottom, level across the cards of a row. */}
-      {(blocked || (!exits && !spread)) && (
-        <div className="mt-auto space-y-2 pt-3">
-          {!exits && !spread && (
-            <p className="text-xs text-gray-500">
-              {note}{" "}
-              <Link to={`/analyze/${pick.symbol}`} className="text-indigo-600 hover:underline">
-                See Strategies for {pick.symbol}
-              </Link>
-            </p>
-          )}
-          {blocked && <WatchOnlyNotice reason={blocked} tags={pick.blocked_tags} />}
-        </div>
-      )}
-      <AiPickNote symbol={pick.symbol} className={blocked || (!exits && !spread) ? "mt-3" : "mt-auto"} />
+      {/* Bottom of the card: notices, the AI review, then Check Gate, level across a row. */}
+      <div className="mt-auto pt-3">
+        {(blocked || (!exits && !spread)) && (
+          <div className="space-y-2">
+            {!exits && !spread && (
+              <p className="text-xs text-gray-500">
+                {note}{" "}
+                <Link to={`/analyze/${pick.symbol}`} className="text-indigo-600 hover:underline">
+                  See Strategies for {pick.symbol}
+                </Link>
+              </p>
+            )}
+            {blocked && <WatchOnlyNotice reason={blocked} tags={pick.blocked_tags} />}
+          </div>
+        )}
+        <AiPickNote symbol={pick.symbol} className="mt-3" />
+        {!blocked && !spread && (
+          <div className="mt-3 flex justify-end">
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={gate.isPending}
+              onClick={() =>
+                gate.mutate({
+                  symbol: pick.symbol,
+                  trade_type: pick.side,
+                  strike: option ? pick.strike : null,
+                  expiry: option ? pick.expiry : null,
+                  ...(pick.long_strike ? { long_strike: pick.long_strike, credit: pick.entry_price } : {}),
+                })
+              }
+            >
+              Check Gate
+            </Button>
+          </div>
+        )}
+        {gate.data && (
+          <div className="mt-3">
+            <GateResultPanel
+              clear={gate.data.clear}
+              status={gate.data.status}
+              reasons={gate.data.reasons}
+              notEvaluated={gate.data.not_evaluated}
+            />
+          </div>
+        )}
+        {gate.isError && (
+          <p role="alert" className="mt-3 text-sm text-red-600">
+            Could not check the gate. Try again.
+          </p>
+        )}
+      </div>
     </Card>
   );
 }

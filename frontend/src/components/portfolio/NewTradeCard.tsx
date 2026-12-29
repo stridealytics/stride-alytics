@@ -167,7 +167,7 @@ export function NewTradeCard({ portfolioId }: { portfolioId: string }) {
 
         <div className="flex gap-2">
           <Button type="button" variant="secondary" className="flex-1" onClick={check} loading={gateCheck.isPending}>
-            Check gate
+            Check Gate
           </Button>
           <Button type="button" variant="secondary" className="flex-1" onClick={suggestSize} loading={sizing.isPending} disabled={!layer}>
             Suggest size

@@ -63,7 +63,7 @@ describe("Downtrend mode (BR-110–117)", () => {
     expect(screen.getByText("Watch only · not tradable now")).toBeInTheDocument();
     expect(screen.getByText("80% confidence")).toBeInTheDocument();
     expect(screen.getByText("Buy back at")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Check gate" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check Gate" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "More information" })).toHaveAccessibleDescription(
       /will not let you record it/,
     );

@@ -102,7 +102,7 @@ describe("Weekly Picks page", () => {
       not_evaluated: [],
     } as never);
     renderWithRouter(<PicksPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Check gate" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Check Gate" }));
     expect(await screen.findByText(/Earnings in 5 days/)).toBeInTheDocument();
     expect(gateApi.check).toHaveBeenCalledWith({
       symbol: "NVDA",
@@ -115,7 +115,7 @@ describe("Weekly Picks page", () => {
   it("shows an error when the gate check fails", async () => {
     vi.mocked(gateApi.check).mockRejectedValue(new Error("boom"));
     renderWithRouter(<PicksPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Check gate" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Check Gate" }));
     expect(await screen.findByText("Could not check the gate. Try again.")).toBeInTheDocument();
   });
 
