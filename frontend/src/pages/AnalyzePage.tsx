@@ -89,7 +89,15 @@ export function AnalyzePage() {
           {/* Advisory only, and only for a ticker in this week's top ten; renders nothing otherwise. */}
           <AiPickNote
             symbol={query.data.symbol}
-            newsVisible
+            detail
+            live={{
+              paused: query.data.gate.entry_status === "paused",
+              strategy: query.data.recommendations[0]?.strategy ?? null,
+              score: query.data.recommendations[0]
+                ? Math.round(query.data.recommendations[0].match_score)
+                : null,
+              ranked: query.data.recommendations.map((r) => ({ strategy: r.strategy, score: r.match_score })),
+            }}
             className="rounded-xl border !border-slate-300 bg-slate-50 px-4 !pt-3 pb-3 shadow-sm"
           />
           <div className="grid gap-3 lg:grid-cols-2">

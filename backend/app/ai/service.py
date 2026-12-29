@@ -42,12 +42,13 @@ def review_pick(
     llm: LLM,
     data: AnalysisData,
     research: ai_data.Research,
+    weights: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """One row. A failure is recorded in ``error``; it never raises."""
     symbol = pick["symbol"]
     facts: dict[str, Any] = {}
     try:
-        facts = ai_data.facts(pick, data, research)
+        facts = ai_data.facts(pick, data, research, weights)
         answer = llm.complete_json(ai.PICK_SYSTEM, ai.prompt_for(facts))
         opinion = ai.parse_opinion(answer, facts)
     except (LLMError, ai.InvalidOpinion) as exc:
@@ -74,20 +75,24 @@ def review_each(
     data: AnalysisData,
     research: ai_data.Research,
     pause: float,
+    weights: dict[str, float] | None = None,
 ) -> Iterator[dict[str, Any]]:
     """One final row per pick. A failed pick is tried once more after all the others."""
     failed = []
     for position, pick in enumerate(picks):
         if position:
             time.sleep(pause)  # free-tier rate limit
-        row = review_pick(pick, run, llm, data, research)
+        row = review_pick(pick, run, llm, data, research, weights)
         if row["error"]:
             failed.append(pick)
         else:
             yield row
     for pick in failed:
         time.sleep(pause)
-        yield review_pick(pick, run, llm, data, research)
+        yield review_pick(pick, run, llm, data, research, weights)
+
+
+_NOT_COMPARED = ("news_ids", "unverified_figures", "your_rules", "has_contract")
 
 
 def compare(rows: list[dict[str, Any]], run: dict[str, Any], llm: LLM) -> dict[str, Any] | None:
@@ -97,7 +102,7 @@ def compare(rows: list[dict[str, Any]], run: dict[str, Any], llm: LLM) -> dict[s
             "symbol": r["symbol"],
             "sector": r["input"]["pick"].get("sector"),
             "rank": position,
-            **{k: v for k, v in r["output"].items() if k not in ("news_ids", "unverified_figures")},
+            **{k: v for k, v in r["output"].items() if k not in _NOT_COMPARED},
         }
         for position, r in enumerate(rows, start=1)
         if r["kind"] == "pick" and r["output"]

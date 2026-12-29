@@ -3,56 +3,61 @@ import { Sparkles } from "lucide-react";
 import { extractErrorMessage } from "../../api/errors";
 import { Badge, Button } from "../../components/ui";
 import { useAiReviewPick, useAiTopPicks } from "./hooks";
+import { Recommendations, Why } from "./Recommendations";
 import { News, ReviewDetail } from "./ReviewDetail";
-import { LABELS, TONES } from "./tones";
-import type { AiTopPicks } from "./types";
+import { verdictBadge } from "./tones";
+import type { AiRules, AiTopPicks } from "./types";
 import { usedNews } from "./usedNews";
 
-/** One pick's AI opinion, at the foot of its card. Renders nothing for a pick without one. */
+/**
+ * One pick's AI review: the two recommendations, then the rest on request. Renders nothing for a
+ * pick without one. With `detail` (the Analyze page) the headlines and the reasons stay visible.
+ */
 export function AiPickNote({
   symbol,
   className = "",
-  newsVisible = false,
+  detail = false,
+  live,
+  paused,
 }: {
   symbol: string;
   className?: string;
-  /** Keeps the headlines visible while the rest of the review is closed. */
-  newsVisible?: boolean;
+  detail?: boolean;
+  /** Today's ranking, where the page has it, in place of the one saved with the review. */
+  live?: AiRules;
+  paused?: boolean;
 }) {
   const data = useAiTopPicks().data;
   const review = data?.reviews.find((r) => r.symbol === symbol);
   if (!data || !review) return null;
-  if (!review.opinion || !review.verdict) {
+  const { opinion, verdict } = review;
+  if (!opinion || !verdict) {
     return <FailedNote symbol={symbol} error={review.error} data={data} className={className} />;
   }
-  const note = (
-    <details className={`border-t border-gray-200 pt-2 text-sm ${className}`}>
-      <summary className="flex cursor-pointer items-center gap-2">
-        <span className="font-medium text-violet-700">
-          <Sparkles aria-hidden className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
-          AI Review
-        </span>
-        <Badge tone={TONES[review.verdict]}>{LABELS[review.verdict]}</Badge>
-      </summary>
-      <ReviewDetail opinion={review.opinion} news={review.news} summary={review.opinion.summary} />
-    </details>
-  );
-  const news = usedNews(review.opinion, review.news);
-  if (!newsVisible || news.length === 0) return note;
-  // One section: every headline stays visible, the analysis expands and collapses below them.
+  const badge = verdictBadge(opinion, verdict);
   return (
-    <section className={`space-y-2 text-sm ${className}`}>
+    <section className={`space-y-2 text-sm ${detail ? "" : "border-t border-gray-200 pt-2"} ${className}`}>
       <p className="flex items-center gap-2">
         <span className="font-medium text-violet-700">
           <Sparkles aria-hidden className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
           AI Review
         </span>
-        <Badge tone={TONES[review.verdict]}>{LABELS[review.verdict]}</Badge>
+        <Badge tone={badge.tone}>{badge.label}</Badge>
       </p>
-      <News items={news} />
-      <details>
-        <summary className="cursor-pointer text-xs text-indigo-600">Show Full Review</summary>
-        <ReviewDetail opinion={review.opinion} news={review.news} summary={review.opinion.summary} hideNews />
+      <Recommendations symbol={symbol} opinion={opinion} live={live} paused={paused} />
+      {detail && (
+        <>
+          <Why opinion={opinion} live={live} paused={paused} />
+          <News items={usedNews(opinion, review.news)} />
+        </>
+      )}
+      <details className="group">
+        <summary className="cursor-pointer text-xs text-indigo-600">
+          <span className="group-open:hidden">Show Full Review</span>
+          <span className="hidden group-open:inline">Hide Full Review</span>
+        </summary>
+        <ReviewDetail opinion={opinion} news={review.news} summary={opinion.summary} hideNews={detail} />
+        {!detail && <Why opinion={opinion} live={live} paused={paused} />}
       </details>
     </section>
   );

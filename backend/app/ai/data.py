@@ -10,6 +10,8 @@ import logging
 from collections.abc import Callable
 from typing import Any, Protocol, TypeVar
 
+from app.ai import ranking
+from app.ai import rules as ai
 from app.domain import indicators as ind
 from app.domain import valuation as val
 from app.services.analysis_data import AnalysisData, YahooAnalysisData
@@ -136,7 +138,12 @@ def _technicals(data: AnalysisData, symbol: str) -> dict[str, Any] | None:
     return {k: round(v, 4) if isinstance(v, float) else v for k, v in values.items()}
 
 
-def facts(pick: dict[str, Any], data: AnalysisData, research: Research) -> dict[str, Any]:
+def facts(
+    pick: dict[str, Any],
+    data: AnalysisData,
+    research: Research,
+    weights: dict[str, float] | None = None,
+) -> dict[str, Any]:
     """Everything sent to the model about one pick."""
     symbol = pick["symbol"]
     result: dict[str, Any] = {"pick": {k: pick.get(k) for k in PICK_FIELDS}}
@@ -177,6 +184,9 @@ def facts(pick: dict[str, Any], data: AnalysisData, research: Research) -> dict[
     result["financials"] = _optional(lambda: research.financials(symbol), "financials", symbol)
     news = _optional(lambda: research.news(symbol), "news", symbol) or []
     result["news"] = [{"id": i, **item} for i, item in enumerate(news, start=1)]
+    rules = _optional(lambda: ranking.your_rules(symbol, data, weights), "ranking", symbol)
+    result["your_rules"] = rules
+    result["allowed_strategies"] = ai.allowed_strategies(symbol, rules)
     return result
 
 

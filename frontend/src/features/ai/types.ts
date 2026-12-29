@@ -2,6 +2,21 @@
 
 export type AiVerdict = "support" | "caution" | "avoid";
 
+/** The app's own formula ranking, not the model's. */
+export interface AiRules {
+  paused: boolean;
+  strategy: string | null;
+  score: number | null;
+  ranked: { strategy: string; score: number }[];
+  as_of?: string;
+}
+
+export interface AiSuggestion {
+  strategy: string;
+  reason: string;
+  change_my_view: string;
+}
+
 export interface AiOpinion {
   verdict: AiVerdict;
   summary: string;
@@ -14,6 +29,10 @@ export interface AiOpinion {
   news_ids: number[];
   /** Numbers in the text that were not in the data the AI was given. */
   unverified_figures: number[];
+  /** The model's own choice. These three are missing from reviews made before it was asked. */
+  suggestion?: AiSuggestion | null;
+  your_rules?: AiRules | null;
+  has_contract?: boolean;
 }
 
 export interface AiNewsItem {

@@ -91,6 +91,13 @@ class Store:
         )
         return {r["symbol"] for r in rows}
 
+    def regime_weights(self) -> dict | None:
+        """The Settings weights of the one user; the defaults when that is not certain."""
+        rows = self._request(
+            "GET", "user_settings", params={"select": "regime_weights", "limit": 2}
+        )
+        return rows[0]["regime_weights"] if len(rows) == 1 else None
+
     def add(self, row: dict) -> None:
         self._request("POST", "ai_reviews", json=row)
 
@@ -105,7 +112,8 @@ def run(store, llm, data, research, pause: float = PAUSE_SECONDS) -> int:
     todo = [p for p in picks if p["symbol"] not in done]
     this_run = {"run_id": str(uuid.uuid4()), "source": "auto", "week_of": week}
     rows = []
-    for row in ai_review.review_each(todo, this_run, llm, data, research, pause):
+    weights = store.regime_weights()
+    for row in ai_review.review_each(todo, this_run, llm, data, research, pause, weights):
         store.add(row)
         rows.append(row)
         print(f"[INFO] {row['symbol']}: {row['verdict'] or row['error']}")

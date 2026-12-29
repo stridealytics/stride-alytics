@@ -20,6 +20,9 @@ class Store:
     def reviewed(self, week):
         return self.done
 
+    def regime_weights(self):
+        return None
+
     def add(self, row):
         self.rows.append(row)
 

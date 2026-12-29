@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 
 from app import database
 from app.ai import data as ai_data
+from app.ai import ranking
 from app.ai import router as endpoint
 from app.ai import rules as ai
 from app.ai.config import settings
@@ -18,6 +19,7 @@ from app.ai.llm import GeminiLLM, LLMError
 from app.ai.model import AiReview
 from app.main import app
 from app.models import WeeklyPick
+from app.services.analysis_data import Bars
 
 OPINION = {"verdict": "caution", "summary": "Thin cushion.", "news_ids": [1, 99]}
 COMPARISON = {"summary": "Both weak.", "strongest": ["AAPL", "ZZZZ"], "weakest": ["MSFT"]}
@@ -274,3 +276,80 @@ def test_client_reads_the_answer_and_keeps_the_key_out_of_the_url():
 def test_client_reports_a_used_up_limit():
     with pytest.raises(LLMError, match="free limit"):
         _gemini(lambda request: httpx.Response(429)).complete_json("s", "p")
+
+
+RULES = {
+    "paused": False,
+    "paused_reasons": [],
+    "downtrend": False,
+    "strategy": "Call Credit Spread",
+    "score": 76,
+    "ranked": [{"strategy": "Call Credit Spread", "score": 76}],
+    "as_of": "2026-12-29",
+}
+
+
+def _opinion(strategy: str, rules: dict | None, symbol: str = "GOOGL") -> dict:
+    data = {
+        "pick": {"symbol": symbol, "strike": None, "spread": None},
+        "your_rules": rules,
+        "allowed_strategies": ai.allowed_strategies(symbol, rules),
+    }
+    raw = {**OPINION, "suggestion": {"strategy": strategy, "reason": "Because."}}
+    return ai.parse_opinion(raw, data)
+
+
+def test_the_ai_may_choose_a_strategy_outside_your_ranking():
+    opinion = _opinion("bear put debit spread", RULES)
+    assert opinion["suggestion"]["strategy"] == "Bear Put Debit Spread"
+    assert opinion["your_rules"]["strategy"] == "Call Credit Spread"
+    assert opinion["has_contract"] is False
+
+
+def test_a_strategy_it_was_not_offered_is_dropped():
+    assert _opinion("Short Strangle", RULES)["suggestion"] is None
+    assert _opinion("Call Credit Spread", None)["suggestion"] is None
+
+
+def test_your_pause_overrides_the_ai():
+    paused = {**RULES, "paused": True, "paused_reasons": ["Earnings are close."]}
+    assert _opinion("Put Credit Spread", paused)["suggestion"] == {
+        "strategy": "Wait",
+        "reason": "Earnings are close.",
+        "change_my_view": "",
+    }
+
+
+def test_a_downtrend_leaves_only_the_call_spread_on_the_index_funds():
+    down = {**RULES, "downtrend": True}
+    assert ai.allowed_strategies("SPY", down) == ["Call Credit Spread", "Wait"]
+    assert _opinion("Iron Condor", down, "SPY")["suggestion"] is None
+
+
+class Priced(FakeData):
+    def history(self, symbol):
+        closes = [100 + i * 0.1 for i in range(260)]
+        return Bars([c + 1 for c in closes], [c - 1 for c in closes], closes, date(2026, 12, 28))
+
+    def atm_iv(self, symbol, price):
+        return None
+
+
+def test_your_rules_matches_the_analyze_ranking(client, dev_headers, analysis_data):
+    body = client.get("/api/v1/analysis/AAPL", headers=dev_headers).json()["data"]
+    mine = ranking.your_rules("AAPL", analysis_data)
+    assert [(i["strategy"], i["score"]) for i in mine["ranked"]] == [
+        (i["strategy"], round(i["match_score"])) for i in body["recommendations"]
+    ]
+
+
+def test_your_rules_is_none_without_prices():
+    assert ranking.your_rules("AAPL", FakeData()) is None
+
+
+def test_an_older_review_still_says_there_was_no_contract():
+    from types import SimpleNamespace
+
+    row = SimpleNamespace(output={"verdict": "avoid"}, input={"pick": {"strike": None}})
+    assert endpoint._opinion(row) == {"verdict": "avoid", "has_contract": False}
+    assert endpoint._opinion(SimpleNamespace(output=None, input={})) is None
