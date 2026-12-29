@@ -293,6 +293,13 @@
   height: 14px;
 }
 
+/* On a wide screen the price boxes wrap, so none is hidden off to the side. */
+@media (min-width: 1200px) {
+  .headerLeft {
+    flex-wrap: wrap;
+  }
+}
+
 /* Below the desktop width the index prices get their own row and scroll sideways. */
 @media (max-width: 1199px) {
   .header {

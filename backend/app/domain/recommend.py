@@ -1,4 +1,4 @@
-"""Rank defined-risk strategies for one ticker by a match score (not a win probability).
+"""Rank option selling strategies for one ticker by a match score (not a win probability).
 
 The weights and thresholds are untested judgement, not business rules; the DTE and delta ranges
 come from the Base/Growth layer profiles (business rules §4.1). Pure functions.
@@ -17,11 +17,20 @@ from app.domain.strategy_matrix import BLOCKED, build_matrix
 PUT_SPREAD = "Put Credit Spread"
 CALL_SPREAD = "Call Credit Spread"
 IRON_CONDOR = "Iron Condor"
-STRATEGIES = (PUT_SPREAD, CALL_SPREAD, IRON_CONDOR)  # also the order that breaks ties
+CASH_PUT = "Cash-Secured Put"
+STRATEGIES = (PUT_SPREAD, CALL_SPREAD, IRON_CONDOR, CASH_PUT)  # also the order that breaks ties
 
-WEIGHTS = {"trend": 35, "regime": 30, "premium": 20, "relative_strength": 15}
+WEIGHTS = {
+    "trend": 30,
+    "regime": 25,
+    "premium": 15,
+    "relative_strength": 10,
+    "momentum": 10,
+    "fundamentals": 10,
+}
 MINIMUM_COVERAGE = 70
 STRONG_TREND_ADX = 25.0
+MAX_DEBT_TO_EQUITY = 150.0  # percent, as Yahoo reports it
 
 Status = Literal["ranked", "none_suitable", "insufficient_data"]
 
@@ -44,6 +53,7 @@ _TREND_SCORES: dict[str, dict[str, int]] = {
     PUT_SPREAD: {"bullish": 100, "mixed": 50, "bearish": 0},
     CALL_SPREAD: {"bearish": 100, "mixed": 50, "bullish": 0},
     IRON_CONDOR: {"mixed": 100, "bullish": 30, "bearish": 30},
+    CASH_PUT: {"bullish": 100, "mixed": 50, "bearish": 0},
 }
 _REGIME_SCORES = {"available": 100, "limited": 50}
 
@@ -82,7 +92,48 @@ def relative_strength_score(strategy: str, points: float) -> int:
         return 100 if -5 <= points <= 5 else 30
     if -5 <= points <= 5:
         return 50
-    return 100 if (points > 5) == (strategy == PUT_SPREAD) else 0
+    return 100 if (points > 5) == (strategy != CALL_SPREAD) else 0
+
+
+def momentum_score(
+    strategy: str, rsi: float | None, macd_histogram: float | None, adx: float | None
+) -> int | None:
+    """RSI and MACD each vote up or down. A stretched RSI (30 or less, 70 or more) does not vote."""
+    if rsi is None and macd_histogram is None:
+        return None
+    votes = 0
+    if rsi is not None and 30 < rsi < 70:
+        votes += 1 if rsi > 55 else -1 if rsi < 45 else 0
+    if macd_histogram is not None:
+        votes += 1 if macd_histogram > 0 else -1 if macd_histogram < 0 else 0
+    if strategy == IRON_CONDOR:
+        trending = adx is not None and adx >= STRONG_TREND_ADX
+        return max(0, 100 - 40 * abs(votes) - (20 if trending else 0))
+    return 50 + 25 * (-votes if strategy == CALL_SPREAD else votes)
+
+
+def fundamentals_score(
+    strategy: str,
+    revenue_growth: float | None,
+    profit_margin: float | None,
+    debt_to_equity: float | None,
+) -> int | None:
+    """The share of known checks passed favours sold puts, and counts a little against sold calls."""
+    checks = [
+        passed
+        for value, passed in (
+            (revenue_growth, (revenue_growth or 0) > 0),
+            (profit_margin, (profit_margin or 0) > 0),
+            (debt_to_equity, (debt_to_equity or 0) <= MAX_DEBT_TO_EQUITY),
+        )
+        if value is not None
+    ]
+    if not checks:
+        return None
+    health = sum(checks) / len(checks)
+    if strategy == IRON_CONDOR:
+        return 50
+    return round(100 - 50 * health) if strategy == CALL_SPREAD else round(100 * health)
 
 
 def rank(
@@ -95,6 +146,11 @@ def rank(
     relative_points: float | None,
     market_mode: str | None = None,
     symbol: str = "",
+    rsi: float | None = None,
+    macd_histogram: float | None = None,
+    revenue_growth: float | None = None,
+    profit_margin: float | None = None,
+    debt_to_equity: float | None = None,
 ) -> Ranking:
     missing = [
         name
@@ -135,6 +191,14 @@ def rank(
             rs = relative_strength_score(strategy, relative_points)
             factors.append(("relative_strength", rs))
             rationale.append(f"Relative strength: {_fit(rs)}.")
+        momentum = momentum_score(strategy, rsi, macd_histogram, adx)
+        if momentum is not None:
+            factors.append(("momentum", momentum))
+            rationale.append(f"Momentum: {_fit(momentum)}.")
+        health = fundamentals_score(strategy, revenue_growth, profit_margin, debt_to_equity)
+        if health is not None:
+            factors.append(("fundamentals", health))
+            rationale.append(f"Financials: {_fit(health)}.")
         coverage = sum(WEIGHTS[name] for name, _ in factors)
         if coverage < MINIMUM_COVERAGE:
             short_of_data = True

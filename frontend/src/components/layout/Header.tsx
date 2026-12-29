@@ -8,7 +8,9 @@ import type { TickerData } from "../../types/market";
 import { TickerSearch } from "../search/TickerSearch";
 import styles from "./Header.module.css";
 
-const TICKERS = ["SPY", "QQQ", "DIA", "VIX"];
+const TICKERS = ["SPY", "QQQ", "DIA", "VIX", "SPX", "IXIC", "DJI", "RUT"];
+/** Index symbols are shown by name; other tickers by their symbol. */
+const INDEX_NAMES: Record<string, string> = { SPX: "S&P 500", IXIC: "Nasdaq", DJI: "Dow", RUT: "Russell 2000" };
 
 // Ticker Box Component
 function TickerBox({ data }: { data: TickerData | null }) {
@@ -23,7 +25,7 @@ function TickerBox({ data }: { data: TickerData | null }) {
         isLoading && styles.shimmerLoading
       )}
     >
-      <span className={styles.indexLabel}>{isLoading ? "—" : data?.symbol}</span>
+      <span className={styles.indexLabel}>{isLoading ? "—" : (INDEX_NAMES[data.symbol] ?? data.symbol)}</span>
       <span className={styles.indexValue}>{isLoading ? "—" : data?.price}</span>
       <span
         className={classNames(

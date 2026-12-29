@@ -17,7 +17,17 @@ from typing import Final, Literal
 from app.api.v1.schemas.market import TickerData
 from app.utils.logger import get_logger
 
-DEFAULT_TICKERS: Final[tuple[str, ...]] = ("SPY", "QQQ", "DIA", "VIX")
+# ETFs and VIX, then the index levels: S&P 500, Nasdaq Composite, Dow Jones and Russell 2000.
+DEFAULT_TICKERS: Final[tuple[str, ...]] = (
+    "SPY",
+    "QQQ",
+    "DIA",
+    "VIX",
+    "SPX",
+    "IXIC",
+    "DJI",
+    "RUT",
+)
 
 # Static placeholder values used when Yahoo is unreachable. These are NOT live
 # prices: responses that use them are labelled ``source="fallback"`` so the UI
@@ -35,7 +45,13 @@ log = get_logger(__name__)
 
 
 # Yahoo's own symbol for an index differs from the name shown in the UI.
-YAHOO_SYMBOL: Final[dict[str, str]] = {"VIX": "^VIX"}
+YAHOO_SYMBOL: Final[dict[str, str]] = {
+    "VIX": "^VIX",
+    "SPX": "^GSPC",
+    "IXIC": "^IXIC",
+    "DJI": "^DJI",
+    "RUT": "^RUT",
+}
 
 
 def _fetch_quotes_sync(symbols: tuple[str, ...]) -> dict[str, TickerData]:

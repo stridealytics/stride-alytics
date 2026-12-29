@@ -21,9 +21,10 @@ from app.domain import gate as g
 from app.domain import indicators as ind
 from app.domain import iv_rank
 from app.domain import recommend
+from app.domain import valuation as val
 from app.domain.allocation import layer_split
 from app.domain.correlation import correlations_with_held
-from app.services.analysis_data import AnalysisData, AtmIv, Bars, EventDates, Profile
+from app.services.analysis_data import AnalysisData, AtmIv, Bars, EventDates, Growth, Profile
 from app.services.position_data import PositionDataProvider
 from app.services.returns_data import ReturnsProvider
 from app.services.trading import Account, load_account, master_gate
@@ -258,6 +259,7 @@ def _recommendations(
     regime_state: str,
     market_mode: str | None,
     symbol: str,
+    company: Profile | None,
 ) -> tuple[list[s.StrategyRecommendation], recommend.Status, str | None, list[str]]:
     iv, realized = volatility.current_iv, technicals.realized_vol_30d
     quarter = next(p for p in strength.periods if p.period == "3m")
@@ -271,6 +273,11 @@ def _recommendations(
         relative_points=None if mine is None or spy is None else mine - spy,
         market_mode=market_mode,
         symbol=symbol,
+        rsi=technicals.rsi_14,
+        macd_histogram=technicals.macd.histogram if technicals.macd else None,
+        revenue_growth=company.revenue_growth if company else None,
+        profit_margin=company.profit_margin if company else None,
+        debt_to_equity=company.debt_to_equity if company else None,
     )
     profile = recommend.PROFILES[layer]
     if market_mode == dt.DOWNTREND and symbol in dt.ALLOWED_UNDERLYINGS:
@@ -404,6 +411,64 @@ def _gate(account: Account, entry: g.GateResult) -> s.GateSummary:
     )
 
 
+def _valuation(
+    price: float,
+    company: Profile,
+    growth: Growth | None,
+    aaa: float | None,
+    sector_etf: str | None,
+    sector_pe: float | None,
+    as_of: date,
+) -> s.ValuationAnalysis:
+    result = val.evaluate(
+        price=price,
+        eps_ttm=company.eps_ttm,
+        growth_rate=growth.rate if growth else None,
+        book_value=company.book_value,
+        market_cap=company.market_cap,
+        revenue=company.revenue,
+        aaa_yield=aaa,
+        sector_pe=sector_pe,
+        one_year_growth=growth is not None and growth.basis == "next_year",
+        industry=company.industry,
+    )
+    target = company.target_price
+    return s.ValuationAnalysis(
+        status=result.status,
+        intrinsic_value=_rounded(result.intrinsic_value),
+        gap_pct=result.gap_pct,
+        pe=_rounded(result.pe),
+        peg=_rounded(result.peg),
+        pb=_rounded(result.pb),
+        ps=_rounded(result.ps),
+        sector_pe=_rounded(sector_pe),
+        sector_etf=sector_etf,
+        eps_ttm=company.eps_ttm,
+        growth_rate=growth.rate if growth else None,
+        growth_used=result.growth_used,
+        growth_basis=growth.basis if growth else None,  # type: ignore[arg-type]
+        aaa_yield=result.aaa_yield,
+        aaa_yield_is_default=aaa is None,
+        is_relatively_cheap=result.is_relatively_cheap,
+        is_relatively_expensive=result.is_relatively_expensive,
+        method=result.method,
+        roe_pct=result.roe_pct,
+        analyst_target=_rounded(target),
+        analyst_target_gap_pct=round((target / price - 1) * 100, 1) if target else None,
+        analyst_count=company.analyst_count,
+        data=_status(
+            {
+                "eps_ttm": company.eps_ttm,
+                "eps_growth": growth,
+                "book_value": company.book_value,
+                "revenue": company.revenue,
+                "sector_pe": sector_pe,
+            },
+            as_of,
+        ),
+    )
+
+
 async def analyze_ticker(
     ctx: Ctx,
     raw_symbol: str,
@@ -442,6 +507,16 @@ async def analyze_ticker(
     )
     sector_etf = SECTOR_ETFS.get(profile.sector) if profile and profile.sector else None
     sector = await _fetch(data.history, sector_etf) if sector_etf else None
+    valuation = None
+    if profile and profile.quote_type == "EQUITY":
+        growth, aaa, sector_pe = await asyncio.gather(
+            _fetch(data.growth, symbol),
+            _fetch(lambda _: data.aaa_yield(), symbol),
+            _fetch(data.sector_pe, sector_etf) if sector_etf else asyncio.sleep(0, None),
+        )
+        valuation = _valuation(
+            bars.closes[-1], profile, growth, aaa, sector_etf, sector_pe, bars.last_date
+        )
 
     correlations = (
         correlations_with_held(symbol, dict(zip([symbol, *held], series)), held) if held else {}
@@ -491,6 +566,7 @@ async def analyze_ticker(
         account.regime.state,
         account.regime.mode,
         symbol,
+        profile,
     )
     return s.TickerAnalysis(
         symbol=symbol,
@@ -502,6 +578,7 @@ async def analyze_ticker(
         technicals=technicals,
         volatility=volatility,
         relative_strength=strength,
+        valuation=valuation,
         portfolio_correlation=_portfolio(symbol, trades, correlations, account),
         catalysts=catalysts,
         catalysts_data=catalysts_data,

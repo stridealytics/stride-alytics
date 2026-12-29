@@ -11,7 +11,7 @@ import pytest
 from app import database
 from app.models import IvHistory
 from app.services import analysis
-from app.services.analysis_data import EventDates, _next_date
+from app.services.analysis_data import Profile, EventDates, _next_date
 from app.utils.asyncio_utils import psycopg_loop_factory
 from tests.conftest import make_bars
 
@@ -193,7 +193,7 @@ def test_missing_iv_still_ranks_with_lower_coverage(client, dev_headers, analysi
     analysis_data.iv = None
     d = _data(client, dev_headers)
     assert d["volatility"]["data"]["status"] == "unavailable"
-    assert d["recommendations"][0]["score_coverage"] == 80
+    assert d["recommendations"][0]["score_coverage"] == 75
 
 
 def test_blocked_gate_still_shows_strategies_for_review(client, dev_headers, regime_inputs) -> None:
@@ -233,3 +233,13 @@ def test_iv_rank_from_a_year_of_history(client, dev_headers, high, check) -> Non
     assert d["volatility"]["iv_rank"] == (50.0 if high == 0.4 else 14.3)
     assert d["volatility"]["iv_percentile"] == 50.0
     assert d["recommendations"][0]["setup"]["iv_rank_check"] == check
+
+
+def test_valuation_is_given_for_companies_only(client, dev_headers, analysis_data) -> None:
+    analysis_data.profiles["AAPL"] = Profile(
+        "EQUITY", "Apple Inc.", "Technology", 3e12, eps_ttm=20.0, book_value=50.0, revenue=4e11
+    )
+    value = _data(client, dev_headers)["valuation"]
+    assert value["status"] == "undervalued" and value["intrinsic_value"] == 470.0
+    assert value["sector_etf"] == "XLK" and value["ps"] == 7.5
+    assert _data(client, dev_headers, "SPY")["valuation"] is None
