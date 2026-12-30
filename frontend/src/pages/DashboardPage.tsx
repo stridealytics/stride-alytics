@@ -4,7 +4,7 @@ import { GateBanner } from "../components/gate";
 import { Badge, Card, PageHeader, SeverityBadge } from "../components/ui";
 import { CompanyName } from "../components/ui/CompanyName";
 import { useDashboardSummary } from "../hooks/queries";
-import type { BasePick } from "../types";
+import type { BasePick, DashboardSummary } from "../types";
 import { fmtSignedUsd, fmtUsd, pickBadgeTone, pnlClass } from "../utils";
 import type { RegimeState, Severity } from "../types";
 import { Spinner } from "../components/ui/Spinner";
@@ -34,6 +34,27 @@ function MetricCard({ label, value, note, tone }: { label: string; value: string
         {value}
       </p>
       <p className="mt-1 text-xs text-gray-500">{note}</p>
+    </div>
+  );
+}
+
+function RegimeCard({ regime }: { regime: DashboardSummary["regime"] }) {
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <p className="text-xs text-gray-500">Strategy Design Matrix</p>
+        <Link to="/strategy-matrix" className="text-xs text-indigo-600 hover:underline">
+          View full screen →
+        </Link>
+      </div>
+      <div className="mt-1 flex h-8 items-center gap-2">
+        <Badge tone={REGIME_TONE[regime.state]}>{regime.state}</Badge>
+        {regime.score !== null && <span className="text-sm text-gray-500">score {regime.score}</span>}
+      </div>
+      <p className="mt-1 text-xs text-gray-500">
+        Base / Growth split {regime.layer_split.base} / {regime.layer_split.growth}
+      </p>
+      {regime.growth_locked && <p className="mt-1 text-xs text-red-700">The Growth layer is locked in this regime.</p>}
     </div>
   );
 }
@@ -97,7 +118,8 @@ export function DashboardPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Home" subtitle="Your command center: gate, risk and what needs attention." />
-      <GateBanner />
+      {/* The top cards already show the regime, split and portfolio value. */}
+      <GateBanner showSummary={false} />
 
       {summary.isLoading ? (
         <Spinner page label="Loading your summary…" />
@@ -105,7 +127,8 @@ export function DashboardPage() {
         <ErrorState page onRetry={() => void summary.refetch()}>Could not load your summary.</ErrorState>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <RegimeCard regime={d.regime} />
             <MetricCard
               label="Portfolio Value"
               value={fmtUsd(d.metrics.portfolio_value)}
@@ -208,22 +231,6 @@ export function DashboardPage() {
               )}
             </Card>
 
-            <Card title="Strategy Design Matrix" actions={<FullScreenLink to="/strategy-matrix" />}>
-              <div className="flex items-center gap-2 text-sm">
-                <span>Regime</span>
-                <Badge tone={REGIME_TONE[d.regime.state]}>{d.regime.state}</Badge>
-                {d.regime.score !== null && <span className="text-gray-500">score {d.regime.score}</span>}
-              </div>
-              <p className="mt-3 text-sm">
-                Base / Growth split <strong>{d.regime.layer_split.base}</strong> / <strong>{d.regime.layer_split.growth}</strong>
-              </p>
-              {d.regime.growth_locked && (
-                <p className="mt-1 text-sm text-red-700">The Growth layer is locked in this regime.</p>
-              )}
-              <p className="mt-3 text-xs text-gray-500">
-                The full strategy × regime grid is on its own page.
-              </p>
-            </Card>
           </div>
         </>
       )}

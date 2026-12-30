@@ -43,11 +43,11 @@ describe("Home hub", () => {
     }
     const links = screen.getAllByRole("link", { name: /View full screen/ });
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/strategy-matrix",
       "/picks",
       "/daily-picks",
       "/exit-alerts",
       "/portfolio",
-      "/strategy-matrix",
     ]);
   });
 
@@ -61,6 +61,7 @@ describe("Home hub", () => {
     expect(screen.getByText("MSFT")).toBeInTheDocument(); // a holding
     expect(screen.getByText(/Base \/ Growth split/)).toHaveTextContent("60 / 40");
     expect(screen.queryByText(/Growth layer is locked/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Equity \$/)).not.toBeInTheDocument(); // no repeated gate summary line
   });
 
   it("explains empty sections", async () => {

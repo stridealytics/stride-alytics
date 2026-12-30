@@ -97,13 +97,12 @@ This document defines the application-level requirements for the StrideAlytics p
 ## 2.9 Navigation and Home Screen Layout
 
 - **FR-1000**: The Home screen is the default landing page for all authenticated users.
-- **FR-1010**: The Home screen displays a row of three summary metric cards at the top: Portfolio Value (with cash available), Total P&L (Active) (with trade count), and Options Buying Power (with utilization percentage).
-- **FR-1020**: Below the metric cards, the Home screen displays exactly four core sections in a 2×2 grid layout:
+- **FR-1010**: The Home screen displays a row of four cards at the top: Strategy Design Matrix (regime, score and Base / Growth split), followed by three summary metric cards, Portfolio Value (with cash available), Total P&L (Active) (with trade count), and Options Buying Power (with utilization percentage).
+- **FR-1020**: Below the top row, the Home screen displays four core sections in a 2×2 grid layout:
   - Exit Alerts & Recommendations
   - Top Weekly Picks
-  - Top Daily Picks (a fifth card, when daily picks exist)
+  - Top Daily Picks
   - Active Holdings & Trade Alerts
-  - Strategy Design Matrix
 - **FR-1030**: Each core section card shows summary-level data and includes a "View Full Screen" or "View All" link that navigates to the corresponding dedicated page.
 - **FR-1040**: The sidebar navigation is organized into two groups:
   - **PRIMARY SECTIONS**: A "Home" link that returns to the 4-section dashboard, listed first, followed by direct links to the four dedicated section pages (Exit Alerts, Daily Picks, Weekly Picks, Active Holdings, Strategy Matrix).
