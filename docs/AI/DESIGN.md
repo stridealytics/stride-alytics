@@ -159,9 +159,9 @@ SQLAlchemy, so what `ranking.py` imports must not load them at module level; che
 
 | Method and path | Does |
 |---|---|
-| `GET /api/v1/ai/top-picks` | Latest reviews of the ten (marked `outdated` if the contract changed), comparison, progress and `unreviewed` picks; applies current news flags |
+| `GET /api/v1/ai/top-picks` | Latest reviews of the ten (marked `outdated` if the contract changed), comparison, progress and `unreviewed` picks; `others` are reviews asked for outside the ten, named in `top_symbols`; applies current news flags |
 | `POST /api/v1/ai/top-picks` | Reviews the first ten picks with a contract: `202`; `503` without a key; `409` if running or none has a contract; `429` over 30 ticker reviews a day |
-| `POST /api/v1/ai/top-picks/{symbol}` | Reviews one of the ten and compares again: `404` if not in them |
+| `POST /api/v1/ai/top-picks/{symbol}` | Reviews one pick with a contract; one of the ten is compared again: `404` if the ticker has no such pick |
 
 ## Setup
 

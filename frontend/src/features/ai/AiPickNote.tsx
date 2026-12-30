@@ -15,8 +15,9 @@ import type { AiRules } from "./types";
 import { usedNews } from "./usedNews";
 
 /**
- * One pick's AI review: the two recommendations, then the rest on request. Renders nothing for a
- * pick without one. With `detail` (the Analyze page) the headlines and the reasons stay visible.
+ * One pick's AI review: the two recommendations, then the rest on request. With `detail` (the
+ * Analyze page) the headlines and the reasons stay visible. A pick card passes `contract`, and
+ * then says why there is no review and offers one; without it nothing is rendered.
  */
 export function AiPickNote({
   symbol,
@@ -25,6 +26,7 @@ export function AiPickNote({
   live,
   paused,
   list = "weekly",
+  contract,
 }: {
   symbol: string;
   list?: PickList;
@@ -33,13 +35,29 @@ export function AiPickNote({
   /** Today's ranking, where the page has it, in place of the one saved with the review. */
   live?: AiRules;
   paused?: boolean;
+  /** Whether the pick has a contract, which is what gets reviewed. */
+  contract?: boolean;
 }) {
   const data = useAiTopPicks(list).data;
   if (!data) return null;
-  const review = data.reviews.find((r) => r.symbol === symbol);
-  if (!review) return null;
+  const review = [...data.reviews, ...(data.others ?? [])].find((r) => r.symbol === symbol);
   const unboxed = `border-t border-gray-200 pt-2 text-sm ${className}`;
   const button = data.enabled && <RunReviewButton symbol={symbol} running={data.running} list={list} />;
+  if (!review) {
+    if (contract === undefined || !data.enabled) return null;
+    const why = !contract
+      ? "No AI Review: No Contract"
+      : data.top_symbols?.includes(symbol)
+        ? "No AI Review: Not Reviewed Yet"
+        : "Not In The Top 10";
+    return (
+      <div className={`flex items-center gap-2 ${unboxed}`}>
+        <Sparkles aria-hidden className="h-3.5 w-3.5 text-violet-700" />
+        <p className="text-xs text-gray-500">{why}</p>
+        {contract && button}
+      </div>
+    );
+  }
   const { opinion, verdict } = review;
   if (!opinion || !verdict) {
     return (

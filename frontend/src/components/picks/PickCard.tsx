@@ -6,6 +6,7 @@ import { useGateCheck } from "../../hooks/queries";
 import type { BasePick, PickList } from "../../types";
 import { fmtUsd, pickBadgeTone, pickDetails, splitStrategies } from "../../utils";
 import { GateResultPanel } from "../gate";
+import { RuleTag } from "../RuleTag";
 import { SpreadSummary } from "../SpreadSummary";
 import { Badge, Button, Card } from "../ui";
 import { WatchOnlyNotice } from "../WatchOnlyNotice";
@@ -38,6 +39,8 @@ export function PickCard({
   const option = pick.side !== "stock";
   const contract = option && pick.strike !== null;
   const blocked = pick.blocked_reason;
+  // Waiting is about market timing, so it sits under the confidence; the other tags stay in the notice.
+  const waiting = blocked ? pick.blocked_tags?.find((t) => t.label === "Waiting for Recovery") : undefined;
   const exits = pick.target_price !== null && pick.stop_loss !== null;
   const spread = pick.spread;
   const expiry = spread?.expiry ?? pick.expiry;
@@ -49,14 +52,19 @@ export function PickCard({
   return (
     <Card
       className="flex flex-col"
-      bodyClassName="flex flex-1 flex-col"
+      bodyClassName={`flex flex-1 flex-col ${blocked ? "pt-2" : ""}`}
       title={
         <span>
           {`${pick.symbol} ${spread ? "SPREAD" : pick.side.toUpperCase()}${pick.strike ? ` ${pick.strike}` : ""}${pick.long_strike ? `/${pick.long_strike}` : ""}`}
           {pick.underlying_price != null && (
             <span className="ml-3 text-sm font-normal text-gray-500">
               <span className="text-amber-600 font-medium">${pick.underlying_price}</span>
-              {pick.delta != null && ` · Δ${Math.abs(pick.delta).toFixed(2)}`}
+              {pick.delta != null && (
+                <>
+                  {" · "}
+                  <span className="font-medium text-sky-700">Δ {Math.abs(pick.delta).toFixed(2)}</span>
+                </>
+              )}
             </span>
           )}
         </span>
@@ -76,11 +84,17 @@ export function PickCard({
           {expiry && ` · Expires ${expiry}${days ? ` (${days} days)` : ""}`}
         </span>
       }
-      actions={<Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>}
+      subtitleBeside={!!waiting}
+      actions={
+        <div className="relative flex flex-col items-end gap-1">
+          <Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>
+          {waiting && <RuleTag tag={waiting} popover="right-0 top-full mt-1" />}
+        </div>
+      }
     >
       {blocked && (
         <div className="mb-2">
-          <WatchOnlyNotice reason={blocked} tags={pick.blocked_tags} />
+          <WatchOnlyNotice reason={blocked} tags={pick.blocked_tags?.filter((t) => t !== waiting)} />
         </div>
       )}
       {badges}
@@ -157,7 +171,13 @@ export function PickCard({
             </Link>
           </p>
         )}
-        <AiPickNote symbol={pick.symbol} list={list} className="mt-3" paused={!!blocked} />
+        <AiPickNote
+          symbol={pick.symbol}
+          list={list}
+          className="mt-3"
+          paused={!!blocked}
+          contract={pick.strike != null || !!pick.spread}
+        />
         {!blocked && !spread && (
           <div className="mt-3 flex justify-end">
             <Button

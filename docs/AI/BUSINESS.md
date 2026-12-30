@@ -56,7 +56,7 @@ These tests catch accidental coupling, not a deliberate edit of both code and te
 - **FR-1310**: Each review gives a verdict (support, caution, avoid), a score from 1 to 10, risk tags, bull and bear case, risks and missing data.
 - **FR-1320**: Compare the reviewed trades: strongest, weakest and shared risks.
 - **FR-1330**: Run the review automatically each week, and after each daily publish, and on demand (at most 30 manual ticker reviews a day across both lists).
-- **FR-1340**: Show AI output apart from the formula results: "AI Review: Top 10" at the top of Weekly Picks, collapsed until expanded, and each ticker's own "AI Review" at the foot of its pick card (above Check Gate) and on the Analyze page. Headlines sit inside the review. The pick order does not change. A failed ticker shows "Failed" with "Run AI Review".
+- **FR-1340**: Show AI output apart from the formula results: "AI Review: Top 10" at the top of Weekly Picks, collapsed until expanded, and each ticker's own "AI Review" at the foot of its pick card (above Check Gate) and on the Analyze page. Headlines sit inside the review. The pick order does not change. A failed ticker shows "Failed" with "Run AI Review". A card without a review says why, and every card whose pick has a contract offers "Run AI Review", inside the Top 10 or not (within the daily limit). The comparison and the automatic run cover only the Top 10.
 - **FR-1346**: Show the AI's summary under the verdict, always visible, in a box of the verdict's colour.
 - **FR-1345**: Show "Your Rules" and "AI View" together on the pick card, the Analyze page and the top 10
   panel, with why and what would change the AI's view.
@@ -85,7 +85,9 @@ Daily list only:
 | Situation | Where it shows |
 |---|---|
 | The AI's verdict on a pick with a contract | Badge: **Support**, **Caution** or **Avoid** |
-| The pick has no contract | No AI review; the card says why there is no contract |
+| The pick has no contract | "No AI Review: No Contract"; the card also says why there is no contract |
+| One of the Top 10 without a review | "No AI Review: Not Reviewed Yet", with **Run AI Review** |
+| A pick with a contract outside the Top 10 | "Not In The Top 10", with **Run AI Review** |
 | The contract changed after the review | "Contract Changed Since This Review", with **Run AI Review** |
 | Daily: whether to open the trade now | **Enter Today** or **Wait**, with the reason |
 | Daily: the verdict, score or risks moved | "Since Dec 29: Support → Avoid · Score 7 → 4 · New Risks: News" |

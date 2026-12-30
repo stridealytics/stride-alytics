@@ -227,6 +227,25 @@ def test_one_ticker_can_be_reviewed_alone(client, dev_headers, llm):
     assert client.post("/api/v1/ai/top-picks/ZZZZ", headers=dev_headers).status_code == 404
 
 
+def test_a_pick_outside_the_top_ten_can_be_reviewed_on_request(client, dev_headers, llm):
+    _add_picks(*[f"T{i:02d}" for i in range(12)])
+    url = "/api/v1/ai/top-picks"
+
+    assert client.post(f"{url}/T11", headers=dev_headers).status_code == 202
+    assert len(llm.prompts) == 1  # no comparison: it is not one of the ten
+    body = client.get(url, headers=dev_headers).json()["data"]
+    assert [r["symbol"] for r in body["others"]] == ["T11"]
+    assert body["top_symbols"] == [f"T{i:02d}" for i in range(10)]
+    assert body["reviews"] == [] and body["reviewed_at"] is None
+    assert len(body["unreviewed"]) == 10
+
+
+def test_a_pick_without_a_contract_is_not_reviewed(client, dev_headers, llm):
+    _add_picks("AAPL", strike=None)
+    refused = client.post("/api/v1/ai/top-picks/AAPL", headers=dev_headers)
+    assert refused.status_code == 404 and llm.prompts == []
+
+
 def test_daily_limit(client, dev_headers, llm):
     _add_picks(*[f"T{i:02d}" for i in range(10)])
     for _ in range(3):

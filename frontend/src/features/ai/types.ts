@@ -94,6 +94,10 @@ export interface AiTopPicks {
   model: string | null;
   reviewed_at: string | null;
   reviews: AiPickReview[];
+  /** Reviews asked for by hand of picks outside the ten. */
+  others: AiPickReview[];
+  /** The ten: picks with a contract that are reviewed automatically. */
+  top_symbols: string[];
   comparison: AiComparison | null;
   /** Top ten picks with a contract but no review of it. */
   unreviewed: string[];

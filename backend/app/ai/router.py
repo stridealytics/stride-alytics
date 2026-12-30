@@ -44,15 +44,21 @@ def is_daily(pick_list: Literal["weekly", "daily"] = Query("weekly", alias="list
     return pick_list == "daily"
 
 
-async def _top_picks(ctx: Ctx, daily: bool) -> tuple[list[dict[str, Any]], str | None]:
-    """The first ten picks that have a contract, in the order their page shows them, with the
-    week or day they belong to. A pick without one has no trade to judge."""
+async def _listed_picks(ctx: Ctx, daily: bool) -> tuple[list[dict[str, Any]], str | None]:
+    """The picks that have a contract, in the order their page shows them, with the week or day
+    they belong to. A pick without one has no trade to judge."""
     if daily:
         picks, _, period = await ctx.repo.list_daily_picks()
     else:
         picks, period = await ctx.repo.list_picks(limit=50)
         picks = rank_picks(picks)
-    return [p for p in picks if trade.has_contract(p)][: ai.TOP_N], period
+    return [p for p in picks if trade.has_contract(p)], period
+
+
+async def _top_picks(ctx: Ctx, daily: bool) -> tuple[list[dict[str, Any]], str | None]:
+    """The first ten of them: what is reviewed automatically and compared."""
+    picks, period = await _listed_picks(ctx, daily)
+    return picks[: ai.TOP_N], period
 
 
 @router.get("/top-picks")
@@ -61,7 +67,8 @@ async def latest(
     llm: LLM | None = Depends(get_llm),
     daily: bool = Depends(is_daily),
 ) -> dict[str, Any]:
-    picks, week = await _top_picks(ctx, daily)
+    listed, week = await _listed_picks(ctx, daily)
+    picks = listed[: ai.TOP_N]
     rows = await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(week), daily) if week else []
     best = ai_repo.best_per_symbol(rows)
     flagged = await ai_repo.flagged_symbols(ctx.repo.s, ctx.user_id)
@@ -70,23 +77,26 @@ async def latest(
         if daily and week
         else {}
     )
+    top = [p["symbol"] for p in picks]
     reviews: list[dict[str, Any]] = []
+    others: list[dict[str, Any]] = []  # asked for by hand, outside the ten
     unreviewed: list[str] = []
     current: set[str] = set()  # trades whose review is of today's contract
-    for pick in picks:
+    for pick in listed:
         symbol = pick["symbol"]
         row = best.get(symbol)
         # A review made when the pick had no contract judged no trade, so it is not shown.
         if row and row.output and not trade.has_contract((row.input or {}).get("pick") or {}):
             row = None
         fresh = bool(row and row.output and trade.is_current(row.input, pick))
-        if fresh:
-            current.add(symbol)
-        else:
-            unreviewed.append(symbol)
+        if symbol in top:
+            if fresh:
+                current.add(symbol)
+            else:
+                unreviewed.append(symbol)
         if row:
             last = earlier.get(symbol)
-            reviews.append(
+            (reviews if symbol in top else others).append(
                 {
                     "symbol": symbol,
                     "verdict": row.verdict,
@@ -101,6 +111,8 @@ async def latest(
                     ),
                 }
             )
+    # The panel is about the ten, so a review outside them does not date it.
+    rows = [r for r in rows if r.kind == "compare" or r.symbol in top]
     return {
         "success": True,
         "data": {
@@ -113,6 +125,8 @@ async def latest(
             "model": rows[-1].model if rows else None,
             "reviewed_at": rows[-1].created_at.isoformat() if rows else None,
             "reviews": reviews,
+            "others": others,
+            "top_symbols": top,
             "comparison": _comparison(rows, current),
             "unreviewed": unreviewed,
             "reviewable": len(picks),
@@ -189,13 +203,16 @@ async def start_one(
     research: tuple[Any, Any] = Depends(get_research),
     daily: bool = Depends(is_daily),
 ) -> dict[str, Any]:
-    """Review one of the top ten, for example after it failed, and compare the trades again."""
+    """Review one pick with a contract. One of the top ten is compared with the others again."""
     if llm is None:
         raise HTTPException(503, "The AI layer is off: GEMINI_API_KEY is not set.")
-    picks, week = await _top_picks(ctx, daily)
-    pick = next((p for p in picks if p["symbol"] == symbol.upper()), None)
+    listed, week = await _listed_picks(ctx, daily)
+    pick = next((p for p in listed if p["symbol"] == symbol.upper()), None)
     if pick is None:
-        raise HTTPException(404, "That ticker is not one of the top ten picks with a contract.")
+        raise HTTPException(404, "That ticker has no pick with a contract to review.")
+    picks = listed[: ai.TOP_N]
+    if pick not in picks:
+        picks = [pick]  # on its own: nothing to compare
     others = [p for p in picks if p["symbol"] != pick["symbol"]]
     good = _current_reviews(
         others, await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(str(week)), daily)

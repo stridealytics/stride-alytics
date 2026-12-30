@@ -43,6 +43,8 @@ const data = (over = {}) => ({
       news: [{ id: 1, title: "A headline", url: "https://example.com/a", publisher: "Wire", published: "2026-12-24" }],
     },
   ],
+  others: [],
+  top_symbols: ["NVDA"],
   comparison: null,
   unreviewed: [],
   reviewable: 1,
@@ -242,5 +244,39 @@ describe("a daily review", () => {
     renderWithRouter(<AiTopPicksPanel list="daily" />);
     expect(await screen.findByText("1 Enter Today")).toBeInTheDocument();
     expect(screen.getByText("Daily review", { exact: false })).toBeInTheDocument();
+  });
+});
+
+describe("a pick card without a review", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(aiApi.topPicks).mockResolvedValue(data({ reviews: [], top_symbols: ["NVDA"] }) as never);
+    vi.mocked(aiApi.reviewPick).mockResolvedValue({ total: 1 } as never);
+  });
+
+  it("says there is no contract, and offers no review", async () => {
+    renderWithRouter(<AiPickNote symbol="BAC" contract={false} />);
+    expect(await screen.findByText("No AI Review: No Contract")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("offers a review of a pick outside the top 10", async () => {
+    renderWithRouter(<AiPickNote symbol="ORCL" contract />);
+    expect(await screen.findByText("Not In The Top 10")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Run AI Review for ORCL" }));
+    expect(aiApi.reviewPick).toHaveBeenCalledWith("ORCL");
+  });
+
+  it("says when one of the ten has not been reviewed yet", async () => {
+    renderWithRouter(<AiPickNote symbol="NVDA" contract />);
+    expect(await screen.findByText("No AI Review: Not Reviewed Yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run AI Review for NVDA" })).toBeInTheDocument();
+  });
+
+  it("shows a review asked for outside the top 10", async () => {
+    const review = { symbol: "ORCL", verdict: "avoid", error: null, opinion, news: [] };
+    vi.mocked(aiApi.topPicks).mockResolvedValue(data({ reviews: [], others: [review] }) as never);
+    renderWithRouter(<AiPickNote symbol="ORCL" contract />);
+    expect(await screen.findByText("Earnings are too close.")).toBeInTheDocument();
   });
 });
