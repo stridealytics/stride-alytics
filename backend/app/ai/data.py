@@ -51,6 +51,16 @@ PICK_FIELDS = (
     "contract_note",
     "week_of",
 )
+# What a daily pick says about today, under the names the model is given. Its daily score is left
+# out for the same reason as the confidence.
+TODAY_SIGNALS = {
+    "price_change_pct": "price_change_pct",
+    "implied_volatility_change": "iv_change",
+    "listed": "day_status",
+    "days_listed": "days_listed",
+    "wait_reason": "wait_reason",
+    "compared_to": "compared_to",
+}
 _SCORE_IN_RATIONALE = re.compile(r";?\s*option score \d+/\d+")
 # Names headlines use that the company name does not give.
 ALIASES = {
@@ -258,6 +268,8 @@ def facts(
     """Everything about one pick: what the model is sent, plus ``your_rules``, which it is not."""
     symbol = pick["symbol"]
     result: dict[str, Any] = {"pick": _pick_facts(pick), "today": date.today().isoformat()}
+    if pick.get("pick_date"):  # the daily list
+        result["today_signals"] = {name: pick.get(key) for name, key in TODAY_SIGNALS.items()}
     technicals = _optional(lambda: _technicals(data, symbol), "technicals", symbol)
     profile = _optional(lambda: data.profile(symbol), "profile", symbol)
     dates = _optional(lambda: data.dates(symbol), "dates", symbol)

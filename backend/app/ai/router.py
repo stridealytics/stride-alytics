@@ -65,6 +65,11 @@ async def latest(
     rows = await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(week), daily) if week else []
     best = ai_repo.best_per_symbol(rows)
     flagged = await ai_repo.flagged_symbols(ctx.repo.s, ctx.user_id)
+    earlier = (
+        await ai_repo.earlier_reviews(ctx.repo.s, date.fromisoformat(week))
+        if daily and week
+        else {}
+    )
     reviews: list[dict[str, Any]] = []
     unreviewed: list[str] = []
     current: set[str] = set()  # trades whose review is of today's contract
@@ -80,6 +85,7 @@ async def latest(
         else:
             unreviewed.append(symbol)
         if row:
+            last = earlier.get(symbol)
             reviews.append(
                 {
                     "symbol": symbol,
@@ -88,6 +94,11 @@ async def latest(
                     "opinion": _opinion(row, symbol in flagged),
                     "news": row.input.get("news", []),
                     "outdated": bool(row.output) and not fresh,
+                    "changes": (
+                        ai.changes(last.output, row.output, last.pick_date.isoformat())
+                        if last
+                        else None
+                    ),
                 }
             )
     return {
@@ -121,15 +132,17 @@ def _comparison(rows: list[Any], current: set[str]) -> dict[str, Any] | None:
 def _opinion(row: Any, flagged: bool = False) -> dict[str, Any] | None:
     """The stored opinion, paused if a news flag has been set since it was made (BR-021)."""
     output: dict[str, Any] | None = row.output
-    rules = (output or {}).get("your_rules")
-    if not output or not flagged or not rules or rules["paused"]:
+    if not output or not flagged:
         return output
     reasons = [f"{row.symbol} has a news flag set."]
-    return {
-        **output,
-        "your_rules": {**rules, "paused": True, "paused_reasons": reasons},
-        "suggestion": ai.paused_suggestion(reasons),
-    }
+    paused = dict(output)
+    if output.get("entry"):
+        paused["entry"] = {"timing": "wait", "reason": " ".join(reasons)}
+    rules = output.get("your_rules")
+    if rules and not rules["paused"]:
+        paused["your_rules"] = {**rules, "paused": True, "paused_reasons": reasons}
+        paused["suggestion"] = ai.paused_suggestion(reasons)
+    return paused
 
 
 def _current_reviews(picks: list[dict[str, Any]], rows: list[Any]) -> dict[str, dict[str, Any]]:

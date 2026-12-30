@@ -50,7 +50,7 @@ dropped.
 
 These tests catch accidental coupling, not a deliberate edit of both code and tests.
 
-## Functional requirements (FR-1300 to FR-1380)
+## Functional requirements (FR-1300 to FR-1394)
 
 - **FR-1300**: Review separately each of the first 10 weekly picks, and of the first 10 daily picks, that have a contract, using trade figures, quotes, market context, financials, technicals, valuation, events, filings and headlines fetched by the app. A changed contract is reviewed again.
 - **FR-1310**: Each review gives a verdict (support, caution, avoid), a score from 1 to 10, risk tags, bull and bear case, risks and missing data.
@@ -65,6 +65,21 @@ These tests catch accidental coupling, not a deliberate edit of both code and te
 - **FR-1370**: Compare verdicts with paper-trade results.
 - **FR-1380**: Review the open portfolio weekly, only when switched on.
 
+Daily list only:
+
+- **FR-1391**: Say **Enter Today** or **Wait** with a reason. The model is given today's price move,
+  volatility change, new or repeat, days listed and the app's Wait flag, not the daily score. Paused
+  trades, a Wait flag and an Avoid verdict mean Wait, whatever the model answered.
+- **FR-1392**: Show what changed since the ticker's last review (verdict, score, risk tags), worked out
+  by code from reviews of the two weeks before.
+- **FR-1393**: To save the free limit, the automatic run copies the last review without asking the model
+  when all of these hold: same contract, prompt version, allowed strategies and earnings date; the price
+  within 2% of the price the model saw; no Wait flag then or today; asked at most 3 days ago. An unchanged
+  set of copies keeps its comparison. Manual runs always ask. A copy does not see headlines published
+  after the model was asked.
+- **FR-1394**: After the automatic run, send one Slack message with Enter Today, Wait, verdict changes,
+  strongest, weakest and the comparison summary. Sent only when something new was reviewed.
+
 ## What the user sees
 
 | Situation | Where it shows |
@@ -72,6 +87,9 @@ These tests catch accidental coupling, not a deliberate edit of both code and te
 | The AI's verdict on a pick with a contract | Badge: **Support**, **Caution** or **Avoid** |
 | The pick has no contract | No AI review; the card says why there is no contract |
 | The contract changed after the review | "Contract Changed Since This Review", with **Run AI Review** |
+| Daily: whether to open the trade now | **Enter Today** or **Wait**, with the reason |
+| Daily: the verdict, score or risks moved | "Since Dec 29: Support → Avoid · Score 7 → 4 · New Risks: News" |
+| Daily: the review was copied from an earlier day | "Reviewed Dec 29", with **Run AI Review** on the card |
 | A reviewed trade | **Score n/10** beside the verdict, and **Risk Tags** in the full review |
 | The review failed | Badge: **Failed**, the reason, and **Run AI Review** |
 | AI View matches the top ranked strategy | **Agrees** |
@@ -98,4 +116,5 @@ Added 2026-12-29. Not yet run against the live model.
 | **FR-1360** News summary and flag suggestion | Partial: headlines feed the pick review; no flag suggestion |
 | **FR-1370** Accuracy against paper trades | Partial: verdicts are stored; no comparison yet |
 | **FR-1380** Portfolio review | Planned, off by default |
+| **FR-1391–1394** Daily entry timing, changes, reuse, Slack brief | Built 2026-12-30 (migrations 026–028 applied); not yet run live |
 | **BR-130–137** AI advisory rules | Built |

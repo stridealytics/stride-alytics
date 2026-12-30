@@ -17,6 +17,21 @@ export interface AiSuggestion {
   change_my_view: string;
 }
 
+/** Daily picks only: whether today is a day to open the trade. */
+export interface AiEntry {
+  timing: "enter_today" | "wait";
+  reason: string;
+}
+
+/** Daily picks only: how the review differs from the ticker's last one. */
+export interface AiChanges {
+  since: string;
+  verdict_was: AiVerdict | null;
+  score_was: number | null;
+  new_risks: string[];
+  cleared_risks: string[];
+}
+
 export interface AiOpinion {
   verdict: AiVerdict;
   summary: string;
@@ -35,6 +50,9 @@ export interface AiOpinion {
   /** The model's own choice. These three are missing from reviews made before it was asked. */
   suggestion?: AiSuggestion | null;
   your_rules?: AiRules | null;
+  entry?: AiEntry | null;
+  /** The day the model was asked, when an unchanged review was copied from it. */
+  carried_from?: string;
 }
 
 export interface AiNewsItem {
@@ -53,6 +71,7 @@ export interface AiPickReview {
   news: AiNewsItem[];
   /** The pick's contract has changed since this review. */
   outdated?: boolean;
+  changes?: AiChanges | null;
 }
 
 export interface AiComparison {

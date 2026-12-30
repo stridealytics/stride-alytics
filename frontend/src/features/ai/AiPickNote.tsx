@@ -2,6 +2,9 @@ import { Sparkles } from "lucide-react";
 
 import { Badge } from "../../components/ui";
 import type { PickList } from "../../types";
+import { fmtDay } from "../../utils";
+import { entryNow } from "./choice";
+import { Changes, EntryBadge } from "./Daily";
 import { useAiTopPicks } from "./hooks";
 import { Recommendations, Why } from "./Recommendations";
 import { News, ReviewDetail } from "./ReviewDetail";
@@ -50,13 +53,23 @@ export function AiPickNote({
       </div>
     );
   }
+  const entry = entryNow(opinion.entry, paused);
   return (
     <section className={`space-y-2 text-sm ${detail ? "" : "border-t border-gray-200 pt-2"} ${className}`}>
       <div className="flex flex-wrap items-center gap-2">
         <Title />
         <Badge tone={TONES[verdict]}>{LABELS[verdict]}</Badge>
+        {entry && <EntryBadge entry={entry} />}
         {opinion.score != null && <span className="text-xs text-gray-500">Score {opinion.score}/10</span>}
       </div>
+      {entry?.reason && <p className="text-xs text-gray-600">{entry.reason}</p>}
+      {review.changes && <Changes changes={review.changes} opinion={opinion} />}
+      {opinion.carried_from && !review.outdated && (
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-gray-500">Reviewed {fmtDay(opinion.carried_from)}</p>
+          {button}
+        </div>
+      )}
       {review.outdated && (
         <div className="flex items-center gap-2">
           <p className="text-xs text-amber-800">Contract Changed Since This Review</p>

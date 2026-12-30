@@ -128,7 +128,17 @@ database access.
 
 The daily list is reviewed the same way (`?list=daily`, `review_picks.py --daily`) into
 `daily_ai_reviews` (migration 028), which has `pick_date` in place of the week. Both lists share the daily
-limit on manual reviews. The diagrams show the weekly run; the daily one differs only in these names.
+limit on manual reviews. The diagrams show the weekly run; the daily one differs in these names and in
+what follows.
+
+- **Entry timing:** a pick with a `pick_date` adds `today_signals` to the facts, and the model is asked for
+  `entry` (`rules.DAILY_SYSTEM`). `rules.entry_advice` sets the final value in code.
+- **Changes:** `GET ...?list=daily` compares each review with the ticker's last one from an earlier day
+  (`rules.changes`). The model is not shown its earlier verdict.
+- **Reuse:** `service._reuse` copies the last review in the automatic job only (FR-1393). The copy keeps the
+  `input` and `model` of the request that was made, and `output.carried_from` holds its day.
+- **Slack:** `review_picks.py --daily` sends the brief with `notify` from `generate_daily_picks.py`
+  (`SLACK_WEBHOOK`). Model text is escaped so it cannot mention or link.
 
 One table, `ai_reviews` (migration 025): one row per pick review and one per comparison, never updated.
 It holds the run, source (`auto` or `manual`), week, symbol, model, prompt version, the facts, the
@@ -170,7 +180,7 @@ Without the key the AI layer is off.
 - Automated (no network): `backend/tests/ai/`,
   `scheduler/tests/test_review_picks.py`, `frontend/src/features/ai/AiTopPicksPanel.test.tsx`.
 - Run live locally on 2026-12-29 (prompt version 2): two reviews answered, the rest failed (503, and 429
-  for the free limit). Prompt version 3 has not produced a live answer.
+  for the free limit). Prompt versions 3 and 4 have not produced a live answer.
 - Still to do: compare every figure with the page, and judge the answers on 10 trades.
 
 ## Limits to keep in mind

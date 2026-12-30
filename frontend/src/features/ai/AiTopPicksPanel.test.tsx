@@ -199,3 +199,46 @@ describe("AI Review: Top 10", () => {
     expect(screen.queryByRole("button", { name: "Review Top 10 Now" })).not.toBeInTheDocument();
   });
 });
+
+describe("a daily review", () => {
+  const daily = {
+    ...opinion,
+    score: 4,
+    entry: { timing: "enter_today", reason: "A quiet day." },
+    carried_from: "2026-12-29",
+  };
+  const changes = {
+    since: "2026-12-29",
+    verdict_was: "support",
+    score_was: 7,
+    new_risks: ["news"],
+    cleared_risks: [],
+  };
+  const review = { symbol: "NVDA", verdict: "avoid", error: null, opinion: daily, news: [], changes };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(aiApi.topPicks).mockResolvedValue(data({ reviews: [review] }) as never);
+  });
+
+  it("shows when to enter, what changed and when it was reviewed", async () => {
+    renderWithRouter(<AiPickNote symbol="NVDA" list="daily" />);
+    expect(await screen.findByText("Enter Today")).toBeInTheDocument();
+    expect(screen.getByText("A quiet day.")).toBeInTheDocument();
+    expect(screen.getByText("Support → Avoid · Score 7 → 4 · New Risks: News", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("Reviewed Dec 29")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run AI Review for NVDA" })).toBeInTheDocument();
+  });
+
+  it("says Wait when new trades are paused today", async () => {
+    renderWithRouter(<AiPickNote symbol="NVDA" list="daily" paused />);
+    expect(await screen.findByText("New trades are paused.")).toBeInTheDocument();
+    expect(screen.queryByText("Enter Today")).not.toBeInTheDocument();
+  });
+
+  it("counts the trades to enter in the top 10", async () => {
+    renderWithRouter(<AiTopPicksPanel list="daily" />);
+    expect(await screen.findByText("1 Enter Today")).toBeInTheDocument();
+    expect(screen.getByText("Daily review", { exact: false })).toBeInTheDocument();
+  });
+});
