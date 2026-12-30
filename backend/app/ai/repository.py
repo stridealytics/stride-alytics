@@ -1,4 +1,4 @@
-"""Reads and writes ``ai_reviews``. The one other query is a read of the regime weights."""
+"""Reads and writes ``ai_reviews``. The other queries only read the regime weights and news flags."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.model import AiReview
-from app.models import UserSettings
+from app.models import SymbolFlag, UserSettings
 
 
 async def regime_weights(session: AsyncSession, user_id: UUID) -> dict[str, float] | None:
@@ -18,6 +18,14 @@ async def regime_weights(session: AsyncSession, user_id: UUID) -> dict[str, floa
     return await session.scalar(
         select(UserSettings.regime_weights).where(UserSettings.user_id == user_id)
     )
+
+
+async def flagged_symbols(session: AsyncSession, user_id: UUID) -> set[str]:
+    """The tickers with a news flag set, which pauses new trades (BR-021)."""
+    rows = await session.scalars(
+        select(SymbolFlag.symbol).where(SymbolFlag.user_id == user_id, SymbolFlag.news_flag)
+    )
+    return set(rows.all())
 
 
 async def add_review(session: AsyncSession, row: dict[str, Any]) -> None:

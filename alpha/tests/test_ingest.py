@@ -188,6 +188,18 @@ def test_strategy_tag_survives_missing_iv_rank_and_trend() -> None:
     assert tag({"IV Rank (1y)": 60, "Trend (Above/Below 20/50/200 EMA)": None}) == "Iron Condor"
 
 
+def test_a_mixed_trend_in_the_middle_iv_band_is_a_range() -> None:
+    from app.screener.weekly_watchlist import _compute_strategy_tag as tag
+
+    column = "Trend (Above/Below 20/50/200 EMA)"
+    mixed = {"IV Rank (1y)": 47, column: "Above 20 / Below 50 / Below 200"}
+    assert tag(mixed) == "Iron Condor / Butterfly"
+    assert tag(mixed, "DEFENSIVE") == "Bull Put Spread only"
+    # A clear trend, or none known, is still no trade.
+    for trend in ("Above 20 / Above 50 / Above 200", "Below 20 / Below 50 / Below 200", None):
+        assert tag({"IV Rank (1y)": 47, column: trend}) == "No Clear Setup"
+
+
 def test_too_many_failed_tickers_raises(monkeypatch) -> None:
     import pytest
 

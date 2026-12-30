@@ -7,11 +7,13 @@ Preferred DTE window depends on the layer assigned to the pick (BR-019 / §4.1):
 Delta 0.10 to 0.18, bid/ask spread at most 10% (BR-017), open interest at least 500 (BR-018).
 Monthly expiries are 28 to 35 days apart, so when none falls in the preferred window the nearest
 one from 28 to 65 days is used; the pick shows its actual days to expiry. Credit is the mid price.
-When no contract passes the pick keeps its blank values and ``contract_note`` says why; nothing is
-estimated.
+When no contract passes the pick keeps its blank values and ``contract_note`` says why, followed by
+the closest option and the limits it failed. That is information, not a pick: the limits are not
+relaxed and nothing is estimated.
 
 A call is only ever offered as a call credit spread (BR-111): a higher call is bought, as close to
 $5 above the short strike as is quoted, and the credit is net of it. Without one the pick is blank.
+A "spread only" put tag (the defensive-market Bull Put Spread) works the same way with a lower put.
 
 Iron condors (both short legs in the delta range above, wings about $5 out) and debit spreads (buy
 near delta 0.60, sell near 0.30) are returned in ``contract_spread`` with their legs and exit
@@ -87,6 +89,11 @@ def debit_side(strategy: str | None) -> str | None:
     return (match.group(1) or match.group(2)) if match else None
 
 
+def spread_only(strategy: str | None) -> bool:
+    """True when the tag allows no single sold option ("Bull Put Spread only")."""
+    return "spread only" in (strategy or "").lower()
+
+
 def is_condor(strategy: str | None) -> bool:
     """True when the tag leads with an iron condor ("Bear Call Spread / Iron Condor" does not)."""
     return (strategy or "").lower().startswith("iron condor")
@@ -105,6 +112,43 @@ def _blank(note: str) -> dict:
     return {**dict.fromkeys(FIELDS), "contract_note": note}
 
 
+def _quoted(chain: pd.DataFrame, spot: float, days: int, side: str) -> list[tuple]:
+    """``(strike, mid, spread %, open interest, delta)`` of every contract with a usable quote."""
+    columns = ["strike", "bid", "ask", "openInterest", "impliedVolatility"]
+    if chain is None or not set(columns) <= set(chain.columns):
+        return []
+    numbers = chain[columns].apply(pd.to_numeric, errors="coerce").dropna()
+    found = []
+    for strike, bid, ask, interest, iv in numbers.itertuples(index=False):
+        if strike <= 0 or bid <= 0 or ask < bid or iv <= MIN_IV:
+            continue
+        mid = (bid + ask) / 2
+        delta = bs_delta(spot, strike, days, iv, side)
+        found.append(
+            (float(strike), float(mid), float((ask - bid) / mid * 100), float(interest), delta)
+        )
+    return found
+
+
+def _shortfalls(
+    spread_pct: float, interest: float, delta: float, limits: tuple[float, float]
+) -> list[tuple[float, str]]:
+    """The limits a contract fails, as ``(how far off, words)``; empty when it passes all."""
+    low, high = limits
+    failed = []
+    size = abs(delta)
+    if not low <= size <= high:
+        off = (low - size if size < low else size - high) / (high - low)
+        failed.append((off, f"delta {size:.3f} (needs {low:.2f} to {high:.2f})"))
+    if spread_pct > SPREAD_MAX_PCT:
+        off = (spread_pct - SPREAD_MAX_PCT) / SPREAD_MAX_PCT
+        failed.append((off, f"spread {spread_pct:.1f}% (limit {SPREAD_MAX_PCT:g}%)"))
+    if interest < OPEN_INTEREST_MIN:
+        off = (OPEN_INTEREST_MIN - interest) / OPEN_INTEREST_MIN
+        failed.append((off, f"open interest {interest:,.0f} (needs {OPEN_INTEREST_MIN})"))
+    return failed
+
+
 def candidates(
     chain: pd.DataFrame,
     spot: float,
@@ -114,31 +158,83 @@ def candidates(
     limits: tuple[float, float] = (DELTA_MIN, DELTA_MAX),
 ) -> list[dict]:
     """Contracts of one expiry that pass the delta, spread and open-interest limits."""
+    return [
+        {
+            "contract_expiry": expiry,
+            "contract_strike": strike,
+            "contract_credit": round(mid, 2),
+            "contract_delta": round(float(delta), 4),
+            "contract_note": None,
+            "contract_long_strike": None,
+            "contract_spread": None,
+        }
+        for strike, mid, spread_pct, interest, delta in _quoted(chain, spot, days, side)
+        if not _shortfalls(spread_pct, interest, delta, limits)
+    ]
+
+
+def nearest(
+    chain: pd.DataFrame,
+    spot: float,
+    days: int,
+    side: str,
+    limits: tuple[float, float] = (DELTA_MIN, DELTA_MAX),
+) -> list[tuple[float, float, float, list[str]]]:
+    """``(how far off, strike, mid, failed limits)``, closest first; a passing contract is 0.
+
+    Only contracts whose delta is in reach of the range are listed, so a "near miss" is near.
+    """
+    low, high = limits
     found = []
-    columns = ["strike", "bid", "ask", "openInterest", "impliedVolatility"]
-    if chain is None or not set(columns) <= set(chain.columns):
-        return found
-    numbers = chain[columns].apply(pd.to_numeric, errors="coerce").dropna()
-    for strike, bid, ask, interest, iv in numbers.itertuples(index=False):
-        if strike <= 0 or bid <= 0 or ask < bid or iv <= MIN_IV:
+    for strike, mid, spread_pct, interest, delta in _quoted(chain, spot, days, side):
+        if not low / 2 <= abs(delta) <= high + (high - low):
             continue
-        mid = (bid + ask) / 2
-        if (ask - bid) / mid * 100 > SPREAD_MAX_PCT or interest < OPEN_INTEREST_MIN:
-            continue
-        delta = bs_delta(spot, strike, days, iv, side)
-        if limits[0] <= abs(delta) <= limits[1]:
-            found.append(
-                {
-                    "contract_expiry": expiry,
-                    "contract_strike": float(strike),
-                    "contract_credit": round(float(mid), 2),
-                    "contract_delta": round(float(delta), 4),
-                    "contract_note": None,
-                    "contract_long_strike": None,
-                    "contract_spread": None,
-                }
-            )
-    return found
+        failed = _shortfalls(spread_pct, interest, delta, limits)
+        found.append((sum(off for off, _ in failed), strike, mid, [words for _, words in failed]))
+    return sorted(found, key=lambda c: (c[0], c[1]))
+
+
+def near_miss(chains: list[tuple], spot: float, strategy: str | None) -> str | None:
+    """Which option came closest and what it failed, for the reader to judge. Never a pick.
+
+    ``chains`` holds ``(expiry, days, chain)`` for the expiries the rules allow. None when nothing
+    is close, or the legs pass and the trade fails for another reason.
+    """
+    condor, debit = is_condor(strategy), debit_side(strategy)
+    side = None if condor or debit else short_side(strategy)
+    hedged = side == "call" or spread_only(strategy)
+    best: tuple[float, str, list[str]] | None = None
+    for expiry, days, chain in chains:
+        if condor:
+            wanted = [("sell", "put", None), ("sell", "call", None)]
+        elif debit:
+            wanted = [("buy", debit, DEBIT_BUY_DELTA), ("sell", debit, DEBIT_SELL_DELTA)]
+        else:
+            wanted = [("sell", side, None)]
+        total, parts = 0.0, []
+        for action, kind, band in wanted:
+            table = chain.puts if kind == "put" else chain.calls
+            limits = (band[0], band[2]) if band else (DELTA_MIN, DELTA_MAX)
+            found = nearest(table, spot, days, kind, limits)
+            if hedged and side:  # only offered with the protecting option bought (BR-111)
+                found = [
+                    c
+                    for c in found
+                    if add_long_leg(table, {"contract_strike": c[1], "contract_credit": c[2]}, side)
+                ]
+            if not found:
+                break
+            off, strike, _, failed = found[0]
+            total += off
+            if failed:
+                parts.append(f"{action} {strike:g} {kind}, {' and '.join(failed)}")
+        else:
+            if parts and (best is None or total < best[0]):
+                best = (total, expiry, parts)
+    if best is None:
+        return None
+    when = date.fromisoformat(best[1])
+    return f"Closest, for information only: {when:%b} {when.day}: {'; '.join(best[2])}."
 
 
 def add_long_leg(chain: pd.DataFrame, short: dict, side: str = "call") -> dict | None:
@@ -289,9 +385,10 @@ def choose(
                     f"Earnings are on {earnings:%b} {earnings.day}, {earnings.year}. No expiry "
                     f"{DTE_MIN} or more days out ends {EARNINGS_GAP_DAYS} days before them."
                 )
-        found = []
+        found, chains = [], []
         for expiry, days in window:
             chain = source.option_chain(expiry)
+            chains.append((expiry, days, chain))
             if condor:
                 found += condors(chain.puts, chain.calls, spot, expiry, days)
                 continue
@@ -301,24 +398,27 @@ def choose(
                 continue
             table = chain.puts if side == "put" else chain.calls
             passing = candidates(table, spot, expiry, days, side)
-            if side == "call":
-                spreads = (add_long_leg(table, c) for c in passing)
+            if side == "call" or spread_only(strategy):
+                spreads = (add_long_leg(table, c, side) for c in passing)
                 passing = [s for s in spreads if s is not None]
             found += passing
+        closest = None if found else near_miss(chains, spot, strategy)
     except Exception as exc:  # noqa: BLE001 - yfinance is unofficial: leave the pick blank
         print(f"[INFO] no contract for {ticker}: {exc}")
         return _blank("The option chain could not be read.")
-    if not found and (condor or debit):
-        name = "iron condor" if condor else "debit spread"
-        return _blank(
-            f"No {name} met the delta limits, with a spread of {SPREAD_MAX_PCT:g}% or less and "
-            f"open interest of {OPEN_INTEREST_MIN} or more on each main leg."
-        )
     if not found:
-        return _blank(
-            f"No {side} with delta {DELTA_MIN:.2f} to {DELTA_MAX:.2f}, a spread of "
-            f"{SPREAD_MAX_PCT:g}% or less and open interest of {OPEN_INTEREST_MIN} or more."
-        )
+        if condor or debit:
+            name = "iron condor" if condor else "debit spread"
+            note = (
+                f"No {name} met the delta limits, with a spread of {SPREAD_MAX_PCT:g}% or less and "
+                f"open interest of {OPEN_INTEREST_MIN} or more on each main leg."
+            )
+        else:
+            note = (
+                f"No {side} with delta {DELTA_MIN:.2f} to {DELTA_MAX:.2f}, a spread of "
+                f"{SPREAD_MAX_PCT:g}% or less and open interest of {OPEN_INTEREST_MIN} or more."
+            )
+        return _blank(f"{note} {closest}" if closest else note)
     days_by_expiry = dict(window)
     if condor or debit:
         preferred = [c for c in found if p_min <= days_by_expiry[c["expiry"]] <= p_max]

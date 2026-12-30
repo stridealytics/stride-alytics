@@ -53,7 +53,7 @@ function PickTrade({ slug, pick }: { slug: string; pick: WeeklyPick }) {
           </p>
           <PickLegs slug={slug} pick={pick} />
           <p className="text-xs text-gray-500">
-            Per one contract of each leg, before fees. {pick.long_strike ? "The pick chooses both call strikes" : `The pick chooses only the short ${pick.side}`}; other legs are
+            Per one contract of each leg, before fees. {pick.long_strike ? `The pick chooses both ${pick.side} strikes` : `The pick chooses only the short ${pick.side}`}; other legs are
             filled in like the example. Check the gate before trading.
           </p>
         </div>

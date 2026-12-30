@@ -89,10 +89,15 @@ def has_contract(row: dict) -> bool:
         return True
     if _number(row.get("contract_strike")) is None:
         return False
-    # A call without its bought leg is never published (BR-111).
-    return side_for(row.get("strategy")) != "call" or (
+    return not needs_long_leg(side_for(row.get("strategy")), row.get("strategy")) or (
         _number(row.get("contract_long_strike")) is not None
     )
+
+
+def needs_long_leg(side: str, strategy: str | None) -> bool:
+    """True when the sold option is only published with its bought leg: any call (BR-111), and a
+    "spread only" put."""
+    return side == "call" or "spread only" in str(strategy or "").lower()
 
 
 def build_rationale(row: dict, liquidity: dict | None = None) -> str:
@@ -155,10 +160,10 @@ def contract_fields(row: dict, side: str) -> dict:
     strike, credit = _number(row.get("contract_strike")), _number(row.get("contract_credit"))
     if side == "stock" or strike is None or not credit or not row.get("contract_expiry"):
         return fields
-    if side == "call":
-        long_strike = _number(row.get("contract_long_strike"))
-        if long_strike is None:
-            return fields  # never publish a naked call (BR-111)
+    long_strike = _number(row.get("contract_long_strike"))
+    if long_strike is None and needs_long_leg(side, row.get("strategy")):
+        return fields  # never publish a naked call (BR-111) or half of a spread
+    if long_strike is not None:
         fields["long_strike"] = long_strike
     return {
         **fields,

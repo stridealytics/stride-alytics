@@ -11,9 +11,9 @@ research the companies behind it. The formulas decide, the AI comments, and only
 | [DESIGN.md](DESIGN.md) | Architecture and diagrams, module layout, data, API, setup, tests, limits |
 | [PLAN.md](PLAN.md) | What is built and what is next, provider and cost |
 
-**Code:** `backend/app/ai/`, `frontend/src/features/ai/`. **State (2026-12-29):** the top 10 review runs
-locally against the live model. "Your Rules" and "AI View" are tested with a stand-in model only, because
-the free limit was reached on the first live try. Production still needs `GEMINI_API_KEY`.
+**Code:** `backend/app/ai/`, `frontend/src/features/ai/`. **State (2026-12-30):** prompt version 3 (scores,
+risk tags, fuller facts, trades only) is built and tested with a stand-in model, not yet judged on live
+answers. No weekly (`auto`) review is stored yet; production needs `GEMINI_API_KEY`.
 
 ## Related documents elsewhere
 

@@ -97,9 +97,10 @@ function condorPut(chain: OptionChain, call: number, delta: number) {
   return rows.length ? leg(chain, "Sell", "put", rows[0].strike) : null;
 }
 
-/** The pick's own bought call when it has one, else a wing about WIDTH out. */
-function callWing(chain: OptionChain, pick: WeeklyPick, strike: number) {
-  return pick.long_strike ? leg(chain, "Buy", "call", pick.long_strike) : wing(chain, "call", strike);
+/** The pick's own bought option when it has one, else a wing about WIDTH out. */
+function pickWing(chain: OptionChain, pick: WeeklyPick, strike: number) {
+  const type = pick.side as TradeLeg["type"];
+  return pick.long_strike ? leg(chain, "Buy", type, pick.long_strike) : wing(chain, type, strike);
 }
 
 /**
@@ -114,11 +115,10 @@ export function buildPickTrade(slug: string, pick: WeeklyPick, chain: OptionChai
   if (slug === "cash-secured-put" && side === "put") {
     legs = [leg(chain, "Sell", "put", strike)];
   } else if ((slug === "put-credit-spread" && side === "put") || (slug === "call-credit-spread" && side === "call")) {
-    const bought = side === "call" ? callWing(chain, pick, strike) : wing(chain, side, strike);
-    legs = [leg(chain, "Sell", side, strike), bought];
+    legs = [leg(chain, "Sell", side, strike), pickWing(chain, pick, strike)];
   } else if (slug === "iron-condor" && side === "call") {
     const put = condorPut(chain, strike, Math.abs(pick.delta ?? DEFAULT_DELTA));
-    legs = [put && wing(chain, "put", put.strike), put, leg(chain, "Sell", "call", strike), callWing(chain, pick, strike)];
+    legs = [put && wing(chain, "put", put.strike), put, leg(chain, "Sell", "call", strike), pickWing(chain, pick, strike)];
   } else {
     return null;
   }

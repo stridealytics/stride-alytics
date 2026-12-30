@@ -13,6 +13,7 @@ from app.ai import data as ai_data
 from app.ai import repository as ai_repo
 from app.ai import rules as ai
 from app.ai import service as ai_review
+from app.ai import trade
 from app.ai.config import settings
 from app.ai.llm import LLM, GeminiLLM
 from app.api.deps import Ctx, get_ctx
@@ -40,9 +41,10 @@ def get_research() -> tuple[Any, Any]:
 
 
 async def _top_picks(ctx: Ctx) -> tuple[list[dict[str, Any]], str | None]:
-    """The first ten, in the order the Weekly Picks page shows them."""
+    """The first ten picks that have a contract, in the order the Weekly Picks page shows them.
+    A pick without one has no trade to judge."""
     picks, week = await ctx.repo.list_picks(limit=50)
-    return rank_picks(picks)[: ai.TOP_N], week
+    return [p for p in rank_picks(picks) if trade.has_contract(p)][: ai.TOP_N], week
 
 
 @router.get("/top-picks")
@@ -50,8 +52,32 @@ async def latest(ctx: Ctx = Depends(get_ctx), llm: LLM | None = Depends(get_llm)
     picks, week = await _top_picks(ctx)
     rows = await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(week)) if week else []
     best = ai_repo.best_per_symbol(rows)
-    shown = [best[p["symbol"]] for p in picks if p["symbol"] in best]
-    comparison = next((r.output for r in reversed(rows) if r.kind == "compare" and r.output), None)
+    flagged = await ai_repo.flagged_symbols(ctx.repo.s, ctx.user_id)
+    reviews: list[dict[str, Any]] = []
+    unreviewed: list[str] = []
+    current: set[str] = set()  # trades whose review is of today's contract
+    for pick in picks:
+        symbol = pick["symbol"]
+        row = best.get(symbol)
+        # A review made when the pick had no contract judged no trade, so it is not shown.
+        if row and row.output and not trade.has_contract((row.input or {}).get("pick") or {}):
+            row = None
+        fresh = bool(row and row.output and trade.is_current(row.input, pick))
+        if fresh:
+            current.add(symbol)
+        else:
+            unreviewed.append(symbol)
+        if row:
+            reviews.append(
+                {
+                    "symbol": symbol,
+                    "verdict": row.verdict,
+                    "error": row.error,
+                    "opinion": _opinion(row, symbol in flagged),
+                    "news": row.input.get("news", []),
+                    "outdated": bool(row.output) and not fresh,
+                }
+            )
     return {
         "success": True,
         "data": {
@@ -63,33 +89,45 @@ async def latest(ctx: Ctx = Depends(get_ctx), llm: LLM | None = Depends(get_llm)
             "source": rows[-1].source if rows else None,
             "model": rows[-1].model if rows else None,
             "reviewed_at": rows[-1].created_at.isoformat() if rows else None,
-            "reviews": [
-                {
-                    "symbol": r.symbol,
-                    "verdict": r.verdict,
-                    "error": r.error,
-                    "opinion": _opinion(r),
-                    "news": r.input.get("news", []),
-                }
-                for r in shown
-            ],
-            "comparison": comparison,
-            "unreviewed": [
-                p["symbol"]
-                for p in picks
-                if p["symbol"] not in best or not best[p["symbol"]].output
-            ],
+            "reviews": reviews,
+            "comparison": _comparison(rows, current),
+            "unreviewed": unreviewed,
+            "reviewable": len(picks),
         },
     }
 
 
-def _opinion(row: Any) -> dict[str, Any] | None:
-    """The stored opinion. Older ones get ``has_contract`` from the pick they were made from."""
+def _comparison(rows: list[Any], current: set[str]) -> dict[str, Any] | None:
+    """The newest comparison, unless a trade it compared has since left or changed."""
+    row = next((r for r in reversed(rows) if r.kind == "compare" and r.output), None)
+    if row is None:
+        return None
+    symbols = [r["symbol"] for r in (row.input or {}).get("reviews", [])]
+    return {**row.output, "symbols": symbols} if set(symbols) <= current else None
+
+
+def _opinion(row: Any, flagged: bool = False) -> dict[str, Any] | None:
+    """The stored opinion, paused if a news flag has been set since it was made (BR-021)."""
     output: dict[str, Any] | None = row.output
-    pick = (row.input or {}).get("pick")
-    if not output or "has_contract" in output or pick is None:
+    rules = (output or {}).get("your_rules")
+    if not output or not flagged or not rules or rules["paused"]:
         return output
-    return {**output, "has_contract": ai.has_contract(pick)}
+    reasons = [f"{row.symbol} has a news flag set."]
+    return {
+        **output,
+        "your_rules": {**rules, "paused": True, "paused_reasons": reasons},
+        "suggestion": ai.paused_suggestion(reasons),
+    }
+
+
+def _current_reviews(picks: list[dict[str, Any]], rows: list[Any]) -> dict[str, dict[str, Any]]:
+    """By symbol, the good reviews made of the contract each pick has now."""
+    best = ai_repo.best_per_symbol(rows)
+    return {
+        r.symbol: {"kind": "pick", "symbol": r.symbol, "input": r.input, "output": r.output}
+        for p in picks
+        if (r := best.get(p["symbol"])) is not None and r.output and trade.is_current(r.input, p)
+    }
 
 
 @router.post("/top-picks", status_code=202)
@@ -103,33 +141,16 @@ async def start(
         raise HTTPException(503, "The AI layer is off: GEMINI_API_KEY is not set.")
     picks, week = await _top_picks(ctx)
     if not picks:
-        raise HTTPException(409, "There are no weekly picks to review.")
-    await _check_can_run(ctx)
-    rows = await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(str(week)))
-    good = {s: r for s, r in ai_repo.best_per_symbol(rows).items() if r.output}
-    kept = [
-        {"kind": "pick", "symbol": r.symbol, "input": r.input, "output": r.output}
-        for p in picks
-        if (r := good.get(p["symbol"])) is not None
-    ]
+        raise HTTPException(409, "No weekly pick has a contract to review.")
+    good = _current_reviews(
+        picks, await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(str(week)))
+    )
     # With some picks missing, review only those. Otherwise review everything afresh.
     todo = [p for p in picks if p["symbol"] not in good]
+    kept = list(good.values())
     if not todo:
         todo, kept = picks, []
-    _progress.update(done=0, total=len(todo))
-    run = {"run_id": str(uuid.uuid4()), "source": "manual", "week_of": week}
-    order = [p["symbol"] for p in picks]
-    background.add_task(
-        _run,
-        todo,
-        kept,
-        order,
-        run,
-        llm,
-        research,
-        await ai_repo.regime_weights(ctx.repo.s, ctx.user_id),
-    )
-    return {"success": True, "data": {"total": len(todo)}}
+    return await _launch(ctx, background, picks, week, todo, kept, llm, research)
 
 
 @router.post("/top-picks/{symbol}", status_code=202)
@@ -140,36 +161,45 @@ async def start_one(
     llm: LLM | None = Depends(get_llm),
     research: tuple[Any, Any] = Depends(get_research),
 ) -> dict[str, Any]:
-    """Review one of the top ten, for example after it failed. The comparison is left as it is."""
+    """Review one of the top ten, for example after it failed, and compare the trades again."""
     if llm is None:
         raise HTTPException(503, "The AI layer is off: GEMINI_API_KEY is not set.")
     picks, week = await _top_picks(ctx)
     pick = next((p for p in picks if p["symbol"] == symbol.upper()), None)
     if pick is None:
-        raise HTTPException(404, "That ticker is not one of the top ten picks.")
-    await _check_can_run(ctx)
-    _progress.update(done=0, total=1)
-    run = {"run_id": str(uuid.uuid4()), "source": "manual", "week_of": week}
-    background.add_task(
-        _run,
-        [pick],
-        [],
-        None,
-        run,
-        llm,
-        research,
-        await ai_repo.regime_weights(ctx.repo.s, ctx.user_id),
+        raise HTTPException(404, "That ticker is not one of the top ten picks with a contract.")
+    others = [p for p in picks if p["symbol"] != pick["symbol"]]
+    good = _current_reviews(
+        others, await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(str(week)))
     )
-    return {"success": True, "data": {"total": 1}}
+    return await _launch(ctx, background, picks, week, [pick], list(good.values()), llm, research)
 
 
-async def _check_can_run(ctx: Ctx) -> None:
-    if await ai_repo.manual_reviews_today(ctx.repo.s) >= MANUAL_REVIEWS_PER_DAY:
+async def _launch(
+    ctx: Ctx,
+    background: BackgroundTasks,
+    picks: list[dict[str, Any]],
+    week: str | None,
+    todo: list[dict[str, Any]],
+    kept: list[dict[str, Any]],
+    llm: LLM,
+    research: tuple[Any, Any],
+) -> dict[str, Any]:
+    weights = await ai_repo.regime_weights(ctx.repo.s, ctx.user_id)
+    flagged = await ai_repo.flagged_symbols(ctx.repo.s, ctx.user_id)
+    used = await ai_repo.manual_reviews_today(ctx.repo.s)
+    if used >= MANUAL_REVIEWS_PER_DAY:
         raise HTTPException(
             429, f"The limit of {MANUAL_REVIEWS_PER_DAY} ticker reviews a day is reached."
         )
+    # Nothing is awaited between this check and the claim, so two requests cannot both pass.
     if _progress:
         raise HTTPException(409, "A review is already running.")
+    _progress.update(done=0, total=len(todo))
+    run = {"run_id": str(uuid.uuid4()), "source": "manual", "week_of": week}
+    order = [p["symbol"] for p in picks]
+    background.add_task(_run, todo, kept, order, run, llm, research, weights, flagged)
+    return {"success": True, "data": {"total": len(todo)}}
 
 
 async def _save(row: dict[str, Any]) -> None:
@@ -180,23 +210,30 @@ async def _save(row: dict[str, Any]) -> None:
 async def _run(
     todo: list[dict[str, Any]],
     kept: list[dict[str, Any]],
-    order: list[str] | None,  # None: do not compare
+    order: list[str],
     run: dict[str, Any],
     llm: LLM,
     research: tuple[Any, Any],
     weights: dict[str, float] | None,
+    flagged: set[str],
 ) -> None:
     rows: list[dict[str, Any]] = []
     try:
         reviews = ai_review.review_each(
-            todo, run, llm, *research, pause=settings.AI_PAUSE_SECONDS, weights=weights
+            todo,
+            run,
+            llm,
+            *research,
+            pause=settings.AI_PAUSE_SECONDS,
+            weights=weights,
+            flagged=flagged,
         )
         while row := await asyncio.to_thread(next, reviews, None):
             await _save(row)
             rows.append(row)
             _progress["done"] = len(rows)
-        # A new comparison only when something new succeeded.
-        if order and any(r["output"] for r in rows):
+        # A new comparison only when something new succeeded and the limit allows one.
+        if any(r["output"] for r in rows) and not ai_review.out_of_quota(rows):
             everything = sorted(kept + rows, key=lambda r: order.index(r["symbol"]))
             comparison = await asyncio.to_thread(ai_review.compare, everything, run, llm)
             if comparison:

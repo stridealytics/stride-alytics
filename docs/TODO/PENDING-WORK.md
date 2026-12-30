@@ -1,7 +1,7 @@
 # Pending work
 
 Priority: **P1** = do next, **P2** = soon, **P3** = when convenient.
-Delete an item when it is done and validated (see [README](README.md)). Last updated: 2026-11-16.
+Delete an item when it is done and validated (see [README](README.md)). Last updated: 2026-12-30.
 
 ## Board
 
@@ -19,6 +19,8 @@ Delete an item when it is done and validated (see [README](README.md)). Last upd
 | 26 | Rotate the possibly exposed Google service-account key | P1 | you | Template fixed; rotate the key in Google Cloud |
 | 27 | Apply the architecture-review hardening (migration 013, pooler URL, signup off, new workflows) | P1 | you | Code done and tested; needs your Supabase and GitHub access |
 | 28 | Switch on and check the AI review | P1 | you | Runs locally with a Gemini key; production needs the key, and AI View has no live answer yet |
+| 29 | Make "Bull Put Spread only" a real two-leg spread | P1 | you + me | Built and tested; no pick has had the tag yet |
+| 30 | Make the AI summary stand out | P2 | you | Built; check it in the app |
 | 6 | Run live data ingestion for alpha | P2 | you | Free data chosen; `INGEST_LIVE=1` set; run once to check |
 | 7 | Remove old duplicate rows in Supabase | P2 | you | Needs the database |
 | 8 | Password-protect the Streamlit dashboard | P2 | you | Needs hosting access |
@@ -95,10 +97,31 @@ Delete an item when it is done and validated (see [README](README.md)). Last upd
 ### 28. Switch on and check the AI review
 - Done 2026-12-29: `025_ai_reviews.sql` applied to Supabase.
 - Done 2026-12-29: run locally with a Gemini key.
+- Done 2026-12-30: review the first 10 picks with a contract, respect news flags, filter headlines, fuller facts, scores and risk
+  tags (prompt version 3). Still to judge on live answers.
 - Add `GEMINI_API_KEY` to the GitHub secrets and to Render.
 - When the free limit resets, run the reviews again (older ones have no Your Rules or AI View) and
   compare the figures with the page. Steps: `../AI/DESIGN.md`.
 - Done when: a weekly run saves ten reviews.
+
+### 29. Make "Bull Put Spread only" a real two-leg spread (found 2026-12-30)
+- **Problem:** in a defensive market the screener tags a stock "Bull Put Spread only" but picks a single sold
+  put, so the loss is not limited. The mixed-trend fix in the 30–50 IV band can give more stocks this tag.
+  No saved screener row or published pick has had the tag yet.
+- **Built 2026-12-30** as follows.
+- **Screener** (`alpha/app/screener/pick_contract.py`): also buy a put about $5 below the sold one and save the
+  net credit. With no lower put quoted there is no contract, and a near miss names only a put that can be paired.
+- **Publishing** (`scheduler/scripts/generate_picks.py`): keep the bought strike for puts. Before this, only calls
+  kept it, so the spread would have been published as a single put showing the net credit.
+- **Pick card** (`frontend/src/utils/pickTrade.ts`, `PickTradeCard.tsx`): price the pick's own bought put, not
+  one the page chooses, and reword "both call strikes".
+- **Unchanged:** "Short Put / Bull Put Spread" stays a single sold put. No database migration is needed.
+- Done when: a defensive-market pick shows both strikes, the net credit and a limited loss.
+
+### 30. Make the AI summary stand out (built 2026-12-30)
+- The summary is under the verdict on the pick card and in the top 10 list, in a box of the verdict's colour.
+  Display only: no change to the wording, the formulas or the rankings.
+- Done when: it reads well in the app.
 
 ## P2
 

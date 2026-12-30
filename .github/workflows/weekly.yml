@@ -54,6 +54,7 @@ jobs:
       # Advisory only: a failure here leaves the picks as they are.
       - name: AI review of the top picks
         continue-on-error: true
+        timeout-minutes: 12 # a slow AI must not use up the time the prune step needs
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AI_MODEL: ${{ vars.AI_MODEL }}

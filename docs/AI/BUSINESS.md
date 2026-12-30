@@ -30,7 +30,7 @@ marked `support`. If they do not, the review adds reading time and no value.
 |---|------|--------------------|
 | 130 | Advisory only. It never changes a score, rank, pick, trade, gate result or setting. | It writes only to `ai_reviews`; a test compares every other table before and after a review |
 | 131 | One-way flow. Formula, rule, screener and paper-tracking code never imports AI code. | `backend/tests/ai/test_isolation.py` |
-| 132 | It never supplies data. The app fetches the facts; the model only analyses them. | Input built by `ai/data.py`; numbers not in the input are flagged on screen |
+| 132 | It never supplies data. The app fetches the facts and does the sums; the model only analyses them. | Input built by `ai/data.py` and `ai/trade.py`; numbers not in the input are flagged on screen |
 | 133 | It cannot act. No tools, no database access, text output only. | `ai/llm.py` sends no tools |
 | 134 | A change to the current implementation because of an AI result needs the user's confirmation first. | Working rule |
 | 135 | No account size, holdings, dollar amounts or user details are sent to a free-tier provider. | Input holds market data and the screener's picks only |
@@ -38,7 +38,8 @@ marked `support`. If they do not, the review adds reading time and no value.
 | 137 | Only reviews made before the paper trade opens count towards AI accuracy. | Saved with `source = auto`; the comparison is not built yet |
 
 **Your Rules and AI View.** Each review shows the formula ranking ("Your Rules", set by code) beside the
-model's own choice ("AI View"). The model may choose only Cash-Secured Put, Put or Call Credit Spread,
+model's own choice ("AI View"). The model is not shown the ranking, the screener's confidence or its option
+score. A news flag pauses both (BR-021). The model may choose only Cash-Secured Put, Put or Call Credit Spread,
 Iron Condor, Butterfly, Jade Lizard, Poor Man's Covered Call, Bull Call or Bear Put Debit Spread, or
 Wait: never a short strangle or a naked call. While new trades are paused both say Wait; in a downtrend
 SPY, QQQ and IWM allow only the Call Credit Spread or Wait. A choice outside the ranking is marked as
@@ -51,14 +52,14 @@ These tests catch accidental coupling, not a deliberate edit of both code and te
 
 ## Functional requirements (FR-1300 to FR-1380)
 
-- **FR-1300**: Review each of the top 10 weekly picks separately, using financials, technicals, valuation, events and headlines fetched by the app.
-- **FR-1310**: Each review gives a verdict (support, caution, avoid), bull and bear case, risks and missing data.
-- **FR-1320**: Compare the reviewed picks: strongest, weakest and shared risks.
+- **FR-1300**: Review separately each of the first 10 weekly picks that have a contract, using trade figures, quotes, market context, financials, technicals, valuation, events, filings and headlines fetched by the app. A changed contract is reviewed again.
+- **FR-1310**: Each review gives a verdict (support, caution, avoid), a score from 1 to 10, risk tags, bull and bear case, risks and missing data.
+- **FR-1320**: Compare the reviewed trades: strongest, weakest and shared risks.
 - **FR-1330**: Run the review automatically each week and on demand (at most 30 ticker reviews a day).
 - **FR-1340**: Show AI output apart from the formula results: "AI Review: Top 10" at the top of Weekly Picks, collapsed until expanded, and each ticker's own "AI Review" at the foot of its pick card (above Check Gate) and on the Analyze page. Headlines sit inside the review. The pick order does not change. A failed ticker shows "Failed" with "Run AI Review".
+- **FR-1346**: Show the AI's summary under the verdict, always visible, in a box of the verdict's colour.
 - **FR-1345**: Show "Your Rules" and "AI View" together on the pick card, the Analyze page and the top 10
-  panel, with why and what would change the AI's view. A pick with no contract shows "No Trade To Review"
-  in place of the verdict.
+  panel, with why and what would change the AI's view.
 - **FR-1350**: Review a single ticker from the Analyze page.
 - **FR-1360**: Summarise news and suggest a news flag that only the user can set.
 - **FR-1370**: Compare verdicts with paper-trade results.
@@ -69,7 +70,9 @@ These tests catch accidental coupling, not a deliberate edit of both code and te
 | Situation | Where it shows |
 |---|---|
 | The AI's verdict on a pick with a contract | Badge: **Support**, **Caution** or **Avoid** |
-| The pick has no contract | Badge: **No Trade To Review**, in place of the verdict (older reviews too) |
+| The pick has no contract | No AI review; the card says why there is no contract |
+| The contract changed after the review | "Contract Changed Since This Review", with **Run AI Review** |
+| A reviewed trade | **Score n/10** beside the verdict, and **Risk Tags** in the full review |
 | The review failed | Badge: **Failed**, the reason, and **Run AI Review** |
 | AI View matches the top ranked strategy | **Agrees** |
 | AI View is ranked, but not first | **Differs** |
@@ -89,8 +92,8 @@ Added 2026-12-29. Not yet run against the live model.
 
 | Requirement | Status |
 |---|---|
-| **FR-1300–1340** Top 10 review, comparison, weekly and on demand, separate panel | Built; run locally 2026-12-29 (migration 025 applied) |
-| **FR-1345** Your Rules and AI View, No Trade To Review | Built; no live AI View yet (free limit reached) |
+| **FR-1300–1340** Top 10 review, comparison, weekly and on demand, separate panel | Built; run locally 2026-12-29 (migration 025 applied). Changes of 2026-12-30 not yet run live |
+| **FR-1345** Your Rules and AI View | Built |
 | **FR-1350** Single-ticker review | Planned |
 | **FR-1360** News summary and flag suggestion | Partial: headlines feed the pick review; no flag suggestion |
 | **FR-1370** Accuracy against paper trades | Partial: verdicts are stored; no comparison yet |

@@ -8,7 +8,7 @@ sequenceDiagram
 
     Note over Job,DB: Automatic, after picks are generated
     Job->>DB: Read the latest week's picks
-    loop Each of the top 10 not yet reviewed
+    loop Each of the 10 not yet reviewed
         Job->>Job: Work out Your Rules from the formulas
         Job->>AI: Facts for one pick and the allowed strategies
         AI-->>Job: JSON opinion

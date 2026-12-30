@@ -1,16 +1,15 @@
+import { TAG_LABELS } from "./tones";
 import type { AiNewsItem, AiOpinion } from "./types";
 import { usedNews } from "./usedNews";
 
-/** The full opinion on one pick: the headlines it used first, then the summary if not shown yet. */
+/** The full opinion on one pick, the headlines it used first. The summary is shown by the caller. */
 export function ReviewDetail({
   opinion,
   news,
-  summary,
   hideNews = false,
 }: {
   opinion: AiOpinion;
   news: AiNewsItem[];
-  summary?: string;
   /** True when the page already shows the headlines outside the review. */
   hideNews?: boolean;
 }) {
@@ -18,7 +17,7 @@ export function ReviewDetail({
   return (
     <div className="mt-2 space-y-1">
       {!hideNews && <News items={used} />}
-      {summary && <p className="text-gray-700">{summary}</p>}
+      <Line label="Risk Tags" text={(opinion.risk_tags ?? []).map((t) => TAG_LABELS[t] ?? t).join(", ")} />
       <Line label="Company Health" text={opinion.business} />
       <Line label="Trade Setup" text={opinion.contract} />
       <Points label="Strengths" items={opinion.bull_case} />
