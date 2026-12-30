@@ -105,9 +105,8 @@ This document defines the application-level requirements for the StrideAlytics p
   - Active Holdings & Trade Alerts
   - Strategy Design Matrix
 - **FR-1030**: Each core section card shows summary-level data and includes a "View Full Screen" or "View All" link that navigates to the corresponding dedicated page.
-- **FR-1040**: The sidebar navigation is organized into three groups:
-  - **HOME**: A single "Home" link that returns to the 4-section dashboard.
-  - **PRIMARY SECTIONS**: Direct links to the four dedicated section pages (Exit Alerts, Daily Picks, Weekly Picks, Active Holdings, Strategy Matrix).
+- **FR-1040**: The sidebar navigation is organized into two groups:
+  - **PRIMARY SECTIONS**: A "Home" link that returns to the 4-section dashboard, listed first, followed by direct links to the four dedicated section pages (Exit Alerts, Daily Picks, Weekly Picks, Active Holdings, Strategy Matrix).
   - **TOOLS & ANALYTICS**: A collapsible accordion section containing all other features (Watchlist, Option Chain, Active Trades, Position Sizing, Scenario Simulations, Heat Dashboard, Signal Log, Settings).
 - **FR-1050**: The collapsible "Tools & Analytics" section is open by default, so every page is one click away; the user can collapse it.
 
