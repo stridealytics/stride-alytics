@@ -64,6 +64,7 @@ describe("AI review on a pick card", () => {
     const link = screen.getByRole("link", { name: "A headline" });
     const summary = screen.getByText("Earnings are too close.");
     expect(link.compareDocumentPosition(summary)).toBe(Node.DOCUMENT_POSITION_PRECEDING); // summary on top
+    expect(summary.closest("details")).not.toBeNull(); // behind Show Full Review
   });
 });
 
@@ -74,6 +75,7 @@ describe("AI review on the Analyze page", () => {
     const { container } = renderWithRouter(<AiPickNote symbol="NVDA" detail />);
     const link = await screen.findByRole("link", { name: "A headline" });
     expect(container.querySelector("details")).not.toContainElement(link);
+    expect(screen.getByText("Earnings are too close.").closest("details")).toBeNull(); // on show
     expect(screen.getAllByRole("link", { name: "A headline", hidden: true })).toHaveLength(1);
   });
 });

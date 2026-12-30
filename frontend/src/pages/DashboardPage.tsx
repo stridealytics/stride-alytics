@@ -40,13 +40,8 @@ function MetricCard({ label, value, note, tone }: { label: string; value: string
 
 function RegimeCard({ regime }: { regime: DashboardSummary["regime"] }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <p className="text-xs text-gray-500">Strategy Design Matrix</p>
-        <Link to="/strategy-matrix" className="text-xs text-indigo-600 hover:underline">
-          View full screen →
-        </Link>
-      </div>
+    <div className="flex flex-col rounded-lg border border-gray-200 bg-white p-4">
+      <p className="text-xs text-gray-500">Strategy Design Matrix</p>
       <div className="mt-1 flex h-8 items-center gap-2">
         <Badge tone={REGIME_TONE[regime.state]}>{regime.state}</Badge>
         {regime.score !== null && <span className="text-sm text-gray-500">score {regime.score}</span>}
@@ -55,6 +50,9 @@ function RegimeCard({ regime }: { regime: DashboardSummary["regime"] }) {
         Base / Growth split {regime.layer_split.base} / {regime.layer_split.growth}
       </p>
       {regime.growth_locked && <p className="mt-1 text-xs text-red-700">The Growth layer is locked in this regime.</p>}
+      <Link to="/strategy-matrix" className="mt-auto self-end text-xs text-indigo-600 hover:underline">
+        View full screen →
+      </Link>
     </div>
   );
 }
@@ -170,7 +168,7 @@ export function DashboardPage() {
               badge={(p) => (
                 <>
                   {p.day_status === "new" && <Badge tone="green">New</Badge>}
-                  <Badge tone={pickBadgeTone(p.confidence)}>{p.daily_score}</Badge>
+                  <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>
                 </>
               )}
             />

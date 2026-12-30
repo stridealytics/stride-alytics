@@ -64,6 +64,16 @@ describe("Home hub", () => {
     expect(screen.queryByText(/Equity \$/)).not.toBeInTheDocument(); // no repeated gate summary line
   });
 
+  it("shows a daily pick's confidence, like a weekly one", async () => {
+    const pick = { ...summary().picks.top[0]!, id: "d1", symbol: "AMD", confidence: 0.78, daily_score: 86, day_status: "new" };
+    vi.mocked(dashboardApi.summary).mockResolvedValue(
+      summary({ daily_picks: { pick_date: "2026-12-30", top: [pick as never] } }),
+    );
+    renderWithRouter(<DashboardPage />);
+    expect(await screen.findByText("78%")).toBeInTheDocument();
+    expect(screen.queryByText("86")).not.toBeInTheDocument();
+  });
+
   it("explains empty sections", async () => {
     vi.mocked(dashboardApi.summary).mockResolvedValue(
       summary({

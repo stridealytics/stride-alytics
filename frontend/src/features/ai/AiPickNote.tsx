@@ -76,7 +76,7 @@ export function AiPickNote({
           {button}
         </div>
       )}
-      <Summary verdict={verdict} text={opinion.summary} />
+      {detail && <Summary verdict={verdict} text={opinion.summary} />}
       <Recommendations symbol={symbol} opinion={opinion} live={live} paused={paused} />
       {detail && (
         <>
@@ -89,6 +89,11 @@ export function AiPickNote({
           <span className="group-open:hidden">Show Full Review</span>
           <span className="hidden group-open:inline">Hide Full Review</span>
         </summary>
+        {!detail && (
+          <div className="mt-2">
+            <Summary verdict={verdict} text={opinion.summary} />
+          </div>
+        )}
         <ReviewDetail opinion={opinion} news={review.news} hideNews={detail} />
         {!detail && <Why opinion={opinion} live={live} paused={paused} />}
       </details>
