@@ -1,4 +1,4 @@
-import type { AiOpinion, AiVerdict } from "./types";
+import type { AiVerdict } from "./types";
 
 export const TONES: Record<AiVerdict, "green" | "yellow" | "red"> = {
   support: "green",
@@ -12,8 +12,15 @@ export const LABELS: Record<AiVerdict, string> = {
   avoid: "Avoid",
 };
 
-/** A pick with no contract has no trade to judge, so it is not shown as a verdict. */
-export const verdictBadge = (opinion: AiOpinion, verdict: AiVerdict) =>
-  opinion.has_contract === false
-    ? ({ tone: "gray", label: "No Trade To Review" } as const)
-    : { tone: TONES[verdict], label: LABELS[verdict] };
+export const TAG_LABELS: Record<string, string> = {
+  earnings: "Earnings",
+  trend: "Trend",
+  volatility: "Volatility",
+  liquidity: "Liquidity",
+  valuation: "Valuation",
+  balance_sheet: "Balance Sheet",
+  news: "News",
+  market: "Market",
+  event: "Event",
+  data_gap: "Missing Data",
+};

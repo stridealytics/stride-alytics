@@ -45,6 +45,7 @@ const data = (over = {}) => ({
   ],
   comparison: null,
   unreviewed: [],
+  reviewable: 1,
   ...over,
 });
 
@@ -62,7 +63,7 @@ describe("AI review on a pick card", () => {
     expect(screen.getAllByText("AI Review")).toHaveLength(1);
     const link = screen.getByRole("link", { name: "A headline" });
     const summary = screen.getByText("Earnings are too close.");
-    expect(link.compareDocumentPosition(summary)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(link.compareDocumentPosition(summary)).toBe(Node.DOCUMENT_POSITION_PRECEDING); // summary on top
   });
 });
 
@@ -80,7 +81,6 @@ describe("AI review on the Analyze page", () => {
 describe("your rules beside the AI view", () => {
   const two = {
     ...opinion,
-    has_contract: false,
     suggestion: { strategy: "Bear Put Debit Spread", reason: "Premium is cheap.", change_my_view: "A higher close." },
     your_rules: {
       paused: false,
@@ -97,11 +97,9 @@ describe("your rules beside the AI view", () => {
     vi.mocked(aiApi.topPicks).mockResolvedValue(data({ reviews: [review] }) as never);
   });
 
-  it("shows both, and that there was no trade to judge", async () => {
+  it("shows both, and how they differ", async () => {
     renderWithRouter(<AiPickNote symbol="NVDA" />);
-    expect(await screen.findByText("No Trade To Review")).toBeInTheDocument();
-    expect(screen.queryByText("Avoid")).not.toBeInTheDocument();
-    expect(screen.getByText("Call Credit Spread")).toBeInTheDocument();
+    expect(await screen.findByText("Call Credit Spread")).toBeInTheDocument();
     expect(screen.getByText("Bear Put Debit Spread")).toBeInTheDocument();
     expect(screen.getByText("Not In Your Ranking")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See Live Trade" })).toHaveAttribute(
@@ -181,6 +179,17 @@ describe("AI Review: Top 10", () => {
     vi.mocked(aiApi.topPicks).mockResolvedValue(data({ unreviewed: ["AMZN", "GOOGL"] }) as never);
     renderWithRouter(<AiTopPicksPanel />);
     expect(await screen.findByRole("button", { name: "Review 2 Missing" })).toBeInTheDocument();
+  });
+
+  it("marks a review of a contract that has since changed", async () => {
+    const scored = { ...opinion, score: 3, risk_tags: ["balance_sheet"] };
+    const review = { symbol: "NVDA", verdict: "avoid", error: null, opinion: scored, news: [], outdated: true };
+    vi.mocked(aiApi.topPicks).mockResolvedValue(data({ reviews: [review], unreviewed: ["NVDA"] }) as never);
+    renderWithRouter(<AiPickNote symbol="NVDA" />);
+    expect(await screen.findByText("Contract Changed Since This Review")).toBeInTheDocument();
+    expect(screen.getByText("Score 3/10")).toBeInTheDocument();
+    expect(screen.getByText("Balance Sheet", { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run AI Review for NVDA" })).toBeInTheDocument();
   });
 
   it("offers no review when the AI is off", async () => {

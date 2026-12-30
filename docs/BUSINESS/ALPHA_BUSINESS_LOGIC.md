@@ -190,11 +190,13 @@ Bearish → Price below 20, 50, 200 EMA
 Range → Mixed signals
 ```
 
+"Range" means the price is above some of the 20/50/200 EMAs and below others.
+
 ---
 
 # 8. Weekly Watchlist Logic
 
-A call pick is always a **call credit spread** (BR-111): alpha buys a call about $5 above the short strike, and the credit is net of it. With no quoted higher call the pick has no contract. During a market block the backend marks picks that break BR-110–117; strategy tags themselves are unchanged.
+A call pick is always a **call credit spread** (BR-111): alpha buys a call about $5 above the short strike, and the credit is net of it. With no quoted higher call the pick has no contract. A "Bull Put Spread only" pick is a **put credit spread** in the same way: alpha buys a put about $5 below the short strike, and with no quoted lower put there is no contract. During a market block the backend marks picks that break BR-110–117; strategy tags themselves are unchanged.
 
 ### Inclusion Rules
 - Option Score ≥ 5  
@@ -221,6 +223,11 @@ Tags are assigned at run time and are **regime-aware**. When the market regime i
 ---
 
 # 9. Trade Selection Logic
+
+When no option passes the delta, spread and open-interest limits, the pick has no contract and its note
+names the closest option and the limits it failed (for example "open interest 420 (needs 500)"). The limits
+are not relaxed: it is information for the reader, not a pick. A sold call is named only if a higher call
+is quoted to limit its loss (BR-111). Nothing is named when no allowed expiry ends before earnings.
 
 ### Trade Selection Rules
 - Choose 1–3 trades per day  

@@ -302,6 +302,28 @@ def test_a_call_pick_is_never_published_without_its_bought_leg():
     assert gp.contract_fields(old, "put")["strike"] == 105.0
 
 
+def test_a_put_spread_is_published_with_both_strikes():
+    import generate_picks as gp
+
+    row = {
+        "price": 100,
+        "strategy": "Bull Put Spread only",
+        "contract_note": None,
+        "contract_strike": 90,
+        "contract_credit": 0.8,
+        "contract_delta": -0.14,
+        "contract_expiry": "2027-01-15",
+        "contract_long_strike": 85,
+    }
+    spread = gp.contract_fields(row, "put")
+    assert (spread["strike"], spread["long_strike"], spread["entry_price"]) == (90.0, 85.0, 0.8)
+    # Half a spread is never published, while an ordinary short put still is.
+    half = {**row, "contract_long_strike": None}
+    assert "strike" not in gp.contract_fields(half, "put") and not gp.has_contract(half)
+    single = {**half, "strategy": "Short Put / Bull Put Spread"}
+    assert gp.contract_fields(single, "put")["strike"] == 90.0 and gp.has_contract(single)
+
+
 def test_a_spread_is_published_whole_with_no_strike():
     import generate_picks as gp
 

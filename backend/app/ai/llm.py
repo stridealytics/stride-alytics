@@ -7,26 +7,37 @@ The API key is sent in a header and is never logged.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from typing import Any, Protocol
 
 import httpx
+
+log = logging.getLogger(__name__)
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_MODEL = "gemini-3.8-flash"
 TIMEOUT_SECONDS = 90.0
 ATTEMPTS = 3
 RETRY_STATUS = (429, 500, 502, 503, 504)
+# Still refused after the waits, so asking again soon is no use. The run stops on this message.
+QUOTA_MESSAGE = "The AI request failed (429). The free limit may be used up."
 
 
 class LLMError(Exception):
     """The model could not be reached or did not return usable JSON."""
 
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
 
 class LLM(Protocol):
     model: str
 
-    def complete_json(self, system: str, prompt: str) -> dict[str, Any]: ...
+    def complete_json(
+        self, system: str, prompt: str, schema: dict[str, Any] | None = None
+    ) -> dict[str, Any]: ...
 
 
 class GeminiLLM:
@@ -43,13 +54,26 @@ class GeminiLLM:
         self._client = client or httpx.Client(timeout=TIMEOUT_SECONDS)
         self._retry_wait = retry_wait
 
-    def complete_json(self, system: str, prompt: str) -> dict[str, Any]:
-        body = {
+    def complete_json(
+        self, system: str, prompt: str, schema: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"responseMimeType": "application/json"},
         }
-        response = self._post(body)
+        if schema is None:
+            response = self._post(body)
+        else:
+            shaped = {"text": {"mimeType": "APPLICATION_JSON", "schema": schema}}
+            try:
+                response = self._post({**body, "generationConfig": {"responseFormat": shaped}})
+            except LLMError as exc:
+                if exc.status != 400:
+                    raise
+                # A model that refuses the schema still answers in JSON, and code checks it.
+                log.warning("ai_llm.schema_refused model=%s", self.model)
+                response = self._post(body)
         try:
             candidate = response.json()["candidates"][0]
             reason = candidate.get("finishReason")
@@ -75,10 +99,11 @@ class GeminiLLM:
                 if attempt == ATTEMPTS:
                     raise LLMError(f"Could not reach the AI ({type(exc).__name__}).") from exc
             else:
-                if response.status_code == 200:
+                status = response.status_code
+                if status == 200:
                     return response
-                if response.status_code not in RETRY_STATUS or attempt == ATTEMPTS:
-                    limit = " The free limit may be used up." if response.status_code == 429 else ""
-                    raise LLMError(f"The AI request failed ({response.status_code}).{limit}")
+                if status not in RETRY_STATUS or attempt == ATTEMPTS:
+                    message = f"The AI request failed ({status})."
+                    raise LLMError(QUOTA_MESSAGE if status == 429 else message, status)
             time.sleep(self._retry_wait * attempt)
         raise LLMError("The AI request failed.")  # not reached; satisfies type checkers

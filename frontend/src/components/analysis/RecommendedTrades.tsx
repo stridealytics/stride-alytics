@@ -163,6 +163,11 @@ const hasContract = (pick: WeeklyPick) => pick.side !== "stock" && pick.strike !
 function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
   return (
     <div className="mb-3 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2">
+      {pick.blocked_reason && (
+        <div className="mb-2">
+          <WatchOnlyNotice reason={pick.blocked_reason} tags={pick.blocked_tags} />
+        </div>
+      )}
       <p className="font-semibold">
         Weekly pick:{" "}
         {splitStrategies(pick.rationale).parts.map((p) => p.name).join(" / ")}
@@ -200,11 +205,6 @@ function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
               </div>
             ),
         )}
-      {pick.blocked_reason && (
-        <div className="mt-2">
-          <WatchOnlyNotice reason={pick.blocked_reason} tags={pick.blocked_tags} />
-        </div>
-      )}
     </div>
   );
 }

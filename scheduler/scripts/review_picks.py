@@ -2,8 +2,8 @@
 AI opinion on the top 10 weekly picks. Runs after generate_picks in .github/workflows/weekly.yml.
 
 Advisory only: it reads ``weekly_picks`` and writes ``ai_reviews``. Without GEMINI_API_KEY it does
-nothing. A pick already reviewed by this job for the week is skipped, so the Saturday rerun only
-retries what failed.
+nothing. The ten are those with a contract. One this job already reviewed for the week is
+skipped unless its contract has changed, so the Saturday rerun covers what failed or is new.
 """
 
 import os
@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend"
 from app.ai import data as ai_data  # noqa: E402
 from app.ai import rules as ai  # noqa: E402
 from app.ai import service as ai_review  # noqa: E402
+from app.ai import trade  # noqa: E402
 from app.ai.llm import DEFAULT_MODEL, GeminiLLM  # noqa: E402
 from app.domain.ev import rank_picks  # noqa: E402
 
@@ -38,7 +39,7 @@ NUMERIC = (
 
 
 class Store:
-    """The two Supabase tables this job uses (service-role key)."""
+    """The Supabase tables this job uses (service-role key)."""
 
     def __init__(self, client: httpx.Client):
         self.client = client
@@ -52,11 +53,9 @@ class Store:
         return resp.json() if method == "GET" else None
 
     def top_picks(self) -> tuple[list[dict], str | None]:
-        """The latest week's first ten, in the order the Weekly Picks page shows them."""
+        """The latest week's first ten picks with a contract, in the Weekly Picks page order."""
         newest = self._request(
-            "GET",
-            "weekly_picks",
-            params={"select": "week_of", "order": "week_of.desc", "limit": 1},
+            "GET", "weekly_picks", params={"select": "week_of", "order": "week_of.desc", "limit": 1}
         )
         if not newest:
             return [], None
@@ -75,19 +74,26 @@ class Store:
             for name in NUMERIC:
                 if row.get(name) is not None:
                     row[name] = float(row[name])
-        return rank_picks(rows)[: ai.TOP_N], week
+        return [p for p in rank_picks(rows) if trade.has_contract(p)][: ai.TOP_N], week
 
-    def reviewed(self, week: str) -> set[str]:
-        rows = self._request(
+    def reviews(self, week: str) -> list[dict]:
+        """This job's successful reviews and comparisons of the week, oldest first."""
+        return self._request(
             "GET",
             "ai_reviews",
             params={
-                "select": "symbol",
+                "select": "kind,symbol,input,output",
                 "week_of": f"eq.{week}",
                 "source": "eq.auto",
-                "kind": "eq.pick",
                 "output": "not.is.null",
+                "order": "created_at.asc",
             },
+        )
+
+    def news_flags(self) -> set[str]:
+        """The tickers with a news flag set, which pauses new trades (BR-021)."""
+        rows = self._request(
+            "GET", "symbol_flags", params={"select": "symbol", "news_flag": "eq.true"}
         )
         return {r["symbol"] for r in rows}
 
@@ -106,24 +112,35 @@ def run(store, llm, data, research, pause: float = PAUSE_SECONDS) -> int:
     """Review what is not yet reviewed; returns the number of failures."""
     picks, week = store.top_picks()
     if not picks:
-        print("[INFO] no weekly picks to review")
+        print("[INFO] no weekly pick with a contract to review")
         return 0
-    done = store.reviewed(week)
+    saved = store.reviews(week)
+    by_symbol = {p["symbol"]: p for p in picks}
+    done = {
+        r["symbol"]: r
+        for r in saved
+        if r["kind"] == "pick"
+        and r["symbol"] in by_symbol
+        and trade.is_current(r["input"], by_symbol[r["symbol"]])
+    }
     todo = [p for p in picks if p["symbol"] not in done]
     this_run = {"run_id": str(uuid.uuid4()), "source": "auto", "week_of": week}
     rows = []
     weights = store.regime_weights()
-    for row in ai_review.review_each(todo, this_run, llm, data, research, pause, weights):
+    flagged = store.news_flags()
+    for row in ai_review.review_each(todo, this_run, llm, data, research, pause, weights, flagged):
         store.add(row)
         rows.append(row)
         print(f"[INFO] {row['symbol']}: {row['verdict'] or row['error']}")
-    # Retried picks arrive last; the comparison reads them in rank order.
-    order = [p["symbol"] for p in picks]
-    rows.sort(key=lambda r: order.index(r["symbol"]))
-    # Compared only when the whole top ten was reviewed together.
-    comparison = None if done else ai_review.compare(rows, this_run, llm)
-    if comparison:
-        store.add(comparison)
+    # Compared again when a review is new, or when the week has no comparison yet.
+    stale = any(r["output"] for r in rows) or not any(r["kind"] == "compare" for r in saved)
+    if stale and not ai_review.out_of_quota(rows):
+        order = [p["symbol"] for p in picks]
+        everything = [*done.values(), *rows]
+        everything.sort(key=lambda r: order.index(r["symbol"]))
+        comparison = ai_review.compare(everything, this_run, llm)
+        if comparison:
+            store.add(comparison)
     return sum(1 for r in rows if r["error"])
 
 

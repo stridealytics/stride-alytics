@@ -27,12 +27,14 @@ export interface AiOpinion {
   risks: string[];
   data_gaps: string[];
   news_ids: number[];
+  /** 1 to 10. This and the tags are missing from older reviews. */
+  score?: number | null;
+  risk_tags?: string[];
   /** Numbers in the text that were not in the data the AI was given. */
   unverified_figures: number[];
   /** The model's own choice. These three are missing from reviews made before it was asked. */
   suggestion?: AiSuggestion | null;
   your_rules?: AiRules | null;
-  has_contract?: boolean;
 }
 
 export interface AiNewsItem {
@@ -49,6 +51,8 @@ export interface AiPickReview {
   error: string | null;
   opinion: AiOpinion | null;
   news: AiNewsItem[];
+  /** The pick's contract has changed since this review. */
+  outdated?: boolean;
 }
 
 export interface AiComparison {
@@ -57,6 +61,8 @@ export interface AiComparison {
   weakest: string[];
   overlaps: string[];
   unverified_figures: number[];
+  /** The trades it compared. */
+  symbols?: string[];
 }
 
 export interface AiTopPicks {
@@ -70,6 +76,8 @@ export interface AiTopPicks {
   reviewed_at: string | null;
   reviews: AiPickReview[];
   comparison: AiComparison | null;
-  /** Current top ten picks without a review. */
+  /** Top ten picks with a contract but no review of it. */
   unreviewed: string[];
+  /** How many picks are in the ten: fewer when fewer have a contract. */
+  reviewable: number;
 }

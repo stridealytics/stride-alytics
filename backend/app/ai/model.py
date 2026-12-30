@@ -6,11 +6,15 @@ from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Date, DateTime, Integer, String, Text, text
+from sqlalchemy import JSON, Date, DateTime, Integer, String, Text, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 from app.models._types import JSONType, new_uuid
+
+# None is stored as SQL NULL, not as the JSON value null, so ``output IS NULL`` means no answer.
+_OPTIONAL_JSON = JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
 
 
 class AiReview(Base):
@@ -31,7 +35,7 @@ class AiReview(Base):
     model: Mapped[str] = mapped_column(Text, nullable=False)
     prompt_version: Mapped[int] = mapped_column(Integer, nullable=False)
     input: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
-    output: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
+    output: Mapped[dict[str, Any] | None] = mapped_column(_OPTIONAL_JSON, nullable=True)
     verdict: Mapped[str | None] = mapped_column(String(8), nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -60,7 +60,10 @@ describe("Downtrend mode (BR-110–117)", () => {
     } as never);
     renderWithRouter(<PicksPage />);
     expect(await screen.findByText(/New bullish trades are not allowed/)).toBeInTheDocument();
-    expect(screen.getByText("Watch only · not tradable now")).toBeInTheDocument();
+    const notice = screen.getByText("Watch only · not tradable now");
+    // Before the strategy, so it is read first.
+    const strategy = screen.getByText("Bull Put Spread");
+    expect(notice.compareDocumentPosition(strategy)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByText("80% confidence")).toBeInTheDocument();
     expect(screen.getByText("Buy back at")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check Gate" })).not.toBeInTheDocument();

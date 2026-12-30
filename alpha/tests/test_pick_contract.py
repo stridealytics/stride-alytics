@@ -204,3 +204,68 @@ def test_tags_that_build_spreads():
     assert pc.debit_side("Bear Call Spread") is None
     assert pc.is_condor("Iron Condor / Butterfly")
     assert not pc.is_condor("Bear Call Spread / Iron Condor")
+
+
+def test_a_near_miss_names_the_closest_option_and_what_it_failed(monkeypatch):
+    monkeypatch.setattr(pc, "bs_delta", lambda spot, strike, days, iv, side: iv)
+    rows = [
+        [88, 1.00, 1.04, 420, 0.14],  # open interest a little short
+        [86, 0.80, 1.20, 900, 0.14],  # spread far too wide
+        [99, 4.00, 4.10, 900, 0.60],  # delta nowhere near: never "closest"
+    ]
+    ticker = _one_expiry_chain(("2027-01-15",), {"2027-01-15": rows})
+    monkeypatch.setattr(pc.yf, "Ticker", ticker)
+    got = pc.choose("AAA", 100, "Short Put / Bull Put Spread", today=date(2026, 12, 1))
+    assert got["contract_strike"] is None and got["contract_spread"] is None
+    assert got["contract_note"].startswith("No put with delta 0.10 to 0.18")
+    assert got["contract_note"].endswith(
+        "Closest, for information only: Jan 15: sell 88 put, open interest 420 (needs 500)."
+    )
+
+
+def test_a_condor_near_miss_names_only_the_side_that_failed(monkeypatch):
+    monkeypatch.setattr(pc, "bs_delta", lambda spot, strike, days, iv, side: iv)
+    puts = _quotes([(85, 0.4, 0.05), (90, 1.2, 0.14)])
+    calls = _quotes([(110, 1.1, 0.14), (115, 0.3, 0.05)])
+    calls["openInterest"] = 450
+    chain = type("Chain", (), {"puts": puts, "calls": calls})
+    note = pc.near_miss([("2027-02-19", 50, chain)], 100, "Iron Condor")
+    assert note == (
+        "Closest, for information only: Feb 19: sell 110 call, open interest 450 (needs 500)."
+    )
+
+
+def test_a_near_miss_call_is_never_one_that_cannot_be_hedged(monkeypatch):
+    monkeypatch.setattr(pc, "bs_delta", lambda spot, strike, days, iv, side: iv)
+    calls = _quotes([(110, 1.1, 0.14)])  # nothing higher to buy
+    calls["openInterest"] = 450
+    chain = type("Chain", (), {"puts": None, "calls": calls})
+    assert pc.near_miss([("2027-02-19", 50, chain)], 100, "Bear Call Spread") is None
+
+
+def test_a_spread_only_put_tag_buys_a_lower_put(monkeypatch):
+    monkeypatch.setattr(pc, "bs_delta", lambda spot, strike, days, iv, side: -iv)
+    puts = _quotes([(85, 0.4, 0.05), (90, 1.2, 0.14)])
+    ticker = type(
+        "Ticker",
+        (),
+        {
+            "options": ("2027-01-15",),
+            "__init__": lambda self, symbol: None,
+            "option_chain": lambda self, e: type("Chain", (), {"puts": puts, "calls": None}),
+        },
+    )
+    monkeypatch.setattr(pc.yf, "Ticker", ticker)
+    today = date(2026, 12, 1)
+
+    spread = pc.choose("AAA", 100, "Bull Put Spread only", today=today)
+    assert (spread["contract_strike"], spread["contract_long_strike"]) == (90.0, 85.0)
+    assert spread["contract_credit"] == 0.8  # net of the bought put
+    # The ordinary tag still allows the single sold put.
+    single = pc.choose("AAA", 100, "Short Put / Bull Put Spread", today=today)
+    assert (single["contract_strike"], single["contract_long_strike"]) == (90.0, None)
+
+    # No lower put quoted: no pick, and nothing unprotected is named as closest.
+    puts = puts[puts["strike"] == 90]
+    none = pc.choose("AAA", 100, "Bull Put Spread only", today=today)
+    assert none["contract_strike"] is None and "Closest" not in none["contract_note"]

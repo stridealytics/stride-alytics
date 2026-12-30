@@ -50,7 +50,8 @@ def _compute_strategy_tag(row, regime_state: str | None = None) -> str:
             return "Bear Put Debit Spread / Put Calendar"
         return "Wait — market is DEFENSIVE" if defensive else "Straddle / Strangle / Calendar"
 
-    if "range" in trend:
+    # "Range" is a mixed trend (ALPHA_BUSINESS_LOGIC.md), e.g. "Above 20 / Below 50 / Above 200".
+    if trend and not direction:
         return "Bull Put Spread only" if defensive else "Iron Condor / Butterfly"
 
     return "Wait — market is DEFENSIVE" if defensive else "No Clear Setup"
