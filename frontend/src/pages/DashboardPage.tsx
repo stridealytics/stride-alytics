@@ -28,31 +28,34 @@ function FullScreenLink({ to }: { to: string }) {
 
 function MetricCard({ label, value, note, tone }: { label: string; value: string; note: string; tone?: "green" | "red" }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
+    <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
       <p className="text-xs text-gray-500">{label}</p>
-      <p className={`mt-1 text-2xl font-bold ${tone === "green" ? "text-green-700" : tone === "red" ? "text-red-700" : "text-gray-900"}`}>
+      <p className={`text-xl font-semibold ${tone === "green" ? "text-green-700" : tone === "red" ? "text-red-700" : "text-gray-900"}`}>
         {value}
       </p>
-      <p className="mt-1 text-xs text-gray-500">{note}</p>
+      <p className="text-xs text-gray-500">{note}</p>
     </div>
   );
 }
 
 function RegimeCard({ regime }: { regime: DashboardSummary["regime"] }) {
   return (
-    <div className="flex flex-col rounded-lg border border-gray-200 bg-white p-4">
+    <div className="flex flex-col rounded-lg border border-gray-200 bg-white px-3 py-2">
       <p className="text-xs text-gray-500">Strategy Design Matrix</p>
-      <div className="mt-1 flex h-8 items-center gap-2">
+      <div className="flex h-7 items-center gap-2">
         <Badge tone={REGIME_TONE[regime.state]}>{regime.state}</Badge>
         {regime.score !== null && <span className="text-sm text-gray-500">score {regime.score}</span>}
       </div>
-      <p className="mt-1 text-xs text-gray-500">
-        Base / Growth split {regime.layer_split.base} / {regime.layer_split.growth}
-      </p>
-      {regime.growth_locked && <p className="mt-1 text-xs text-red-700">The Growth layer is locked in this regime.</p>}
-      <Link to="/strategy-matrix" className="mt-auto self-end text-xs text-indigo-600 hover:underline">
-        View full screen →
-      </Link>
+      {regime.growth_locked && <p className="text-xs text-red-700">The Growth layer is locked in this regime.</p>}
+      {/* The link shares the split's line, so this card is no taller than the other three. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-2">
+        <p className="text-xs text-gray-500">
+          Base / Growth split {regime.layer_split.base} / {regime.layer_split.growth}
+        </p>
+        <Link to="/strategy-matrix" className="ml-auto text-xs text-indigo-600 hover:underline">
+          View full screen →
+        </Link>
+      </div>
     </div>
   );
 }
