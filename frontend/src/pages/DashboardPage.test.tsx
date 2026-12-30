@@ -41,7 +41,9 @@ describe("Home hub", () => {
     ]) {
       expect(screen.getByText(title)).toBeInTheDocument();
     }
-    const links = screen.getAllByRole("link", { name: /View full screen/ });
+    const links = screen.getAllByRole("link", {
+      name: /^(Strategy Design Matrix|Top Weekly Picks|Top Daily Picks|Exit Alerts & Recommendations|Open Positions)$/,
+    });
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
       "/strategy-matrix",
       "/picks",
@@ -59,7 +61,7 @@ describe("Home hub", () => {
     // Like Weekly Picks, the ticker (or the company name) opens its analysis.
     expect(screen.getByRole("link", { name: "NVDA" })).toHaveAttribute("href", "/analyze/NVDA");
     expect(screen.getByText("MSFT")).toBeInTheDocument(); // a holding
-    expect(screen.getByText(/Base \/ Growth split/)).toHaveTextContent("60 / 40");
+    expect(screen.getByText(/Base\/Growth Split/)).toHaveTextContent("60/40");
     expect(screen.queryByText(/Growth layer is locked/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Equity \$/)).not.toBeInTheDocument(); // no repeated gate summary line
   });
