@@ -37,6 +37,11 @@ function PickTrade({ slug, pick }: { slug: string; pick: WeeklyPick }) {
       title={`Your pick — ${pick.symbol}${price != null ? ` @ ${fmtUsd(price)}` : ""}`}
       subtitle={hasContract ? `Expires ${pick.expiry}` : undefined}
     >
+      {pick.blocked_reason && (
+        <div className="mb-3">
+          <WatchOnlyNotice reason={pick.blocked_reason} tags={pick.blocked_tags} />
+        </div>
+      )}
       {pick.spread ? (
         <SpreadSummary spread={pick.spread} />
       ) : !hasContract ? (
@@ -56,11 +61,6 @@ function PickTrade({ slug, pick }: { slug: string; pick: WeeklyPick }) {
             Per one contract of each leg, before fees. {pick.long_strike ? `The pick chooses both ${pick.side} strikes` : `The pick chooses only the short ${pick.side}`}; other legs are
             filled in like the example. Check the gate before trading.
           </p>
-        </div>
-      )}
-      {pick.blocked_reason && (
-        <div className="mt-3">
-          <WatchOnlyNotice reason={pick.blocked_reason} tags={pick.blocked_tags} />
         </div>
       )}
     </Card>

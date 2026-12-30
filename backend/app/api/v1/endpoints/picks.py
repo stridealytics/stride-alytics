@@ -25,7 +25,7 @@ def block_reason(mode: str | None, pick: dict[str, Any], today: date) -> str | N
     if mode == dt.NORMAL:
         return None
     if mode == dt.CAUTION:
-        return "The market is below its 200-day average, so no new trades can be opened yet."
+        return "Market is below its 200-day average, so no new trades yet."
     side, symbol = pick["side"], pick["symbol"]
     spread = pick.get("spread")
     if spread:

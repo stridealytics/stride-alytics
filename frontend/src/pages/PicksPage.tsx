@@ -69,6 +69,11 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
       }
       actions={<Badge tone={pickBadgeTone(pick.confidence)} className="whitespace-nowrap">{Math.round(pick.confidence * 100)}% confidence</Badge>}
     >
+      {blocked && (
+        <div className="mb-2">
+          <WatchOnlyNotice reason={blocked} tags={pick.blocked_tags} />
+        </div>
+      )}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <p className="text-sm text-gray-700">
           {splitStrategies(pick.rationale).parts.map((part, i) => (
@@ -131,20 +136,15 @@ function PickCard({ pick }: { pick: WeeklyPick }) {
           </>
         )}
       </dl>
-      {/* Bottom of the card: notices, the AI review, then Check Gate, level across a row. */}
+      {/* Bottom of the card: the contract note, the AI review, then Check Gate, level across a row. */}
       <div className="mt-auto pt-3">
-        {(blocked || (!exits && !spread)) && (
-          <div className="space-y-2">
-            {!exits && !spread && (
-              <p className="text-xs text-gray-500">
-                {note}{" "}
-                <Link to={`/analyze/${pick.symbol}`} className="text-indigo-600 hover:underline">
-                  See Strategies for {pick.symbol}
-                </Link>
-              </p>
-            )}
-            {blocked && <WatchOnlyNotice reason={blocked} tags={pick.blocked_tags} />}
-          </div>
+        {!exits && !spread && (
+          <p className="text-xs text-gray-500">
+            {note}{" "}
+            <Link to={`/analyze/${pick.symbol}`} className="text-indigo-600 hover:underline">
+              See Strategies for {pick.symbol}
+            </Link>
+          </p>
         )}
         <AiPickNote symbol={pick.symbol} className="mt-3" paused={!!blocked} />
         {!blocked && !spread && (
