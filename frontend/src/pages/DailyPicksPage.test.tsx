@@ -92,3 +92,27 @@ describe("Daily picks page", () => {
     expect(await screen.findByText(/current price is not available/i)).toBeInTheDocument();
   });
 });
+
+describe("a watch only pick card", () => {
+  it("shows Waiting for Recovery once, under the confidence and outside the notice", async () => {
+    const tag = (label: string, banned: boolean) => ({ label, banned, rule: `${label} rule` });
+    vi.mocked(dailyPicksApi.list).mockResolvedValue({
+      success: true,
+      pick_date: "2026-12-30",
+      data: [
+        pick("AAA", {
+          blocked_reason: "Market is below its 200-day average, so no new trades yet.",
+          blocked_tags: [tag("Unlimited Loss Risk", true), tag("Waiting for Recovery", false)],
+        }),
+      ],
+      dropped: [],
+    } as never);
+
+    renderWithRouter(<DailyPicksPage />);
+    const waiting = await screen.findByRole("button", { name: "Waiting for Recovery" });
+    const notice = screen.getByText("Watch only · not tradable now").closest("div.border-l-4");
+    expect(waiting.closest("header")).toHaveTextContent("80% confidence");
+    expect(notice).not.toContainElement(waiting);
+    expect(notice).toContainElement(screen.getByRole("button", { name: "Unlimited Loss Risk" }));
+  });
+});

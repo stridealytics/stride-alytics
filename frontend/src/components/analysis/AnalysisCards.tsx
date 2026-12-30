@@ -461,8 +461,8 @@ export function RegimeCard({ a }: { a: TickerAnalysis }) {
               <span className={classNames("rounded-full px-2 py-0.5 text-xs font-semibold", REGIME_TONE[r.state] ?? "bg-slate-100 text-slate-700")}>
                 {r.state}
               </span>
-              {r.score !== null && <span className="ml-1">score {r.score}</span>}
             </Stat>
+            {r.score !== null && <Stat label="Score">{r.score}</Stat>}
             <Stat label="VIX">{num(r.vix, 1)}</Stat>
             {spyGapPct !== null && (
               <Stat label={`SPY vs 200-day MA (${r.spy_ma200!.toFixed(2)})`}>

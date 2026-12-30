@@ -15,9 +15,10 @@ from app.ai import data as ai_data
 from app.ai import ranking, trade
 from app.ai import router as endpoint
 from app.ai import rules as ai
+from app.ai import service as ai_review
 from app.ai.config import settings
 from app.ai.llm import QUOTA_MESSAGE, GeminiLLM, LLMError
-from app.ai.model import AiReview
+from app.ai.model import AiReview, DailyAiReview
 from app.main import app
 from app.models import DailyPick, WeeklyPick
 from app.services.analysis_data import Bars
@@ -224,6 +225,25 @@ def test_one_ticker_can_be_reviewed_alone(client, dev_headers, llm):
     body = client.get("/api/v1/ai/top-picks", headers=dev_headers).json()["data"]
     assert body["unreviewed"] == []
     assert client.post("/api/v1/ai/top-picks/ZZZZ", headers=dev_headers).status_code == 404
+
+
+def test_a_pick_outside_the_top_ten_can_be_reviewed_on_request(client, dev_headers, llm):
+    _add_picks(*[f"T{i:02d}" for i in range(12)])
+    url = "/api/v1/ai/top-picks"
+
+    assert client.post(f"{url}/T11", headers=dev_headers).status_code == 202
+    assert len(llm.prompts) == 1  # no comparison: it is not one of the ten
+    body = client.get(url, headers=dev_headers).json()["data"]
+    assert [r["symbol"] for r in body["others"]] == ["T11"]
+    assert body["top_symbols"] == [f"T{i:02d}" for i in range(10)]
+    assert body["reviews"] == [] and body["reviewed_at"] is None
+    assert len(body["unreviewed"]) == 10
+
+
+def test_a_pick_without_a_contract_is_not_reviewed(client, dev_headers, llm):
+    _add_picks("AAPL", strike=None)
+    refused = client.post("/api/v1/ai/top-picks/AAPL", headers=dev_headers)
+    assert refused.status_code == 404 and llm.prompts == []
 
 
 def test_daily_limit(client, dev_headers, llm):
@@ -606,3 +626,198 @@ def test_the_daily_list_is_reviewed_apart_from_the_weekly_one(client, dev_header
     assert [r["symbol"] for r in daily["reviews"]] == ["MSFT"]
     assert daily["week_of"] == "2026-12-30"
     assert weekly["reviews"] == [] and weekly["unreviewed"] == ["AAPL"]
+
+
+DAY = "2026-12-30"
+PAUSED = {"paused": True, "paused_reasons": ["The market gate is closed."]}
+OPEN = {"paused": False, "paused_reasons": []}
+
+
+def _daily_pick(**values) -> dict:
+    return {
+        "symbol": "MSFT",
+        "side": "put",
+        "strike": 100,
+        "pick_date": DAY,
+        "price_change_pct": -3.2,
+        "iv_change": 0.02,
+        "day_status": "repeat",
+        "days_listed": 3,
+        "daily_score": 80,
+        "wait_reason": None,
+        "compared_to": "2026-12-29",
+        **values,
+    }
+
+
+def test_only_a_daily_pick_tells_the_ai_about_today():
+    facts = ai_data.facts(_daily_pick(), FakeData(), FakeResearch())
+    assert facts["today_signals"] == {
+        "price_change_pct": -3.2,
+        "implied_volatility_change": 0.02,
+        "listed": "repeat",
+        "days_listed": 3,
+        "wait_reason": None,
+        "compared_to": "2026-12-29",
+    }
+    assert "daily_score" not in ai.prompt_for(facts)
+    weekly = {"symbol": "MSFT", "side": "put", "strike": 100}
+    assert "today_signals" not in ai_data.facts(weekly, FakeData(), FakeResearch())
+    assert "entry" in ai.pick_schema([], daily=True)["properties"]
+    assert "entry" not in ai.pick_schema([])["properties"]
+
+
+def test_the_app_decides_wait_whatever_the_ai_said():
+    enter = {"timing": "enter_today", "reason": "Quiet day."}
+    assert ai.entry_advice(enter, "support", OPEN, None) == enter
+    assert ai.entry_advice(enter, "support", PAUSED, "Sharp move.") == {
+        "timing": "wait",
+        "reason": "The market gate is closed.",
+    }
+    assert ai.entry_advice(enter, "support", OPEN, "Sharp move.")["reason"] == "Sharp move."
+    assert ai.entry_advice(enter, "avoid", None, None)["timing"] == "wait"
+    own = {"timing": "wait", "reason": "Earnings are close."}
+    assert ai.entry_advice(own, "avoid", None, None) == own
+    assert ai.entry_advice(None, "support", None, None) is None
+
+
+def test_the_entry_is_read_for_a_daily_pick_only():
+    raw = {**OPINION, "entry": {"timing": "enter_today", "reason": "Quiet day."}}
+    daily = ai.parse_opinion(raw, {"today_signals": {"wait_reason": None}})
+    assert daily["entry"] == raw["entry"]
+    assert "entry" not in ai.parse_opinion(raw, {"pick": {}})
+    unreadable = {**raw, "entry": {"timing": "now"}}
+    assert ai.parse_opinion(unreadable, {"today_signals": {}})["entry"] is None
+
+
+def test_changes_since_an_earlier_review():
+    before = {"verdict": "support", "score": 7, "risk_tags": ["trend"]}
+    after = {"verdict": "avoid", "score": 4, "risk_tags": ["news"]}
+    assert ai.changes(before, after, "2026-12-29") == {
+        "since": "2026-12-29",
+        "verdict_was": "support",
+        "score_was": 7,
+        "new_risks": ["news"],
+        "cleared_risks": ["trend"],
+    }
+    assert ai.changes(before, dict(before), "2026-12-29") is None
+    # An older review without a score or tags is not reported as a change of either.
+    assert ai.changes({"verdict": "support"}, before, "2026-12-29") is None
+
+
+def _facts(price: float = 100.0, rules: dict | None = OPEN, **values) -> dict:
+    return {
+        "technicals": {"price": price},
+        "events": {"next_earnings": "2027-02-20"},
+        "today_signals": {"wait_reason": None},
+        "allowed_strategies": ["Cash-Secured Put", "Wait"],
+        "your_rules": rules,
+        **values,
+    }
+
+
+def _previous(**values) -> dict:
+    return {
+        "pick_date": "2026-12-29",
+        "model": "fake-model",
+        "prompt_version": ai.PROMPT_VERSION,
+        "input": {**_facts(), "pick": {"strike": 100, "side": "put"}},
+        "output": {
+            "verdict": "support",
+            "summary": "Fine.",
+            "entry": {"timing": "enter_today", "reason": "Quiet day."},
+        },
+        **values,
+    }
+
+
+def test_an_unchanged_review_is_copied():
+    copy = ai_review._reuse(_previous(), _daily_pick(), _facts(101.9), DAY)
+    assert copy is not None
+    assert copy["carried_from"] == "2026-12-29"
+    assert copy["entry"]["timing"] == "enter_today" and copy["your_rules"] == OPEN
+    # A copy of a copy keeps the day the model was asked.
+    again = _previous(output={**copy, "carried_from": "2026-12-27"})
+    assert ai_review._reuse(again, _daily_pick(), _facts(), DAY)["carried_from"] == "2026-12-27"
+
+
+@pytest.mark.parametrize(
+    ("previous", "pick", "facts"),
+    [
+        ({"prompt_version": ai.PROMPT_VERSION - 1}, {}, {}),
+        ({"pick_date": "2026-12-26"}, {}, {}),
+        ({}, {"strike": 95}, {}),
+        ({}, {}, {"technicals": {"price": 102.1}}),
+        ({}, {}, {"technicals": None}),
+        ({}, {}, {"today_signals": {"wait_reason": "Sharp move."}}),
+        ({}, {}, {"allowed_strategies": ["Wait"]}),
+        ({}, {}, {"events": {"next_earnings": "2027-01-15"}}),
+    ],
+)
+def test_a_change_means_the_ai_is_asked_again(previous, pick, facts):
+    day_facts = {**_facts(), **facts}
+    assert ai_review._reuse(_previous(**previous), _daily_pick(**pick), day_facts, DAY) is None
+
+
+def test_a_copied_review_asks_nothing(monkeypatch):
+    monkeypatch.setattr(ai_data, "facts", lambda *args: _facts())
+    model = FakeLLM()
+    run = {"run_id": str(uuid4()), "source": "auto", "week_of": DAY}
+    row = ai_review.review_pick(
+        _daily_pick(), run, model, FakeData(), FakeResearch(), previous=_previous()
+    )
+    assert model.prompts == [] and row["verdict"] == "support"
+    assert row["input"]["pick"] == {"strike": 100, "side": "put"}
+
+
+def test_the_daily_list_shows_entry_timing_and_changes(client, dev_headers, llm):
+    async def add() -> None:
+        async with database.get_session() as session:
+            session.add(
+                DailyPick(
+                    id=uuid4(),
+                    symbol="MSFT",
+                    side="put",
+                    strike=100,
+                    entry_price=1.5,
+                    target_price=0.75,
+                    stop_loss=3.0,
+                    rationale="Short Put",
+                    confidence=0.9,
+                    pick_date=date(2026, 12, 30),
+                    day_status="repeat",
+                    days_listed=2,
+                    daily_score=80,
+                    daily_rank=1,
+                    wait_reason="Sharp move against this trade (-4.0%).",
+                    generated_at=datetime.now(timezone.utc),
+                )
+            )
+            session.add(
+                DailyAiReview(
+                    run_id=uuid4(),
+                    kind="pick",
+                    source="auto",
+                    symbol="MSFT",
+                    model="fake-model",
+                    prompt_version=ai.PROMPT_VERSION,
+                    input={},
+                    output={"verdict": "support", "summary": "Fine.", "score": 7},
+                    verdict="support",
+                    pick_date=date(2026, 12, 29),
+                    created_at=datetime.now(timezone.utc) - timedelta(days=1),
+                )
+            )
+            await session.commit()
+
+    _run(add())
+    url = "/api/v1/ai/top-picks?list=daily"
+    assert client.post(url, headers=dev_headers).status_code == 202
+    review = client.get(url, headers=dev_headers).json()["data"]["reviews"][0]
+    assert review["opinion"]["entry"] == {
+        "timing": "wait",
+        "reason": "Sharp move against this trade (-4.0%).",
+    }
+    assert review["changes"]["since"] == "2026-12-29"
+    assert review["changes"]["verdict_was"] == "support"
+    assert "today_signals" in llm.prompts[0]

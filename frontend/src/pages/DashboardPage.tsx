@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { GateBanner } from "../components/gate";
@@ -16,45 +17,58 @@ const REGIME_TONE: Record<RegimeState, "red" | "blue" | "green" | "gray"> = {
   GROWTH: "green",
   UNKNOWN: "gray",
 };
+/** The score takes the colour of its regime's badge. */
+const REGIME_TEXT: Record<RegimeState, string> = {
+  DEFENSIVE: "text-red-700",
+  NORMAL: "text-blue-700",
+  GROWTH: "text-green-700",
+  UNKNOWN: "text-gray-700",
+};
 const SEVERITIES: Severity[] = ["critical", "warning", "watch"];
 
-function FullScreenLink({ to }: { to: string }) {
+/** A card's title is its link to the full page; the chevron shows that on touch screens too. */
+function TitleLink({ to, children }: { to: string; children: string }) {
   return (
-    <Link to={to} className="text-sm text-indigo-600 hover:underline">
-      View full screen →
+    <Link to={to} className="inline-flex items-center gap-0.5 hover:text-indigo-600 hover:underline">
+      {children}
+      <ChevronRight aria-hidden className="h-3.5 w-3.5 text-gray-400" />
     </Link>
   );
 }
 
 function MetricCard({ label, value, note, tone }: { label: string; value: string; note: string; tone?: "green" | "red" }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
+    <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
       <p className="text-xs text-gray-500">{label}</p>
-      <p className={`mt-1 text-2xl font-bold ${tone === "green" ? "text-green-700" : tone === "red" ? "text-red-700" : "text-gray-900"}`}>
+      <p className={`text-xl font-semibold ${tone === "green" ? "text-green-700" : tone === "red" ? "text-red-700" : "text-gray-900"}`}>
         {value}
       </p>
-      <p className="mt-1 text-xs text-gray-500">{note}</p>
+      <p className="text-xs text-gray-500">{note}</p>
     </div>
   );
 }
 
 function RegimeCard({ regime }: { regime: DashboardSummary["regime"] }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <p className="text-xs text-gray-500">Strategy Design Matrix</p>
-        <Link to="/strategy-matrix" className="text-xs text-indigo-600 hover:underline">
-          View full screen →
-        </Link>
-      </div>
-      <div className="mt-1 flex h-8 items-center gap-2">
-        <Badge tone={REGIME_TONE[regime.state]}>{regime.state}</Badge>
-        {regime.score !== null && <span className="text-sm text-gray-500">score {regime.score}</span>}
-      </div>
-      <p className="mt-1 text-xs text-gray-500">
-        Base / Growth split {regime.layer_split.base} / {regime.layer_split.growth}
+    <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
+      <p className="text-xs text-gray-500">
+        <TitleLink to="/strategy-matrix">Strategy Design Matrix</TitleLink>
       </p>
-      {regime.growth_locked && <p className="mt-1 text-xs text-red-700">The Growth layer is locked in this regime.</p>}
+      <div className="flex h-7 items-center gap-2">
+        {regime.score !== null && (
+          <span className="text-sm text-gray-500">
+            Score <strong className={`font-bold ${REGIME_TEXT[regime.state]}`}>{regime.score}</strong>
+          </span>
+        )}
+        <Badge tone={REGIME_TONE[regime.state]}>{regime.state}</Badge>
+      </div>
+      {regime.growth_locked && <p className="text-xs text-red-700">The Growth layer is locked in this regime.</p>}
+      <p className="text-xs text-gray-500">
+        Base/Growth Split{" "}
+        <strong className="font-bold text-gray-900">
+          {regime.layer_split.base}/{regime.layer_split.growth}
+        </strong>
+      </p>
     </div>
   );
 }
@@ -71,11 +85,10 @@ function TopPicksCard<T extends BasePick>({ title, period, to, empty, picks, bad
     <Card
       title={
         <>
-          {title}
+          <TitleLink to={to}>{title}</TitleLink>
           {period && <span className="ml-2 text-sm font-normal text-gray-500">{period}</span>}
         </>
       }
-      actions={<FullScreenLink to={to} />}
     >
       {picks.length === 0 ? (
         <p className="text-sm text-gray-500">{empty}</p>
@@ -170,12 +183,12 @@ export function DashboardPage() {
               badge={(p) => (
                 <>
                   {p.day_status === "new" && <Badge tone="green">New</Badge>}
-                  <Badge tone={pickBadgeTone(p.confidence)}>{p.daily_score}</Badge>
+                  <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>
                 </>
               )}
             />
 
-            <Card title="Exit Alerts & Recommendations" actions={<FullScreenLink to="/exit-alerts" />}>
+            <Card title={<TitleLink to="/exit-alerts">Exit Alerts & Recommendations</TitleLink>}>
               <div className="flex flex-wrap gap-2 mb-3">
                 {SEVERITIES.map((s) => (
                   <span key={s} className="inline-flex items-center gap-1 text-sm">
@@ -205,7 +218,7 @@ export function DashboardPage() {
               )}
             </Card>
 
-            <Card title="Open Positions" actions={<FullScreenLink to="/portfolio" />}>
+            <Card title={<TitleLink to="/portfolio">Open Positions</TitleLink>}>
               {d.holdings.length === 0 ? (
                 <p className="text-sm text-gray-500">No open positions.</p>
               ) : (

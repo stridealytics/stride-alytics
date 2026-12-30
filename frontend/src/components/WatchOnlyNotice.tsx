@@ -1,9 +1,11 @@
 import { useId } from "react";
 
+import { RuleTag, type BlockTag } from "./RuleTag";
+
 /** A pick the market rules currently rule out: still shown, but not tradable (BR-117). */
 export function WatchOnlyNotice({ reason, tags = [] }: {
   reason: string;
-  tags?: { label: string; banned: boolean; rule?: string }[];
+  tags?: BlockTag[];
 }) {
   const id = useId();
   return (
@@ -13,25 +15,10 @@ export function WatchOnlyNotice({ reason, tags = [] }: {
           <p className="font-semibold">Watch only · not tradable now</p>
           {tags.length > 0 && (
             <ul className="flex flex-wrap gap-1">
-              {tags.map((t, i) => (
+              {tags.map((t) => (
                 // The popover is placed against the first line, so a badge near the card's edge cannot push it off.
-                <li key={t.label} className="group">
-                  <button
-                    type="button"
-                    aria-describedby={t.rule ? `${id}-${i}` : undefined}
-                    className={`cursor-help rounded-full border px-2 py-0.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500 ${t.banned ? "border-red-300 bg-red-100 text-red-800" : "border-gray-300 bg-white text-gray-700"}`}
-                  >
-                    {t.label}
-                  </button>
-                  {t.rule && (
-                    <span
-                      id={`${id}-${i}`}
-                      role="tooltip"
-                      className="invisible absolute bottom-full left-0 z-20 mb-1 w-64 max-w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-xs text-gray-800 shadow-lg group-focus-within:visible group-hover:visible"
-                    >
-                      {t.rule}
-                    </span>
-                  )}
+                <li key={t.label}>
+                  <RuleTag tag={t} popover="bottom-full left-0 mb-1 max-w-full" />
                 </li>
               ))}
             </ul>

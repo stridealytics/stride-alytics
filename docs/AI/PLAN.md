@@ -63,6 +63,12 @@
 - **Code:** see [Module layout](DESIGN.md#module-layout); weekly step `scheduler/scripts/review_picks.py`, migration
   `025_ai_reviews.sql`.
 
+### Daily list (built)
+
+The same review of the top 10 daily picks after each publish (`review_picks.py --daily`, migration 028),
+plus entry timing, changes since the last review, reuse of unchanged reviews and a Slack brief
+(FR-1391–1394). Not yet run against the live model.
+
 ### Single-ticker review (planned)
 
 A button on the Analyze page. The server takes its own analysis signals; the trades shown on the page are

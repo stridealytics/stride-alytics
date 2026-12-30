@@ -43,6 +43,8 @@ const data = (over = {}) => ({
       news: [{ id: 1, title: "A headline", url: "https://example.com/a", publisher: "Wire", published: "2026-12-24" }],
     },
   ],
+  others: [],
+  top_symbols: ["NVDA"],
   comparison: null,
   unreviewed: [],
   reviewable: 1,
@@ -64,6 +66,7 @@ describe("AI review on a pick card", () => {
     const link = screen.getByRole("link", { name: "A headline" });
     const summary = screen.getByText("Earnings are too close.");
     expect(link.compareDocumentPosition(summary)).toBe(Node.DOCUMENT_POSITION_PRECEDING); // summary on top
+    expect(summary.closest("details")).not.toBeNull(); // behind Show Full Review
   });
 });
 
@@ -74,6 +77,7 @@ describe("AI review on the Analyze page", () => {
     const { container } = renderWithRouter(<AiPickNote symbol="NVDA" detail />);
     const link = await screen.findByRole("link", { name: "A headline" });
     expect(container.querySelector("details")).not.toContainElement(link);
+    expect(screen.getByText("Earnings are too close.").closest("details")).toBeNull(); // on show
     expect(screen.getAllByRole("link", { name: "A headline", hidden: true })).toHaveLength(1);
   });
 });
@@ -197,5 +201,82 @@ describe("AI Review: Top 10", () => {
     renderWithRouter(<AiTopPicksPanel />);
     expect(await screen.findByText(/AI review is off/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Review Top 10 Now" })).not.toBeInTheDocument();
+  });
+});
+
+describe("a daily review", () => {
+  const daily = {
+    ...opinion,
+    score: 4,
+    entry: { timing: "enter_today", reason: "A quiet day." },
+    carried_from: "2026-12-29",
+  };
+  const changes = {
+    since: "2026-12-29",
+    verdict_was: "support",
+    score_was: 7,
+    new_risks: ["news"],
+    cleared_risks: [],
+  };
+  const review = { symbol: "NVDA", verdict: "avoid", error: null, opinion: daily, news: [], changes };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(aiApi.topPicks).mockResolvedValue(data({ reviews: [review] }) as never);
+  });
+
+  it("shows when to enter, what changed and when it was reviewed", async () => {
+    renderWithRouter(<AiPickNote symbol="NVDA" list="daily" />);
+    expect(await screen.findByText("Enter Today")).toBeInTheDocument();
+    expect(screen.getByText("A quiet day.")).toBeInTheDocument();
+    expect(screen.getByText("Support → Avoid · Score 7 → 4 · New Risks: News", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("Reviewed Dec 29")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run AI Review for NVDA" })).toBeInTheDocument();
+  });
+
+  it("says Wait when new trades are paused today", async () => {
+    renderWithRouter(<AiPickNote symbol="NVDA" list="daily" paused />);
+    expect(await screen.findByText("New trades are paused.")).toBeInTheDocument();
+    expect(screen.queryByText("Enter Today")).not.toBeInTheDocument();
+  });
+
+  it("counts the trades to enter in the top 10", async () => {
+    renderWithRouter(<AiTopPicksPanel list="daily" />);
+    expect(await screen.findByText("1 Enter Today")).toBeInTheDocument();
+    expect(screen.getByText("Daily review", { exact: false })).toBeInTheDocument();
+  });
+});
+
+describe("a pick card without a review", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(aiApi.topPicks).mockResolvedValue(data({ reviews: [], top_symbols: ["NVDA"] }) as never);
+    vi.mocked(aiApi.reviewPick).mockResolvedValue({ total: 1 } as never);
+  });
+
+  it("says there is no contract, and offers no review", async () => {
+    renderWithRouter(<AiPickNote symbol="BAC" contract={false} />);
+    expect(await screen.findByText("No AI Review: No Contract")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("offers a review of a pick outside the top 10", async () => {
+    renderWithRouter(<AiPickNote symbol="ORCL" contract />);
+    expect(await screen.findByText("Not In The Top 10")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Run AI Review for ORCL" }));
+    expect(aiApi.reviewPick).toHaveBeenCalledWith("ORCL");
+  });
+
+  it("says when one of the ten has not been reviewed yet", async () => {
+    renderWithRouter(<AiPickNote symbol="NVDA" contract />);
+    expect(await screen.findByText("No AI Review: Not Reviewed Yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run AI Review for NVDA" })).toBeInTheDocument();
+  });
+
+  it("shows a review asked for outside the top 10", async () => {
+    const review = { symbol: "ORCL", verdict: "avoid", error: null, opinion, news: [] };
+    vi.mocked(aiApi.topPicks).mockResolvedValue(data({ reviews: [], others: [review] }) as never);
+    renderWithRouter(<AiPickNote symbol="ORCL" contract />);
+    expect(await screen.findByText("Earnings are too close.")).toBeInTheDocument();
   });
 });

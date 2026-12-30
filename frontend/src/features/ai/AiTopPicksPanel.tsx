@@ -4,6 +4,8 @@ import { useState } from "react";
 import { extractErrorMessage } from "../../api/errors";
 import { Badge, Button, Card } from "../../components/ui";
 import type { PickList } from "../../types";
+import { fmtDay } from "../../utils";
+import { Changes, EntryBadge } from "./Daily";
 import { useAiReviewTopPicks, useAiTopPicks } from "./hooks";
 import { aiChoice } from "./choice";
 import { Why } from "./Recommendations";
@@ -24,6 +26,7 @@ export function AiTopPicksPanel({ list = "weekly" }: { list?: PickList }) {
 
   const failed = data.reviews.filter((r) => !r.verdict).length;
   const waiting = data.unreviewed.filter((s) => !data.reviews.some((r) => r.symbol === s));
+  const enter = data.reviews.filter((r) => r.opinion?.entry?.timing === "enter_today").length;
   // With some picks missing the button reviews only those.
   const missing = data.reviews.some((r) => r.verdict) ? data.unreviewed.length : 0;
 
@@ -67,9 +70,10 @@ export function AiTopPicksPanel({ list = "weekly" }: { list?: PickList }) {
           ) : null;
         })}
         {failed > 0 && <Badge tone="gray">{failed} Failed</Badge>}
+        {enter > 0 && <Badge tone="blue">{enter} Enter Today</Badge>}
         <span>
           {data.reviewed_at
-            ? `${data.source === "auto" ? "Weekly review" : "Your review"}, ${new Date(data.reviewed_at).toLocaleString()}`
+            ? `${data.source !== "auto" ? "Your review" : list === "daily" ? "Daily review" : "Weekly review"}, ${new Date(data.reviewed_at).toLocaleString()}`
             : "Not reviewed yet."}
         </span>
       </div>
@@ -131,7 +135,8 @@ function Row({ symbol, note }: { symbol: string; note: string }) {
   );
 }
 
-function Review({ review: { symbol, verdict, error, opinion, news, outdated } }: { review: AiPickReview }) {
+function Review({ review }: { review: AiPickReview }) {
+  const { symbol, verdict, error, opinion, news, outdated, changes } = review;
   if (!opinion || !verdict) return <Row symbol={symbol} note={error ?? "No review."} />;
   const rules = opinion.your_rules;
   const choice = aiChoice(opinion.suggestion, !!rules?.paused);
@@ -140,11 +145,17 @@ function Review({ review: { symbol, verdict, error, opinion, news, outdated } }:
       <details className="p-3 text-sm">
         <summary className="flex cursor-pointer items-start gap-3">
           <span className="w-14 flex-shrink-0 font-semibold">{symbol}</span>
-          <span className="w-36 flex-shrink-0 whitespace-nowrap">
+          <span className="flex w-36 flex-shrink-0 flex-col items-start gap-1 whitespace-nowrap">
             <Badge tone={TONES[verdict]}>{LABELS[verdict]}</Badge>
+            {opinion.entry && <EntryBadge entry={opinion.entry} />}
           </span>
           <span className="min-w-0 flex-1 text-gray-700">
             <Summary verdict={verdict} text={opinion.summary} />
+            {opinion.entry?.reason && <span className="mt-1 block text-xs text-gray-600">{opinion.entry.reason}</span>}
+            {changes && <Changes changes={changes} opinion={opinion} />}
+            {opinion.carried_from && !outdated && (
+              <span className="block text-xs text-gray-500">Reviewed {fmtDay(opinion.carried_from)}</span>
+            )}
             {(opinion.score != null || outdated) && (
               <span className="mt-1 block text-xs">
                 {opinion.score != null && <span className="mr-2 text-gray-500">Score {opinion.score}/10</span>}

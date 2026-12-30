@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
@@ -45,6 +45,21 @@ async def week_reviews(session: AsyncSession, period: date, daily: bool = False)
     column = model.pick_date if daily else model.week_of
     rows = await session.scalars(select(model).where(column == period).order_by(model.created_at))
     return list(rows.all())
+
+
+async def earlier_reviews(session: AsyncSession, day: date) -> dict[str, DailyAiReview]:
+    """Each ticker's newest successful daily review from before ``day``, within two weeks."""
+    rows = await session.scalars(
+        select(DailyAiReview)
+        .where(
+            DailyAiReview.kind == "pick",
+            DailyAiReview.output.is_not(None),
+            DailyAiReview.pick_date < day,
+            DailyAiReview.pick_date >= day - timedelta(days=14),
+        )
+        .order_by(DailyAiReview.pick_date, DailyAiReview.created_at)
+    )
+    return {row.symbol: row for row in rows.all()}
 
 
 def best_per_symbol(rows: list[AiReview]) -> dict[str, AiReview]:

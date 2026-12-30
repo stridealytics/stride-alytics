@@ -128,7 +128,17 @@ database access.
 
 The daily list is reviewed the same way (`?list=daily`, `review_picks.py --daily`) into
 `daily_ai_reviews` (migration 028), which has `pick_date` in place of the week. Both lists share the daily
-limit on manual reviews. The diagrams show the weekly run; the daily one differs only in these names.
+limit on manual reviews. The diagrams show the weekly run; the daily one differs in these names and in
+what follows.
+
+- **Entry timing:** a pick with a `pick_date` adds `today_signals` to the facts, and the model is asked for
+  `entry` (`rules.DAILY_SYSTEM`). `rules.entry_advice` sets the final value in code.
+- **Changes:** `GET ...?list=daily` compares each review with the ticker's last one from an earlier day
+  (`rules.changes`). The model is not shown its earlier verdict.
+- **Reuse:** `service._reuse` copies the last review in the automatic job only (FR-1393). The copy keeps the
+  `input` and `model` of the request that was made, and `output.carried_from` holds its day.
+- **Slack:** `review_picks.py --daily` sends the brief with `notify` from `generate_daily_picks.py`
+  (`SLACK_WEBHOOK`). Model text is escaped so it cannot mention or link.
 
 One table, `ai_reviews` (migration 025): one row per pick review and one per comparison, never updated.
 It holds the run, source (`auto` or `manual`), week, symbol, model, prompt version, the facts, the
@@ -149,9 +159,9 @@ SQLAlchemy, so what `ranking.py` imports must not load them at module level; che
 
 | Method and path | Does |
 |---|---|
-| `GET /api/v1/ai/top-picks` | Latest reviews of the ten (marked `outdated` if the contract changed), comparison, progress and `unreviewed` picks; applies current news flags |
+| `GET /api/v1/ai/top-picks` | Latest reviews of the ten (marked `outdated` if the contract changed), comparison, progress and `unreviewed` picks; `others` are reviews asked for outside the ten, named in `top_symbols`; applies current news flags |
 | `POST /api/v1/ai/top-picks` | Reviews the first ten picks with a contract: `202`; `503` without a key; `409` if running or none has a contract; `429` over 30 ticker reviews a day |
-| `POST /api/v1/ai/top-picks/{symbol}` | Reviews one of the ten and compares again: `404` if not in them |
+| `POST /api/v1/ai/top-picks/{symbol}` | Reviews one pick with a contract; one of the ten is compared again: `404` if the ticker has no such pick |
 
 ## Setup
 
@@ -170,7 +180,7 @@ Without the key the AI layer is off.
 - Automated (no network): `backend/tests/ai/`,
   `scheduler/tests/test_review_picks.py`, `frontend/src/features/ai/AiTopPicksPanel.test.tsx`.
 - Run live locally on 2026-12-29 (prompt version 2): two reviews answered, the rest failed (503, and 429
-  for the free limit). Prompt version 3 has not produced a live answer.
+  for the free limit). Prompt versions 3 and 4 have not produced a live answer.
 - Still to do: compare every figure with the page, and judge the answers on 10 trades.
 
 ## Limits to keep in mind

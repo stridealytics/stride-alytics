@@ -12,11 +12,15 @@ skipped unless its contract has changed, so the Saturday rerun covers what faile
 import os
 import sys
 import uuid
+from collections.abc import Callable
+from datetime import date, timedelta
 
 import httpx
 from dotenv import load_dotenv
 
+sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
+import generate_daily_picks as daily_job  # noqa: E402
 from app.ai import data as ai_data  # noqa: E402
 from app.ai import rules as ai  # noqa: E402
 from app.ai import service as ai_review  # noqa: E402
@@ -38,6 +42,8 @@ NUMERIC = (
     "underlying_price",
     "delta",
     "confidence",
+    "price_change_pct",
+    "iv_change",
 )
 
 
@@ -100,6 +106,24 @@ class Store:
             },
         )
 
+    def earlier(self, day: str) -> tuple[dict[str, dict], dict | None]:
+        """Each ticker's newest successful daily review from the two weeks before ``day``, and
+        the newest comparison."""
+        since = (date.fromisoformat(day) - timedelta(days=14)).isoformat()
+        rows = self._request(
+            "GET",
+            self.table,
+            params={
+                "select": "kind,symbol,pick_date,model,prompt_version,input,output",
+                "and": f"(pick_date.lt.{day},pick_date.gte.{since})",
+                "output": "not.is.null",
+                "order": "pick_date.asc,created_at.asc",
+            },
+        )
+        reviews = {r["symbol"]: r for r in rows if r["kind"] == "pick"}
+        comparison = next((r for r in reversed(rows) if r["kind"] == "compare"), None)
+        return reviews, comparison
+
     def news_flags(self) -> set[str]:
         """The tickers with a news flag set, which pauses new trades (BR-021)."""
         rows = self._request(
@@ -120,8 +144,53 @@ class Store:
         self._request("POST", self.table, json=row)
 
 
-def run(store, llm, data, research, pause: float = PAUSE_SECONDS) -> int:
-    """Review what is not yet reviewed; returns the number of failures."""
+def _slack_text(value: str) -> str:
+    """Text from the model, which has read text from the web, must not mention or link."""
+    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def brief(day: str, reviews: list[dict], comparison: dict | None, earlier: dict) -> str:
+    """The day's AI view in a few lines. ``reviews`` are successful ones, in list order."""
+    timing: dict[str, list[str]] = {"enter_today": [], "wait": []}
+    changed = []
+    for row in reviews:
+        symbol, opinion = row["symbol"], row["output"]
+        if opinion.get("entry"):
+            timing[opinion["entry"]["timing"]].append(symbol)
+        last = earlier.get(symbol)
+        if last and last["output"].get("verdict") != opinion["verdict"]:
+            was = str(last["output"].get("verdict")).title()
+            changed.append(f"{symbol} {was} → {opinion['verdict'].title()}")
+    lines = [
+        f"*AI view of the daily picks, {day}*",
+        f"Enter Today: {', '.join(timing['enter_today']) or 'none'}",
+        f"Wait: {', '.join(timing['wait']) or 'none'}",
+    ]
+    if changed:
+        lines.append(f"Changed: {'; '.join(changed)}")
+    if comparison and comparison["output"]:
+        output = comparison["output"]
+        for label in ("strongest", "weakest"):
+            if output.get(label):
+                lines.append(f"{label.title()}: {', '.join(output[label][:3])}")
+        lines.append(_slack_text(output["summary"]))
+    lines.append("Advisory only: it changes no pick or rule.")
+    return "\n".join(lines)
+
+
+def run(
+    store,
+    llm,
+    data,
+    research,
+    pause: float = PAUSE_SECONDS,
+    send: Callable[[str], None] | None = None,
+) -> int:
+    """Review what is not yet reviewed; returns the number of failures.
+
+    For the daily list, unchanged reviews are copied from an earlier day, and ``send`` is given
+    the day's brief when the model was asked something new.
+    """
     picks, week = store.top_picks()
     if not picks:
         print("[INFO] no pick with a contract to review")
@@ -140,19 +209,30 @@ def run(store, llm, data, research, pause: float = PAUSE_SECONDS) -> int:
     rows = []
     weights = store.regime_weights()
     flagged = store.news_flags()
-    for row in ai_review.review_each(todo, this_run, llm, data, research, pause, weights, flagged):
+    earlier, last_comparison = store.earlier(week) if store.daily else ({}, None)
+    for row in ai_review.review_each(
+        todo, this_run, llm, data, research, pause, weights, flagged, earlier
+    ):
         store.add(row)
         rows.append(row)
-        print(f"[INFO] {row['symbol']}: {row['verdict'] or row['error']}")
+        reused = " (reused)" if (row["output"] or {}).get("carried_from") else ""
+        print(f"[INFO] {row['symbol']}: {row['verdict'] or row['error']}{reused}")
     # Compared again when a review is new, or when the week has no comparison yet.
     stale = any(r["output"] for r in rows) or not any(r["kind"] == "compare" for r in saved)
+    order = [p["symbol"] for p in picks]
+    everything = [*done.values(), *rows]
+    everything.sort(key=lambda r: order.index(r["symbol"]))
+    comparison = None
     if stale and not ai_review.out_of_quota(rows):
-        order = [p["symbol"] for p in picks]
-        everything = [*done.values(), *rows]
-        everything.sort(key=lambda r: order.index(r["symbol"]))
-        comparison = ai_review.compare(everything, this_run, llm)
+        comparison = ai_review.carried_comparison(
+            last_comparison, everything, this_run, llm
+        ) or ai_review.compare(everything, this_run, llm)
         if comparison:
             store.add(comparison)
+    asked = any(r["output"] and not r["output"].get("carried_from") for r in rows)
+    if send and asked:
+        reviewed = [r for r in everything if r["output"]]
+        send(brief(week, reviewed, comparison, earlier))
     return sum(1 for r in rows if r["error"])
 
 
@@ -164,8 +244,10 @@ def main() -> None:
     if not SUPABASE_URL or not SUPABASE_KEY:
         sys.exit("SUPABASE_URL and SUPABASE_KEY are required")
     llm = GeminiLLM(key, os.getenv("AI_MODEL") or DEFAULT_MODEL)
+    daily = "--daily" in sys.argv[1:]
     with httpx.Client(timeout=30) as client:
-        failed = run(Store(client, "--daily" in sys.argv[1:]), llm, *ai_data.providers())
+        send = (lambda text: daily_job.notify(client, text)) if daily else None
+        failed = run(Store(client, daily), llm, *ai_data.providers(), send=send)
     if failed:
         sys.exit(f"{failed} AI review(s) failed; the picks are unaffected")
 

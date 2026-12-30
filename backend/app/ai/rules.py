@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 
 from app.domain import downtrend as dt
 
-PROMPT_VERSION = 3
+PROMPT_VERSION = 4
 WAIT = "Wait"
 # What the AI may recommend. No short strangle and nothing with a naked call (BR-111).
 STRATEGIES = (
@@ -77,6 +77,15 @@ matter most here, from: """
 when "allowed_strategies" is empty."""
 )
 
+# Daily picks only: whether today is a day to open the trade.
+DAILY_SYSTEM = PICK_SYSTEM + """
+This pick is from a list published every trading day. "today_signals" says how it changed since
+"compared_to": "price_change_pct" is in percent, "implied_volatility_change" is a fraction (0.02 is
+two points), "listed" says whether it is new on the list or a repeat, and "wait_reason", when
+present, is why the app advises waiting a day.
+Also give "entry" (object with "timing": "enter_today" or "wait", and "reason"): whether today is a
+good day to open this trade, judged on today's move, volatility, events and news."""
+
 COMPARE_SYSTEM = _RULES + """
 You are given your own reviews of several picks, with the main facts of each trade. Compare them.
 Keys: "summary" (string), "strongest" (list of symbols, best first), "weakest" (list of symbols,
@@ -98,7 +107,7 @@ def _object(properties: dict[str, Any]) -> dict[str, Any]:
     return {"type": "object", "properties": properties, "required": list(properties)}
 
 
-def pick_schema(allowed: list[str]) -> dict[str, Any]:
+def pick_schema(allowed: list[str], daily: bool = False) -> dict[str, Any]:
     properties: dict[str, Any] = {
         "verdict": {"type": "string", "enum": ["support", "caution", "avoid"]},
         "score": {"type": "integer", "minimum": 1, "maximum": 10},
@@ -119,6 +128,10 @@ def pick_schema(allowed: list[str]) -> dict[str, Any]:
                 "reason": _text(),
                 "change_my_view": _text(),
             }
+        )
+    if daily:
+        properties["entry"] = _object(
+            {"timing": {"type": "string", "enum": ["enter_today", "wait"]}, "reason": _text()}
         )
     return _object(properties)
 
@@ -194,6 +207,13 @@ class Suggestion(_Trimmed):
     change_my_view: str = ""
 
 
+class Entry(_Trimmed):
+    LIMITS: ClassVar[dict[str, int]] = {"reason": 600}
+
+    timing: Literal["enter_today", "wait"]
+    reason: str = ""
+
+
 class Comparison(_Trimmed):
     LIMITS: ClassVar[dict[str, int]] = {
         "summary": 3000,
@@ -250,6 +270,55 @@ def _suggestion(raw: Any, data: dict[str, Any]) -> dict[str, str] | None:
     return None if name is None else {**suggestion.model_dump(), "strategy": name}
 
 
+def _entry(raw: Any) -> dict[str, str] | None:
+    try:
+        return Entry.model_validate(raw).model_dump()
+    except ValidationError:
+        return None
+
+
+def entry_advice(
+    entry: dict[str, str] | None,
+    verdict: str,
+    rules: dict[str, Any] | None,
+    wait_reason: str | None,
+) -> dict[str, str] | None:
+    """Enter today or wait. Your rules, the app's Wait flag and an Avoid verdict all mean wait,
+    whatever the model said about timing."""
+    if rules and rules["paused"]:
+        return {"timing": "wait", "reason": " ".join(rules["paused_reasons"])}
+    if wait_reason:
+        return {"timing": "wait", "reason": wait_reason}
+    if verdict == "avoid" and (not entry or entry["timing"] != "wait"):
+        return {"timing": "wait", "reason": "The AI says to avoid this trade."}
+    return entry
+
+
+def changes(
+    before: dict[str, Any] | None, after: dict[str, Any] | None, since: str
+) -> dict[str, Any] | None:
+    """How the verdict, score and risks moved since an earlier review; None when they did not.
+    What an older review did not record is not compared."""
+    if not before or not after:
+        return None
+    was, now = before.get("score"), after.get("score")
+    tags_were, tags_now = before.get("risk_tags"), after.get("risk_tags")
+    if tags_were is None or tags_now is None:
+        tags_were, tags_now = [], []
+    new = [t for t in tags_now if t not in tags_were]
+    cleared = [t for t in tags_were if t not in tags_now]
+    score_moved = was is not None and now is not None and was != now
+    if before.get("verdict") == after.get("verdict") and not (score_moved or new or cleared):
+        return None
+    return {
+        "since": since,
+        "verdict_was": before.get("verdict"),
+        "score_was": was,
+        "new_risks": new,
+        "cleared_risks": cleared,
+    }
+
+
 def parse_opinion(raw: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
     """The checked opinion, with ``unverified_figures``: numbers it states that it was not given."""
     try:
@@ -260,7 +329,17 @@ def parse_opinion(raw: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
     result = opinion.model_dump()
     result["news_ids"] = [i for i in opinion.news_ids if i in known]  # no invented headlines
     result["suggestion"] = _suggestion(raw.get("suggestion"), data)
+    signals = data.get("today_signals")
+    if signals is not None:
+        result["entry"] = _entry(raw.get("entry"))
     result["unverified_figures"] = unverified_figures(result, sent(data))
+    if signals is not None:  # after the check: a reason set by code is not a claim of the model's
+        result["entry"] = entry_advice(
+            result["entry"],
+            result["verdict"],
+            data.get("your_rules"),
+            signals.get("wait_reason"),
+        )
     # Set by code from the app's own formulas, never by the model.
     result["your_rules"] = data.get("your_rules")
     return result

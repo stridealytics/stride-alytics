@@ -128,6 +128,14 @@ describe("AnalyzePage", () => {
     expect(screen.queryByText(/since this analysis/)).not.toBeInTheDocument();
   });
 
+  it("shows the market state and its score as two items", async () => {
+    vi.mocked(analysisApi.get).mockResolvedValue(analysis);
+    open("/analyze/ACME");
+    const score = await screen.findByText("Score", { selector: "dt" });
+    expect(score.nextElementSibling).toHaveTextContent("31");
+    expect(screen.getByText("State", { selector: "dt" }).nextElementSibling).toHaveTextContent(/^DEFENSIVE$/);
+  });
+
   it("shows only the search without a ticker", () => {
     open("/analyze");
     expect(screen.getByRole("heading", { name: "Analyze a ticker" })).toBeInTheDocument();
