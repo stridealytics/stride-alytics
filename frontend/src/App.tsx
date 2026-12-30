@@ -24,6 +24,7 @@ const NotFoundPage = page(() => import("./pages/NotFoundPage"), "NotFoundPage");
 const OptionChainPage = page(() => import("./pages/OptionChainPage"), "OptionChainPage");
 const PaperResultsPage = page(() => import("./pages/PaperResultsPage"), "PaperResultsPage");
 const PicksPage = page(() => import("./pages/PicksPage"), "PicksPage");
+const DailyPicksPage = page(() => import("./pages/DailyPicksPage"), "DailyPicksPage");
 const PortfolioPage = page(() => import("./pages/PortfolioPage"), "PortfolioPage");
 const RecommendationHistoryPage = page(
   () => import("./pages/RecommendationHistoryPage"),
@@ -103,6 +104,7 @@ export default function App() {
               <Route path="screener" element={<ScreenerPage />} />
               <Route path="greeks" element={<GreeksPage />} />
               <Route path="regime" element={<RegimePage />} />
+              <Route path="daily-picks" element={<DailyPicksPage />} />
               <Route path="picks" element={<PicksPage />} />
               <Route path="paper-results" element={<PaperResultsPage />} />
               <Route path="recommendation-history" element={<RecommendationHistoryPage />} />

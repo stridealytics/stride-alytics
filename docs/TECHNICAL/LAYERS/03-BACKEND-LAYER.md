@@ -26,7 +26,7 @@ The **Backend Layer** provides the core REST API for StrideAlytics, handling bus
 
 Where this differs from the text below, this section is right.
 
-Layout: `api/` (endpoints, schemas, middleware), `services/`, `domain/` (pure rules), `repositories/`, `models/`, plus `ai/`, the self-contained advisory AI module ([AI documentation](../../AI/README.md)). Diagram: [backend layers](../02-SYSTEM-DIAGRAMS.md). Endpoints: [System overview §4](../01-SYSTEM-OVERVIEW.md).
+Layout: `api/` (endpoints, schemas, middleware), `services/`, `domain/` (pure rules), `repositories/`, `models/` (`domain/daily.py` scores the daily picks, served by `endpoints/daily_picks.py`), plus `ai/`, the self-contained advisory AI module ([AI documentation](../../AI/README.md)). Diagram: [backend layers](../02-SYSTEM-DIAGRAMS.md). Endpoints: [System overview §4](../01-SYSTEM-OVERVIEW.md).
 
 ## 1. Technology Stack
 

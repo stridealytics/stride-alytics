@@ -101,12 +101,13 @@ This document defines the application-level requirements for the StrideAlytics p
 - **FR-1020**: Below the metric cards, the Home screen displays exactly four core sections in a 2×2 grid layout:
   - Exit Alerts & Recommendations
   - Top Weekly Picks
+  - Top Daily Picks (a fifth card, when daily picks exist)
   - Active Holdings & Trade Alerts
   - Strategy Design Matrix
 - **FR-1030**: Each core section card shows summary-level data and includes a "View Full Screen" or "View All" link that navigates to the corresponding dedicated page.
 - **FR-1040**: The sidebar navigation is organized into three groups:
   - **HOME**: A single "Home" link that returns to the 4-section dashboard.
-  - **PRIMARY SECTIONS**: Direct links to the four dedicated section pages (Exit Alerts, Weekly Picks, Active Holdings, Strategy Matrix).
+  - **PRIMARY SECTIONS**: Direct links to the four dedicated section pages (Exit Alerts, Daily Picks, Weekly Picks, Active Holdings, Strategy Matrix).
   - **TOOLS & ANALYTICS**: A collapsible accordion section containing all other features (Watchlist, Option Chain, Active Trades, Position Sizing, Scenario Simulations, Heat Dashboard, Signal Log, Settings).
 - **FR-1050**: The collapsible "Tools & Analytics" section is open by default, so every page is one click away; the user can collapse it.
 
@@ -127,6 +128,7 @@ This document defines the application-level requirements for the StrideAlytics p
 - **FR-1220**: **Top Weekly Picks Detail Page** — Expands the full ranked list of weekly picks with deep analysis per pick: EV score breakdown, strategy details, Greeks, DNT status, entry preview, and comparison tools. (Enhancement of existing Weekly Picks page.)
 - **FR-1230**: **Active Holdings & Trade Alerts Page** — Enriched view of all active positions with per-position trade alert status (Normal, Watch, Warning, Critical), suggested action buttons (Hold, Roll, Close, Hedge), Greeks monitoring, margin health indicators, and alert severity color-coding. (New page built on top of existing Active Trades data model.)
 - **FR-1240**: **Strategy Design Matrix Page** — Full interactive matrix with all strategies × regime states, layer/band filters, detailed cell tooltips, and strategy configuration entry points.
+- **FR-1250**: **Daily Picks Page** — Lists the day's picks (BR-140 to BR-143), separate from Weekly Picks, with New or Day N, today's move, Daily Score, Wait reason, Also In Weekly and Open Trade marks, filters and sorting, the names dropped since the previous list, a warning when the list is not today's, and an on-demand current option price. It has its own AI Review, history, paper results and Home card.
 
 ## 2.12 Trade Flow and Implementation Phases
 

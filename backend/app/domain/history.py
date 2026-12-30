@@ -1,4 +1,4 @@
-"""Rows of the recommendation history (BR-121): weekly picks merged with their paper trades.
+"""Rows of the recommendation history (BR-121): weekly or daily picks with their paper trades.
 
 Pure functions over plain dicts; ``GET /api/v1/paper/history`` feeds them from the database.
 """
@@ -13,6 +13,7 @@ from app.domain import paper
 
 NEAR_BREAKEVEN = 0.03  # a share price within 3% of breakeven is a warning
 _CLOSED_STATUS = {"target": "target_hit", "stop": "stopped_out", "time": "time_exit"}
+_OPEN_STATUS = ("in_profit", "behind", "at_risk")
 
 
 def _pick_contract(pick: Mapping[str, Any]) -> tuple[dict[str, Any] | None, float | None]:
@@ -80,6 +81,7 @@ def _row(
     trades: Sequence[Mapping[str, Any]],
     prices: _Prices,
     today: date,
+    period_days: int = 7,
 ) -> dict[str, Any]:
     source: Mapping[str, Any] = trade or pick or {}
     symbol, week_of = source["symbol"], source["week_of"]
@@ -124,7 +126,7 @@ def _row(
             settled = paper.expiry_cash(trade["legs"], close)
             expiry_pnl = paper.net_pnl(open_cash, settled, legs, fee)
     elif contract and expiry:
-        week_end = (date.fromisoformat(week_of) + timedelta(days=6)).isoformat()
+        week_end = (date.fromisoformat(week_of) + timedelta(days=period_days - 1)).isoformat()
         for other in trades:
             if (
                 other["symbol"] == symbol
@@ -135,7 +137,8 @@ def _row(
                 status, earlier = "already_tracked", other["opened_on"]
                 break
         else:
-            current = (today - timedelta(days=today.weekday())).isoformat()
+            start_of_period = timedelta(days=today.weekday() if period_days == 7 else 0)
+            current = (today - start_of_period).isoformat()
             status = (
                 "waiting" if week_of >= current and expiry >= today.isoformat() else "not_tracked"
             )
@@ -215,3 +218,92 @@ def build(
     rows.sort(key=lambda item: (item[1]["symbol"], item[1]["variant"]))
     rows.sort(key=lambda item: (item[1]["week_of"], item[1]["published"], item[0]), reverse=True)
     return [row for _, row in rows[:limit]]
+
+
+def _episodes(picks: Sequence[Mapping[str, Any]]) -> list[list[Mapping[str, Any]]]:
+    """Daily picks of one stock and strategy on consecutive published days, grouped."""
+    days = sorted({p["week_of"] for p in picks})
+    position = {day: i for i, day in enumerate(days)}
+    by_key: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
+    for pick in picks:
+        by_key.setdefault((pick["symbol"], str(pick.get("strategy"))), []).append(pick)
+    episodes: list[list[Mapping[str, Any]]] = []
+    for rows in by_key.values():
+        rows.sort(key=lambda p: p["week_of"])
+        current = [rows[0]]
+        for pick in rows[1:]:
+            if position[pick["week_of"]] == position[current[-1]["week_of"]] + 1:
+                current.append(pick)
+            else:
+                episodes.append(current)
+                current = [pick]
+        episodes.append(current)
+    return episodes
+
+
+def build_daily(
+    picks: Sequence[Mapping[str, Any]],
+    trades: Sequence[Mapping[str, Any]],
+    marks: Mapping[str, Mapping[str, Any]],
+    closes: Sequence[Mapping[str, Any]],
+    today: date,
+    since: date | None = None,
+) -> list[dict[str, Any]]:
+    """One row per daily recommendation, not one per day it was listed.
+
+    A recommendation is a stock and strategy listed on consecutive published days. A later paper
+    trade inside that run starts a new one, and a debit spread has a row per profit target.
+    ``since`` keeps the rows still listed or traded on or after that day.
+    """
+    prices = _Prices(closes)
+    rows: list[tuple[str, float, dict[str, Any]]] = []
+    used: set[str] = set()
+
+    def add(
+        pick: Mapping[str, Any] | None,
+        trade: Mapping[str, Any] | None,
+        first: str,
+        last: str,
+        listed: int,
+    ) -> None:
+        mark = marks.get(trade["id"]) if trade else None
+        row = _row(pick, trade, mark, trades, prices, today, period_days=1)
+        row["week_of"], row["days_listed"] = first, listed
+        latest = max(last, str(row["closed_on"] or ""), first)
+        if since is None or latest >= since.isoformat() or row["status"] in _OPEN_STATUS:
+            rows.append((first, (pick or {}).get("confidence") or 0, row))
+
+    for episode in _episodes(picks):
+        first, last = episode[0]["week_of"], episode[-1]["week_of"]
+        contract, _ = _pick_contract(episode[0])
+        strategy = contract["strategy"] if contract else None
+        matched = sorted(
+            (
+                t
+                for t in trades
+                if t["symbol"] == episode[0]["symbol"]
+                and first <= t["opened_on"] <= last
+                and (strategy is None or t["strategy"] == strategy)
+                and t["id"] not in used
+            ),
+            key=lambda t: t["opened_on"],
+        )
+        starts = sorted({t["opened_on"] for t in matched})
+        # The first trade belongs to the run's start; each later one opens a new row.
+        bounds = [first, *starts[1:]]
+        for i, start in enumerate(bounds):
+            end = bounds[i + 1] if i + 1 < len(bounds) else None
+            part = [p for p in episode if p["week_of"] >= start and (not end or p["week_of"] < end)]
+            own = [t for t in matched if starts and t["opened_on"] == starts[i]]
+            part_last = part[-1]["week_of"] if part else start
+            if not own:
+                add(part[0], None, start, part_last, len(part))
+            for trade in own:
+                used.add(trade["id"])
+                add(part[0], trade, start, part_last, len(part))
+    for trade in trades:
+        if trade["id"] not in used:
+            add(None, trade, trade["week_of"], trade["week_of"], 0)
+    rows.sort(key=lambda item: (item[2]["symbol"], item[2]["variant"]))
+    rows.sort(key=lambda item: (item[0], item[2]["published"], item[1]), reverse=True)
+    return [row for _, _, row in rows]

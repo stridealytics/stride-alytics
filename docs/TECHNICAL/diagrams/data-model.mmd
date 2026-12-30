@@ -11,3 +11,5 @@ erDiagram
     trades ||--o{ alert_acks : "raised for"
     paper_trades ||--o{ paper_marks : "priced by"
     weekly_picks ||--o{ ai_reviews : "reviewed in"
+    daily_paper_trades ||--o{ daily_paper_marks : "priced by"
+    daily_picks ||--o{ daily_ai_reviews : "reviewed in"

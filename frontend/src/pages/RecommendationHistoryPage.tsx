@@ -1,8 +1,9 @@
 import { useState } from "react";
 
 import { Badge, Button, Card, Input, PageHeader, Select, Table } from "../components/ui";
+import { ListSwitch } from "../components/picks/ListSwitch";
 import { usePaperHistory } from "../hooks/queries";
-import type { RecommendationRow } from "../types";
+import type { PickList, RecommendationRow } from "../types";
 import { STATUS, money, statusMeaning, statusTone, strategyName, toCsv, totals } from "../utils/paper";
 
 const TEXT_TONES = {
@@ -54,8 +55,14 @@ function Total({ label, value, tone }: { label: string; value: string; tone?: st
   );
 }
 
+const PAGE_SIZE = 50;
+
 export function RecommendationHistoryPage() {
-  const history = usePaperHistory();
+  const [pickList, setPickList] = useState<PickList>("weekly");
+  const daily = pickList === "daily";
+  const [days, setDays] = useState(30);
+  const [page, setPage] = useState(1);
+  const history = usePaperHistory(pickList, days);
   const [symbol, setSymbol] = useState("");
   const [strategy, setStrategy] = useState("");
   const [status, setStatus] = useState("");
@@ -70,13 +77,24 @@ export function RecommendationHistoryPage() {
       (!list || r.published === (list === "published")),
   );
   const sum = totals(rows);
+  // Only the daily list is paged: the weekly one is already capped by the server.
+  const pages = daily ? Math.max(1, Math.ceil(rows.length / PAGE_SIZE)) : 1;
+  const current = Math.min(page, pages);
+  const visible = daily ? rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE) : rows;
   const strategies = [...new Set(all.map(strategyName))].sort();
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Recommendation History"
-        subtitle="The last 200 recommendations, newest first. Profit and loss are from simulated trades, one contract each, after fees. No real money is involved."
+        subtitle={`${daily ? "One row per daily recommendation" : "The last 200 recommendations"}, newest first. Profit and loss are from simulated trades, one contract each, after fees. No real money is involved.`}
+      />
+      <ListSwitch
+        value={pickList}
+        onChange={(value) => {
+          setPickList(value);
+          setPage(1);
+        }}
       />
       <Card>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
@@ -91,6 +109,13 @@ export function RecommendationHistoryPage() {
         title="Recommendations"
         actions={
           <div className="flex flex-wrap items-end gap-2">
+            {daily && (
+              <Select label="Date Range" value={String(days)} onChange={(e) => setDays(Number(e.target.value))}>
+                <option value="30">Last 30 Days</option>
+                <option value="90">Last 90 Days</option>
+                <option value="365">Last Year</option>
+              </Select>
+            )}
             <Input label="Ticker" value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} className="w-24" />
             <Select label="Strategy" value={strategy} onChange={(e) => setStrategy(e.target.value)}>
               <option value="">All</option>
@@ -123,11 +148,16 @@ export function RecommendationHistoryPage() {
           loading={history.isLoading}
           error={history.isError && "Could not load the history. Try refreshing."}
           onRetry={() => void history.refetch()}
-          rows={rows}
+          rows={visible}
           rowKey={(r) => `${r.week_of}-${r.symbol}-${r.strategy}-${r.variant}`}
           empty="No recommendations to show."
           columns={[
-            { key: "week_of", header: "Week of" },
+            ...(daily
+              ? [
+                  { key: "week_of", header: "First Picked" },
+                  { key: "days_listed", header: "Days Listed", align: "right" as const },
+                ]
+              : [{ key: "week_of", header: "Week of" }]),
             {
               key: "symbol",
               header: "Ticker",
@@ -215,6 +245,19 @@ export function RecommendationHistoryPage() {
             { key: "expiry_pnl", header: "If held to expiry", render: (r) => <ExpiryResult row={r} /> },
           ]}
         />
+        {pages > 1 && (
+          <div className="flex items-center justify-end gap-2 pt-3 text-sm">
+            <Button variant="secondary" size="sm" disabled={current === 1} onClick={() => setPage(current - 1)}>
+              Previous
+            </Button>
+            <span>
+              Page {current} of {pages}
+            </span>
+            <Button variant="secondary" size="sm" disabled={current === pages} onClick={() => setPage(current + 1)}>
+              Next
+            </Button>
+          </div>
+        )}
         <p className="pt-3 text-xs text-gray-500">
           Hover over a status to see what it means. Percentages of profit and loss are of the amount at risk. Stock prices
           are from the last weekday run, not live. Totals count a debit spread once, at its 50% target.

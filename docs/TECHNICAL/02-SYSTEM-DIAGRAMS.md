@@ -63,6 +63,7 @@ flowchart LR
     home["Home dashboard"]
     subgraph find["Find ideas"]
         picks["Weekly Picks"]
+        today["Daily Picks"]
         analyze["Analyze Ticker"]
         screener["Screener"]
         matrix["Strategy Matrix and Guide"]
@@ -89,6 +90,10 @@ flowchart LR
     settings["Settings"]
 
     home --> picks
+    home --> today
+    today --> analyze
+    today -. "tracked apart" .-> paper
+    today -. "second opinion" .-> ai
     home --> exits
     home --> port
     picks --> analyze
@@ -148,6 +153,11 @@ flowchart TB
         r["review_picks (AI)"]
         x["prune_data"]
     end
+    subgraph dailypicks["After the alpha run"]
+        dg["generate_daily_picks"]
+        dr["review_picks --daily (AI)"]
+        dp["paper_track --daily"]
+    end
     alphaT[("daily_metrics, option_scores, bands, weekly_watchlist")]
     picks[("weekly_picks")]
     paperT[("paper_trades, paper_marks, stock_closes")]
@@ -162,6 +172,13 @@ flowchart TB
     picks --> p
     picks --> s --> snap
     c --> market
+    a --> dg
+    alphaT --> dg --> dailyT[("daily_picks, daily_dropped")]
+    dailyT --> dr --> dailyAi[("daily_ai_reviews")]
+    dailyT --> dp --> dailyPaper[("daily_paper_trades, daily_paper_marks")]
+    dailyT --> s
+    x -.-> dailyT
+    x -.-> dailyAi
     x -. "removes old rows" .-> alphaT
     x -.-> picks
     x -.-> market
@@ -249,7 +266,7 @@ sequenceDiagram
 
 ## 8. Paper tracking
 
-BR-121: `domain/paper.py` and `paper_track.py`.
+BR-121: `domain/paper.py` and `paper_track.py`. Daily picks use the same rules in their own tables (BR-144).
 
 Source: [paper-tracking.mmd](diagrams/paper-tracking.mmd)
 
@@ -312,6 +329,8 @@ erDiagram
     trades ||--o{ alert_acks : "raised for"
     paper_trades ||--o{ paper_marks : "priced by"
     weekly_picks ||--o{ ai_reviews : "reviewed in"
+    daily_paper_trades ||--o{ daily_paper_marks : "priced by"
+    daily_picks ||--o{ daily_ai_reviews : "reviewed in"
 ```
 
 ## 11. Build, deploy and operations
@@ -333,4 +352,26 @@ flowchart LR
     supa --> backup
     six["Every 6 hours"] --> health["health-check"]
     health --> render
+```
+
+## 12. Daily picks
+
+BR-140 to BR-145: `domain/daily.py` and `generate_daily_picks.py`, run by `daily-picks.yml`.
+
+Source: [daily-picks.mmd](diagrams/daily-picks.mmd)
+
+```mermaid
+flowchart TB
+    alpha["Alpha daily screen"] --> fresh{"Trading day and today's data?"}
+    fresh -- "no" --> stop["Publish nothing"]
+    fresh -- "yes" --> build["Contracts for every screened ticker"]
+    prev["Previous published day"] --> score
+    build --> score["Daily Score and Wait flags"]
+    score --> rank["Top 30, at most 3 per sector in the top 10"]
+    rank --> save[("daily_picks, daily_dropped")]
+    save --> slack["Slack: top 5 new picks"]
+    save --> ai["AI review of the top 10 (advisory)"]
+    save --> paper["Paper tracking"]
+    save --> page["Daily Picks page and Home card"]
+    paper --> report["History and Paper Results: Daily"]
 ```

@@ -883,7 +883,7 @@ class Repo:
     # ------------------------------------------------------------------ weekly picks
 
     @staticmethod
-    def _pick_dict(row: m.WeeklyPick) -> dict[str, Any]:
+    def _pick_fields(row: m.WeeklyPick | m.DailyPick) -> dict[str, Any]:
         rationale, note = pick_text(row.rationale, row.contract_note)
         return {
             "id": str(row.id),
@@ -903,14 +903,68 @@ class Repo:
             "spread": row.spread,
             "rationale": rationale,
             "confidence": _num(row.confidence),
-            "week_of": row.week_of.isoformat(),
             "generated_at": _iso(row.generated_at),
         }
 
+    @classmethod
+    def _pick_dict(cls, row: m.WeeklyPick) -> dict[str, Any]:
+        return {**cls._pick_fields(row), "week_of": row.week_of.isoformat()}
+
+    @classmethod
+    def _daily_pick_dict(cls, row: m.DailyPick) -> dict[str, Any]:
+        return {
+            **cls._pick_fields(row),
+            "pick_date": row.pick_date.isoformat(),
+            "price_change_pct": _num(row.price_change_pct),
+            "iv_change": _num(row.iv_change),
+            "compared_to": row.compared_to.isoformat() if row.compared_to else None,
+            "day_status": row.day_status,
+            "days_listed": row.days_listed,
+            "daily_score": row.daily_score,
+            "daily_rank": row.daily_rank,
+            "wait_reason": row.wait_reason,
+        }
+
+    async def list_daily_picks(
+        self, *, pick_date: date | None = None, limit: int = 30
+    ) -> tuple[list[dict[str, Any]], list[dict[str, str]], str | None]:
+        """``(picks, dropped, date)`` for ``pick_date`` (default: the latest), in list order."""
+        if pick_date is None:
+            pick_date = await self.s.scalar(select(func.max(m.DailyPick.pick_date)))
+        if pick_date is None:
+            return [], [], None
+        rows = (
+            await self.s.scalars(
+                select(m.DailyPick)
+                .where(m.DailyPick.pick_date == pick_date)
+                .order_by(m.DailyPick.daily_rank)
+                .limit(limit)
+            )
+        ).all()
+        dropped = (
+            await self.s.scalars(
+                select(m.DailyDropped)
+                .where(m.DailyDropped.pick_date == pick_date)
+                .order_by(m.DailyDropped.symbol)
+            )
+        ).all()
+        return (
+            [self._daily_pick_dict(r) for r in rows],
+            [{"symbol": d.symbol, "reason": d.reason} for d in dropped],
+            pick_date.isoformat(),
+        )
+
+    async def get_daily_pick(self, pick_id: UUID) -> dict[str, Any]:
+        row = await self.s.get(m.DailyPick, pick_id)
+        if row is None:
+            raise KeyError("pick not found")
+        return self._daily_pick_dict(row)
+
     # ---- paper tracking (BR-121)
 
-    async def list_paper_trades(self) -> list[dict[str, Any]]:
-        rows = (await self.s.scalars(select(m.PaperTrade))).all()
+    async def list_paper_trades(self, daily: bool = False) -> list[dict[str, Any]]:
+        model: Any = m.DailyPaperTrade if daily else m.PaperTrade
+        rows = (await self.s.scalars(select(model))).all()
         return [
             {
                 "strategy": r.strategy,
@@ -920,6 +974,9 @@ class Repo:
                 "closed_on": r.closed_on.isoformat() if r.closed_on else None,
                 "realized_pnl": _num(r.realized_pnl),
                 "max_loss": _num(r.max_loss),
+                "daily_score": getattr(r, "daily_score", None),
+                "day_status": getattr(r, "day_status", None),
+                "wait_reason": getattr(r, "wait_reason", None),
             }
             for r in rows
         ]
@@ -952,29 +1009,37 @@ class Repo:
             "as_of": fetched if fetched.tzinfo else fetched.replace(tzinfo=timezone.utc),
         }
 
-    async def history_inputs(self, limit: int) -> tuple[
+    async def history_inputs(self, limit: int | None, daily: bool = False) -> tuple[
         list[dict[str, Any]],
         list[dict[str, Any]],
         dict[str, dict[str, Any]],
         list[dict[str, Any]],
     ]:
-        """``(picks, trades, latest mark by trade id, share closes)`` for the history rows."""
+        """``(picks, trades, latest mark by trade id, share closes)`` for the history rows.
+
+        For the daily list each row's period is its ``pick_date``, returned as ``week_of``.
+        """
+        pick_model: Any = m.DailyPick if daily else m.WeeklyPick
+        trade_model: Any = m.DailyPaperTrade if daily else m.PaperTrade
+        mark_model: Any = m.DailyPaperMark if daily else m.PaperMark
+        period = "pick_date" if daily else "week_of"
         pick_rows = (
             await self.s.scalars(
-                select(m.WeeklyPick)
-                .order_by(m.WeeklyPick.week_of.desc(), m.WeeklyPick.confidence.desc())
+                select(pick_model)
+                .order_by(getattr(pick_model, period).desc(), pick_model.confidence.desc())
                 .limit(limit)
             )
         ).all()
         picks = []
         for row in pick_rows:
-            pick = self._pick_dict(row)
+            pick = self._pick_fields(row)
+            pick["week_of"] = getattr(row, period).isoformat()
             pick["strategy"] = (pick["rationale"] or "").split(";")[0]
             picks.append(pick)
         trades = [
             {
                 "id": str(r.id),
-                "week_of": r.week_of.isoformat(),
+                "week_of": getattr(r, period).isoformat(),
                 "symbol": r.symbol,
                 "strategy": r.strategy,
                 "variant": r.variant,
@@ -991,17 +1056,17 @@ class Repo:
                 "exit_reason": r.exit_reason,
                 "realized_pnl": _num(r.realized_pnl),
             }
-            for r in (await self.s.scalars(select(m.PaperTrade))).all()
+            for r in (await self.s.scalars(select(trade_model))).all()
         ]
         latest = (
-            select(m.PaperMark.trade_id, func.max(m.PaperMark.as_of).label("as_of"))
-            .group_by(m.PaperMark.trade_id)
+            select(mark_model.trade_id, func.max(mark_model.as_of).label("as_of"))
+            .group_by(mark_model.trade_id)
             .subquery()
         )
         mark_rows = await self.s.scalars(
-            select(m.PaperMark).join(
+            select(mark_model).join(
                 latest,
-                (m.PaperMark.trade_id == latest.c.trade_id) & (m.PaperMark.as_of == latest.c.as_of),
+                (mark_model.trade_id == latest.c.trade_id) & (mark_model.as_of == latest.c.as_of),
             )
         )
         marks = {str(r.trade_id): {"close_cash": _num(r.close_cash)} for r in mark_rows.all()}
@@ -1097,6 +1162,7 @@ class Repo:
         names: dict[str, str] = {}
         for symbol_col, name_col in (
             (m.WeeklyPick.symbol, m.WeeklyPick.company_name),
+            (m.DailyPick.symbol, m.DailyPick.company_name),
             (m.TickerInfo.ticker, m.TickerInfo.company_name),  # last, so it wins
         ):
             rows = await self.s.execute(select(symbol_col, name_col).where(name_col.is_not(None)))

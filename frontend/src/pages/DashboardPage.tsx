@@ -4,6 +4,7 @@ import { GateBanner } from "../components/gate";
 import { Badge, Card, PageHeader, SeverityBadge } from "../components/ui";
 import { CompanyName } from "../components/ui/CompanyName";
 import { useDashboardSummary } from "../hooks/queries";
+import type { BasePick } from "../types";
 import { fmtSignedUsd, fmtUsd, pickBadgeTone, pnlClass } from "../utils";
 import type { RegimeState, Severity } from "../types";
 import { Spinner } from "../components/ui/Spinner";
@@ -34,6 +35,58 @@ function MetricCard({ label, value, note, tone }: { label: string; value: string
       </p>
       <p className="mt-1 text-xs text-gray-500">{note}</p>
     </div>
+  );
+}
+
+function TopPicksCard<T extends BasePick>({ title, period, to, empty, picks, badge }: {
+  title: string;
+  period: string | null;
+  to: string;
+  empty: string;
+  picks: T[];
+  badge: (pick: T) => React.ReactNode;
+}) {
+  return (
+    <Card
+      title={
+        <>
+          {title}
+          {period && <span className="ml-2 text-sm font-normal text-gray-500">{period}</span>}
+        </>
+      }
+      actions={<FullScreenLink to={to} />}
+    >
+      {picks.length === 0 ? (
+        <p className="text-sm text-gray-500">{empty}</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          {picks.map((p) => (
+            <div key={p.id} className="flex items-center justify-between gap-1 min-w-0">
+              <span className="min-w-0 truncate">
+                {p.company_name ? (
+                  <strong>{p.symbol}</strong>
+                ) : (
+                  <Link to={`/analyze/${p.symbol}`} className="font-bold text-indigo-600 hover:underline">
+                    {p.symbol}
+                  </Link>
+                )}{" "}
+                {p.side.toUpperCase()}
+                {p.strike ? ` ${p.strike}` : ""}
+                {p.company_name && (
+                  <Link to={`/analyze/${p.symbol}`} className="block truncate text-xs text-indigo-600 hover:underline">
+                    {p.company_name}
+                  </Link>
+                )}
+              </span>
+              <span className="flex shrink-0 items-center gap-1">
+                {p.blocked_reason && <Badge tone="yellow">Watch only</Badge>}
+                {badge(p)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -76,51 +129,28 @@ export function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Card
-              title={
+            <TopPicksCard
+              title="Top Weekly Picks"
+              period={d.picks.week_of ? `Week of ${d.picks.week_of}` : null}
+              to="/picks"
+              empty="No picks yet. They are generated weekly."
+              picks={d.picks.top}
+              badge={(p) => <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>}
+            />
+
+            <TopPicksCard
+              title="Top Daily Picks"
+              period={d.daily_picks?.pick_date ?? null}
+              to="/daily-picks"
+              empty="No daily picks yet. They are generated each trading day."
+              picks={d.daily_picks?.top ?? []}
+              badge={(p) => (
                 <>
-                  Top Weekly Picks
-                  {d.picks.week_of && (
-                    <span className="ml-2 text-sm font-normal text-gray-500">Week of {d.picks.week_of}</span>
-                  )}
+                  {p.day_status === "new" && <Badge tone="green">New</Badge>}
+                  <Badge tone={pickBadgeTone(p.confidence)}>{p.daily_score}</Badge>
                 </>
-              }
-              actions={<FullScreenLink to="/picks" />}
-            >
-              {d.picks.top.length === 0 ? (
-                <p className="text-sm text-gray-500">No picks yet. They are generated weekly.</p>
-              ) : (
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                  {d.picks.top.map((p) => (
-                    <div key={p.id} className="flex items-center justify-between gap-1 min-w-0">
-                      <span className="min-w-0 truncate">
-                        {p.company_name ? (
-                          <strong>{p.symbol}</strong>
-                        ) : (
-                          <Link to={`/analyze/${p.symbol}`} className="font-bold text-indigo-600 hover:underline">
-                            {p.symbol}
-                          </Link>
-                        )}{" "}
-                        {p.side.toUpperCase()}
-                        {p.strike ? ` ${p.strike}` : ""}
-                        {p.company_name && (
-                          <Link
-                            to={`/analyze/${p.symbol}`}
-                            className="block truncate text-xs text-indigo-600 hover:underline"
-                          >
-                            {p.company_name}
-                          </Link>
-                        )}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-1">
-                        {p.blocked_reason && <Badge tone="yellow">Watch only</Badge>}
-                        <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>
-                      </span>
-                    </div>
-                  ))}
-                </div>
               )}
-            </Card>
+            />
 
             <Card title="Exit Alerts & Recommendations" actions={<FullScreenLink to="/exit-alerts" />}>
               <div className="flex flex-wrap gap-2 mb-3">

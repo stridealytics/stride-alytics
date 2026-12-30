@@ -3,19 +3,28 @@ import type { ReactNode } from "react";
 import { RecommendedTrades } from "../components/analysis/RecommendedTrades";
 import { TickerHeader } from "../components/analysis/TickerHeader";
 import { Spinner } from "../components/ui/Spinner";
-import { useLiveQuote, usePicks, useTickerAnalysis } from "../hooks/queries";
+import { useListPicks, useLiveQuote, useTickerAnalysis } from "../hooks/queries";
+import type { PickList } from "../types";
 import { SLUGS } from "../utils/ideaStrategies";
 
-/** The ticker a strategy page is about, from the weekly pick or the link; "" when neither says. */
-function useStrategyTicker(pickId: string | null, symbol: string | null) {
-  const picks = usePicks();
+/** The ticker a strategy page is about, from the pick or the link; "" when neither says. */
+function useStrategyTicker(pickId: string | null, symbol: string | null, list: PickList) {
+  const picks = useListPicks(list);
   const ticker = (picks.data?.data.find((p) => p.id === pickId)?.symbol ?? symbol ?? "").toUpperCase();
   return { picks, ticker };
 }
 
 /** The ticker header of the Analyze page; nothing without a ticker or its data. */
-export function StrategyTickerHeader({ pickId, symbol }: { pickId: string | null; symbol: string | null }) {
-  const { ticker } = useStrategyTicker(pickId, symbol);
+export function StrategyTickerHeader({
+  pickId,
+  symbol,
+  list = "weekly",
+}: {
+  pickId: string | null;
+  symbol: string | null;
+  list?: PickList;
+}) {
+  const { ticker } = useStrategyTicker(pickId, symbol, list);
   const analysis = useTickerAnalysis(ticker);
   const quote = useLiveQuote(ticker);
   // A partial answer (no quote or regime) has nothing to head the page with.
@@ -37,13 +46,15 @@ export function StrategyLiveTrade({
   pickId,
   symbol,
   sample,
+  list = "weekly",
 }: {
   slug: string;
   pickId: string | null;
   symbol: string | null;
   sample: (reason: string) => ReactNode;
+  list?: PickList;
 }) {
-  const { picks, ticker } = useStrategyTicker(pickId, symbol);
+  const { picks, ticker } = useStrategyTicker(pickId, symbol, list);
   const name = Object.keys(SLUGS).find((n) => SLUGS[n] === slug);
   const analysis = useTickerAnalysis(name ? ticker : "");
 

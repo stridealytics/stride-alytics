@@ -5,6 +5,7 @@ import {
   BookOpen,
   Briefcase,
   Calculator,
+  CalendarDays,
   ChevronDown,
   Compass,
   Eye,
@@ -38,6 +39,7 @@ const HOME: NavItem = { to: "/", label: "Home", icon: Home, end: true };
 
 const PRIMARY: NavItem[] = [
   { to: "/exit-alerts", label: "Exit Alerts", icon: AlertTriangle },
+  { to: "/daily-picks", label: "Daily Picks", icon: CalendarDays },
   { to: "/picks", label: "Weekly Picks", icon: Sparkles },
   { to: "/analyze", label: "Analyze Ticker", icon: Search },
   { to: "/portfolio", label: "Portfolio", icon: Briefcase },

@@ -1,13 +1,13 @@
-"""AI opinion on the top weekly picks. Advisory: it changes no pick, rank, score or trade."""
+"""AI opinion on the top weekly or daily picks (``?list=daily``). Advisory: it changes no pick, rank, score or trade."""
 
 from __future__ import annotations
 
 import asyncio
 import uuid
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
 from app.ai import data as ai_data
 from app.ai import repository as ai_repo
@@ -40,17 +40,29 @@ def get_research() -> tuple[Any, Any]:
     return ai_data.providers()
 
 
-async def _top_picks(ctx: Ctx) -> tuple[list[dict[str, Any]], str | None]:
-    """The first ten picks that have a contract, in the order the Weekly Picks page shows them.
-    A pick without one has no trade to judge."""
-    picks, week = await ctx.repo.list_picks(limit=50)
-    return [p for p in rank_picks(picks) if trade.has_contract(p)][: ai.TOP_N], week
+def is_daily(pick_list: Literal["weekly", "daily"] = Query("weekly", alias="list")) -> bool:
+    return pick_list == "daily"
+
+
+async def _top_picks(ctx: Ctx, daily: bool) -> tuple[list[dict[str, Any]], str | None]:
+    """The first ten picks that have a contract, in the order their page shows them, with the
+    week or day they belong to. A pick without one has no trade to judge."""
+    if daily:
+        picks, _, period = await ctx.repo.list_daily_picks()
+    else:
+        picks, period = await ctx.repo.list_picks(limit=50)
+        picks = rank_picks(picks)
+    return [p for p in picks if trade.has_contract(p)][: ai.TOP_N], period
 
 
 @router.get("/top-picks")
-async def latest(ctx: Ctx = Depends(get_ctx), llm: LLM | None = Depends(get_llm)) -> dict[str, Any]:
-    picks, week = await _top_picks(ctx)
-    rows = await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(week)) if week else []
+async def latest(
+    ctx: Ctx = Depends(get_ctx),
+    llm: LLM | None = Depends(get_llm),
+    daily: bool = Depends(is_daily),
+) -> dict[str, Any]:
+    picks, week = await _top_picks(ctx, daily)
+    rows = await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(week), daily) if week else []
     best = ai_repo.best_per_symbol(rows)
     flagged = await ai_repo.flagged_symbols(ctx.repo.s, ctx.user_id)
     reviews: list[dict[str, Any]] = []
@@ -136,21 +148,23 @@ async def start(
     ctx: Ctx = Depends(get_ctx),
     llm: LLM | None = Depends(get_llm),
     research: tuple[Any, Any] = Depends(get_research),
+    daily: bool = Depends(is_daily),
 ) -> dict[str, Any]:
     if llm is None:
         raise HTTPException(503, "The AI layer is off: GEMINI_API_KEY is not set.")
-    picks, week = await _top_picks(ctx)
+    picks, week = await _top_picks(ctx, daily)
     if not picks:
-        raise HTTPException(409, "No weekly pick has a contract to review.")
+        name = "daily" if daily else "weekly"
+        raise HTTPException(409, f"No {name} pick has a contract to review.")
     good = _current_reviews(
-        picks, await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(str(week)))
+        picks, await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(str(week)), daily)
     )
     # With some picks missing, review only those. Otherwise review everything afresh.
     todo = [p for p in picks if p["symbol"] not in good]
     kept = list(good.values())
     if not todo:
         todo, kept = picks, []
-    return await _launch(ctx, background, picks, week, todo, kept, llm, research)
+    return await _launch(ctx, background, picks, week, todo, kept, llm, research, daily)
 
 
 @router.post("/top-picks/{symbol}", status_code=202)
@@ -160,19 +174,21 @@ async def start_one(
     ctx: Ctx = Depends(get_ctx),
     llm: LLM | None = Depends(get_llm),
     research: tuple[Any, Any] = Depends(get_research),
+    daily: bool = Depends(is_daily),
 ) -> dict[str, Any]:
     """Review one of the top ten, for example after it failed, and compare the trades again."""
     if llm is None:
         raise HTTPException(503, "The AI layer is off: GEMINI_API_KEY is not set.")
-    picks, week = await _top_picks(ctx)
+    picks, week = await _top_picks(ctx, daily)
     pick = next((p for p in picks if p["symbol"] == symbol.upper()), None)
     if pick is None:
         raise HTTPException(404, "That ticker is not one of the top ten picks with a contract.")
     others = [p for p in picks if p["symbol"] != pick["symbol"]]
     good = _current_reviews(
-        others, await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(str(week)))
+        others, await ai_repo.week_reviews(ctx.repo.s, date.fromisoformat(str(week)), daily)
     )
-    return await _launch(ctx, background, picks, week, [pick], list(good.values()), llm, research)
+    kept = list(good.values())
+    return await _launch(ctx, background, picks, week, [pick], kept, llm, research, daily)
 
 
 async def _launch(
@@ -184,6 +200,7 @@ async def _launch(
     kept: list[dict[str, Any]],
     llm: LLM,
     research: tuple[Any, Any],
+    daily: bool,
 ) -> dict[str, Any]:
     weights = await ai_repo.regime_weights(ctx.repo.s, ctx.user_id)
     flagged = await ai_repo.flagged_symbols(ctx.repo.s, ctx.user_id)
@@ -198,13 +215,13 @@ async def _launch(
     _progress.update(done=0, total=len(todo))
     run = {"run_id": str(uuid.uuid4()), "source": "manual", "week_of": week}
     order = [p["symbol"] for p in picks]
-    background.add_task(_run, todo, kept, order, run, llm, research, weights, flagged)
+    background.add_task(_run, todo, kept, order, run, llm, research, weights, flagged, daily)
     return {"success": True, "data": {"total": len(todo)}}
 
 
-async def _save(row: dict[str, Any]) -> None:
+async def _save(row: dict[str, Any], daily: bool) -> None:
     async with get_session() as session:
-        await ai_repo.add_review(session, row)
+        await ai_repo.add_review(session, row, daily)
 
 
 async def _run(
@@ -216,6 +233,7 @@ async def _run(
     research: tuple[Any, Any],
     weights: dict[str, float] | None,
     flagged: set[str],
+    daily: bool,
 ) -> None:
     rows: list[dict[str, Any]] = []
     try:
@@ -229,7 +247,7 @@ async def _run(
             flagged=flagged,
         )
         while row := await asyncio.to_thread(next, reviews, None):
-            await _save(row)
+            await _save(row, daily)
             rows.append(row)
             _progress["done"] = len(rows)
         # A new comparison only when something new succeeded and the limit allows one.
@@ -237,7 +255,7 @@ async def _run(
             everything = sorted(kept + rows, key=lambda r: order.index(r["symbol"]))
             comparison = await asyncio.to_thread(ai_review.compare, everything, run, llm)
             if comparison:
-                await _save(comparison)
+                await _save(comparison, daily)
     except Exception as exc:  # noqa: BLE001 - a background task has no caller to tell
         log.warning("ai.run_failed", error=type(exc).__name__)
     finally:

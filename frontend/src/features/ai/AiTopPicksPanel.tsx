@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { extractErrorMessage } from "../../api/errors";
 import { Badge, Button, Card } from "../../components/ui";
+import type { PickList } from "../../types";
 import { useAiReviewTopPicks, useAiTopPicks } from "./hooks";
 import { aiChoice } from "./choice";
 import { Why } from "./Recommendations";
@@ -14,10 +15,10 @@ import { LABELS, TONES } from "./tones";
 const VERDICTS = Object.keys(TONES) as AiVerdict[];
 
 /** The AI's opinion on the top ten picks with a contract. It changes none, and starts collapsed. */
-export function AiTopPicksPanel() {
+export function AiTopPicksPanel({ list = "weekly" }: { list?: PickList }) {
   const [open, setOpen] = useState(false);
-  const query = useAiTopPicks();
-  const review = useAiReviewTopPicks();
+  const query = useAiTopPicks(list);
+  const review = useAiReviewTopPicks(list);
   const data = query.data;
   if (!data) return null;
 

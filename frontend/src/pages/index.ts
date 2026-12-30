@@ -4,6 +4,7 @@ export { GreeksPage } from "./GreeksPage";
 export { RegimePage } from "./RegimePage";
 export { PaperResultsPage } from "./PaperResultsPage";
 export { PicksPage } from "./PicksPage";
+export { DailyPicksPage } from "./DailyPicksPage";
 export { RecommendationHistoryPage } from "./RecommendationHistoryPage";
 export { PortfolioPage } from "./PortfolioPage";
 export { LoginPage } from "./LoginPage";

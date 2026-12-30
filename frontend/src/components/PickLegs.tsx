@@ -1,10 +1,10 @@
 import { useOptionChain } from "../hooks/queries";
-import type { WeeklyPick } from "../types";
+import type { BasePick } from "../types";
 import { buildPickTrade, fmtUsd, hasRealPrices, savedPriceNote } from "../utils";
 import { Spinner } from "./ui/Spinner";
 
 /** One strategy's legs and totals around a weekly pick's short strike, at current prices. */
-export function PickLegs({ slug, pick }: { slug: string; pick: WeeklyPick }) {
+export function PickLegs({ slug, pick }: { slug: string; pick: BasePick }) {
   const chain = useOptionChain(pick.symbol, pick.expiry ?? undefined);
   // Synthetic chains are placeholder data and must never be shown as trade values.
   const trade = hasRealPrices(chain.data) ? buildPickTrade(slug, pick, chain.data) : null;

@@ -37,6 +37,7 @@ Last updated: 2026-11-14, after **Phase 4 (analytics)**.
 | **FR-1000–1050** Home hub, metric cards, grouped sidebar | **Built** | Home = 3 metric cards + 2x2 grid; sidebar HOME / PRIMARY / collapsible TOOLS & ANALYTICS (open by default, red badge for unacknowledged critical alerts) |
 | **FR-1100–1160** Strategy Design Matrix | **Built** (grid, filters, gate overlay); strategy detail page **Planned** | Six strategies x three regimes with availability, layers, bands and gate status; each cell links to the Screener, not a dedicated strategy page (FR-1140 / BR-093) |
 | **FR-1200–1240** Dedicated section pages on real data | **Built** | Exit Alerts, Weekly Picks, Portfolio (Active Holdings and Active Trades are its tabs) and Strategy Matrix. Weekly Picks stay empty until the scheduler has written `weekly_picks` rows; short put and call spread picks carry a contract, target and stop (migrations 019 and 021) when one passes the limits in [ALPHA_BUSINESS_LOGIC](ALPHA_BUSINESS_LOGIC.md) |
+| **FR-1250** Daily Picks | **Built**, not yet run on real data | Page, history, paper results, Home card and AI review; needs migrations 026 to 028 and the `daily-picks` workflow (BR-140 to BR-145) |
 
 ## AI review (advisory)
 

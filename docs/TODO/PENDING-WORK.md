@@ -94,6 +94,11 @@ Delete an item when it is done and validated (see [README](README.md)). Last upd
 - Optional: a free 10-minute UptimeRobot ping to `/health` keeps Render awake in market hours (otherwise the first request waits 30 to 60 s; the frontend retries reads once).
 - Done when: both workflows are green on GitHub and the app works after a Render sleep.
 
+### 29. Switch on Daily Picks
+- Apply migrations 026, 027 and 028 before merging to `develop`.
+- Run **Generate Daily Picks** once from Settings; check the weekly picks and paper trades are unchanged.
+- Done when: the `daily-picks` job is green after an alpha run and the page lists that day's picks.
+
 ### 28. Switch on and check the AI review
 - Done 2026-12-29: `025_ai_reviews.sql` applied to Supabase.
 - Done 2026-12-29: run locally with a Gemini key.

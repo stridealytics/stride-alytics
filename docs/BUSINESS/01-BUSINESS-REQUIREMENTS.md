@@ -63,6 +63,7 @@ The user interface follows a **hub-and-spoke architecture**: the Home screen ser
 
 - **Exit Alerts & Recommendations** — Real-time alerts for positions approaching assignment risk, profit targets, or regime-triggered exits. Includes severity filtering, action buttons (Roll, Close, Hedge), and history.
 - **Top Weekly Picks** — Regime-aware weekly trade recommendations ranked by Expected Value (EV). Shows strategy, strike, credit, PoP, and DNT status.
+- **Top Daily Picks** — A fifth card, shown when daily picks exist: the best trades to enter today, from the same screen (BR-140 to BR-145).
 - **Active Holdings & Trade Alerts** — Enriched active positions view with per-position alert status (Normal, Watch, Warning, Critical), suggested actions, Greeks monitoring, and margin health.
 - **Strategy Design Matrix** — Interactive grid of option strategies × regime states (Defensive, Normal, Growth) showing availability, layer compatibility, band fit, and gate status for each cell.
 

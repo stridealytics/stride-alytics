@@ -24,9 +24,9 @@ The **Database Layer** provides persistent data storage, user authentication, an
 
 Where this differs from the text below, this section is right.
 
-- **Application tables:** `ai_reviews`, `alert_acks`, `weekly_picks`, `iv_history`, `signal_log`, `audit_events`, `market_regime`, `options`, `paper_trades`, `paper_marks`, `stock_closes`, `portfolios`, `scenarios`, `option_snapshots`, `ticker_universe`, `trades`, `users`, `user_settings`, `watchlists`, `watchlist_items`, `symbol_flags`.
+- **Application tables:** `ai_reviews`, `daily_ai_reviews`, `daily_picks`, `daily_dropped`, `daily_paper_trades`, `daily_paper_marks`, `alert_acks`, `weekly_picks`, `iv_history`, `signal_log`, `audit_events`, `market_regime`, `options`, `paper_trades`, `paper_marks`, `stock_closes`, `portfolios`, `scenarios`, `option_snapshots`, `ticker_universe`, `trades`, `users`, `user_settings`, `watchlists`, `watchlist_items`, `symbol_flags`.
 - **Alpha tables** (`alpha/app/supabase_schema.sql`): `daily_metrics`, `option_scores`, `bands`, `weekly_watchlist`, `alpha_trades`, `alpha_audit_log`, `ticker_universe`, `alpha_state`.
-- The latest migration is `025_ai_reviews`. There is no `trade_log` table. Relations: [data model](../02-SYSTEM-DIAGRAMS.md).
+- The latest migration is `028_daily_ai_reviews`. There is no `trade_log` table. Relations: [data model](../02-SYSTEM-DIAGRAMS.md).
 
 ## 1. Technology Stack
 
@@ -571,3 +571,7 @@ The Weekly Picks page reads the existing `weekly_picks` table (written by the sc
 ## 24. Migration tracking
 
 Applied files are recorded in `public.schema_migrations` (`filename`, `applied_at`; RLS on, no policy). `database/scripts/apply_migrations.*` and `.github/workflows/database-migrate.yml` apply only unrecorded files. The hosted project was migrated through the Supabase MCP, so Supabase's own `supabase_migrations` history holds grouped entries; `schema_migrations` is the record that matches the repo files.
+
+## 25. Daily picks (migrations 026–028)
+
+`026` adds `daily_picks` (unique `pick_date`, `symbol`) and `daily_dropped`; `027` `daily_paper_trades` and `daily_paper_marks`; `028` `daily_ai_reviews`. They mirror the weekly tables so that neither list can overwrite or block the other, and authenticated users may only read them. `prune_data.py` removes daily picks, dropped names and daily AI reviews after the picks retention period; paper trades are kept, as for weekly.

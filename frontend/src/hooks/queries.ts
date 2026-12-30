@@ -13,6 +13,7 @@ import {
   marketApi,
   paperApi,
   picksApi,
+  dailyPicksApi,
   portfolioApi,
   regimeApi,
   screenerApi,
@@ -58,6 +59,7 @@ import type {
   UserSettings,
   Watchlist,
 } from "../types";
+import type { PickList } from "../types";
 
 /** Log and show a failure for actions whose page has no inline error message. */
 const withApiErrorToast = (context: string, fallback: string) => (err: unknown) => {
@@ -409,14 +411,27 @@ export const useAckAlerts = () => {
 export const useAlertHistory = (limit = 10) =>
   useQuery({ queryKey: ["alerts", "acks", limit], queryFn: () => alertsApi.acks({ limit }) });
 
-export const usePicks = (weekOf?: string) =>
-  useQuery({ queryKey: ["picks", weekOf ?? "latest"], queryFn: () => picksApi.list(weekOf) });
+export const usePicks = (weekOf?: string, enabled = true) =>
+  useQuery({ queryKey: ["picks", weekOf ?? "latest"], queryFn: () => picksApi.list(weekOf), enabled });
 
-export const usePaperReport = () =>
-  useQuery({ queryKey: ["paper", "report"], queryFn: () => paperApi.report() });
+export const useDailyPicks = (enabled = true) =>
+  useQuery({ queryKey: ["daily-picks"], queryFn: () => dailyPicksApi.list(), enabled });
 
-export const usePaperHistory = () =>
-  useQuery({ queryKey: ["paper", "history"], queryFn: () => paperApi.history() });
+/** The latest picks of one list, for pages that serve both. */
+export const useListPicks = (list: PickList) => {
+  const weekly = usePicks(undefined, list === "weekly");
+  const daily = useDailyPicks(list === "daily");
+  return list === "daily" ? daily : weekly;
+};
+
+export const usePaperReport = (list: PickList = "weekly") =>
+  useQuery({ queryKey: ["paper", "report", list], queryFn: () => paperApi.report(list) });
+
+export const usePaperHistory = (list: PickList = "weekly", days = 30) =>
+  useQuery({
+    queryKey: ["paper", "history", list, list === "daily" ? days : 0],
+    queryFn: () => paperApi.history(list, days),
+  });
 
 export const useDashboardSummary = () =>
   useQuery<DashboardSummary>({
@@ -499,5 +514,5 @@ export const useCalibration = () =>
 
 export const useTriggerPipeline = () =>
   useMutation({
-    mutationFn: (job: "alpha-daily" | "weekly-picks") => pipelineApi.trigger(job),
+    mutationFn: (job: "alpha-daily" | "weekly-picks" | "daily-picks") => pipelineApi.trigger(job),
   });

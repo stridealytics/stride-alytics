@@ -228,3 +228,37 @@ def summarize(trades: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
             }
         )
     return results
+
+
+_SCORE_BANDS = ((70, "70 and above"), (50, "50 to 69"), (0, "Under 50"))
+
+
+def breakdown(trades: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Closed results of the published daily trades by score, New or Repeat, and Wait, to test
+    the daily rules (BR-140, BR-141). Both debit versions are counted once, as version A."""
+    rows = [t for t in trades if t["published"] and t["variant"] != "B"]
+    groups: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
+    for trade in rows:
+        score = trade.get("daily_score")
+        if score is not None:
+            band = next(name for floor, name in _SCORE_BANDS if score >= floor)
+            groups.setdefault(("Daily Score", band), []).append(trade)
+        if trade.get("day_status"):
+            label = "New" if trade["day_status"] == "new" else "Repeat"
+            groups.setdefault(("New Or Repeat", label), []).append(trade)
+            flag = "Wait" if trade.get("wait_reason") else "No Flag"
+            groups.setdefault(("Wait Flag", flag), []).append(trade)
+    results = []
+    for (group, label), members in sorted(groups.items()):
+        pnls = [float(t["realized_pnl"]) for t in members if t["status"] == "closed"]
+        results.append(
+            {
+                "group": group,
+                "label": label,
+                "closed": len(pnls),
+                "open": len(members) - len(pnls),
+                "win_rate": round(sum(p > 0 for p in pnls) / len(pnls) * 100, 1) if pnls else None,
+                "profit_per_trade": _average(pnls),
+            }
+        )
+    return results

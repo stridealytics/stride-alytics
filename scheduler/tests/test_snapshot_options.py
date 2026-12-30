@@ -28,6 +28,9 @@ class Store:
             {"symbol": "BBB", "expiry": None, "week_of": "2026-12-28"},
         ]
 
+    def daily_picks(self, since):
+        return []
+
     def save(self, rows):
         self.saved += rows
 

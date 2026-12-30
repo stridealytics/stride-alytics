@@ -6,6 +6,7 @@ Deletes only data that is no longer useful:
   * ``options``            contracts whose expiry has passed
   * alpha daily tables     rows older than ALPHA_RETENTION_DAYS (default 180)
   * ``weekly_picks``       picks older than PICKS_RETENTION_DAYS (default 365)
+  * ``daily_picks``        and ``daily_dropped``, older than PICKS_RETENTION_DAYS
   * ``screener_history``   rows older than HISTORY_RETENTION_DAYS (default 180)
 Never touches trades, portfolios, audit_events, signal_log, ticker_universe, alpha_state or the paper
 tracking tables.
@@ -51,10 +52,13 @@ def plan(today: date, now: datetime) -> list[tuple[str, str, str]]:
     rules = [("options", "expiry", f"lt.{today.isoformat()}")]
     rules += [(t, "date", f"lt.{alpha_cut}") for t in ALPHA_TABLES]
     rules.append(("weekly_picks", "week_of", f"lt.{(today - timedelta(days=PICKS_DAYS)).isoformat()}"))
+    for table in ("daily_picks", "daily_dropped"):
+        rules.append((table, "pick_date", f"lt.{(today - timedelta(days=PICKS_DAYS)).isoformat()}"))
     rules.append(
         ("screener_history", "created_at", f"lt.{(now - timedelta(days=HISTORY_DAYS)).isoformat()}")
     )
     rules.append(("ai_reviews", "created_at", f"lt.{(now - timedelta(days=PICKS_DAYS)).isoformat()}"))
+    rules.append(("daily_ai_reviews", "created_at", f"lt.{(now - timedelta(days=PICKS_DAYS)).isoformat()}"))
     rules.append(("stock_closes", "as_of", f"lt.{(today - timedelta(days=PICKS_DAYS)).isoformat()}"))
     return rules
 

@@ -74,6 +74,8 @@ psql "$DATABASE_URL" -f database/migrations/005_extended_features.sql
 | `options`          | public | SELECT public        | Screener cache (read-only)       |
 | `user_settings`    | self   | all self             | Per-user preferences             |
 | `weekly_picks`     | public | SELECT public        | Sunday picks (service writes)    |
+| `daily_picks`, `daily_dropped` | public | SELECT authenticated | Daily picks (service writes) |
+| `daily_paper_trades`, `daily_paper_marks`, `daily_ai_reviews` | public | SELECT authenticated | Daily results and AI opinions |
 | `screener_history` | self   | all self             | Saved screener presets           |
 | `health_check`     | public | none                 | Migration smoke row              |
 
