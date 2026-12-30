@@ -1,12 +1,16 @@
+import { useState } from "react";
+
+import { ListSwitch } from "../components/picks/ListSwitch";
 import { Badge, Card, PageHeader, Table } from "../components/ui";
 import { usePaperReport } from "../hooks/queries";
-import type { PaperResult } from "../types";
+import type { PaperBreakdown, PaperResult, PickList } from "../types";
 import { STRATEGY_NAMES, VARIANT_NAMES, money } from "../utils/paper";
 
 const percent = (value: number | null) => (value === null ? "—" : `${value}%`);
 
 export function PaperResultsPage() {
-  const report = usePaperReport();
+  const [list, setList] = useState<PickList>("weekly");
+  const report = usePaperReport(list);
   const minimum = report.data?.minimum_trades ?? 30;
 
   return (
@@ -15,6 +19,7 @@ export function PaperResultsPage() {
         title="Paper Results"
         subtitle="Simulated trades of the screener's contracts, one contract each, filled at the bid and ask with fees. No real money is involved."
       />
+      <ListSwitch value={list} onChange={setList} />
       <Card title="Results by strategy">
         <Table<PaperResult>
           loading={report.isLoading}
@@ -58,6 +63,26 @@ export function PaperResultsPage() {
           ]}
         />
       </Card>
+      {list === "daily" && (report.data?.breakdown?.length ?? 0) > 0 && (
+        <Card title="Daily Rules Check">
+          <p className="pb-3 text-xs text-gray-500">
+            Published daily trades only. Under {minimum} closed trades is too early to judge.
+          </p>
+          <Table<PaperBreakdown>
+            rows={report.data?.breakdown ?? []}
+            rowKey={(r) => `${r.group}-${r.label}`}
+            empty="No daily trades yet."
+            columns={[
+              { key: "group", header: "Measure" },
+              { key: "label", header: "Group" },
+              { key: "closed", header: "Closed", align: "right" },
+              { key: "open", header: "Open", align: "right" },
+              { key: "win_rate", header: "Win Rate", align: "right", render: (r) => percent(r.win_rate) },
+              { key: "profit_per_trade", header: "Per Trade", align: "right", render: (r) => money(r.profit_per_trade) },
+            ]}
+          />
+        </Card>
+      )}
     </div>
   );
 }

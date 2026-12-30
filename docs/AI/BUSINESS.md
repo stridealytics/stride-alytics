@@ -28,13 +28,13 @@ marked `support`. If they do not, the review adds reading time and no value.
 
 | BR | Rule | How it is enforced |
 |---|------|--------------------|
-| 130 | Advisory only. It never changes a score, rank, pick, trade, gate result or setting. | It writes only to `ai_reviews`; a test compares every other table before and after a review |
+| 130 | Advisory only. It never changes a score, rank, pick, trade, gate result or setting. | It writes only to `ai_reviews` and `daily_ai_reviews`; a test compares every other table before and after a review |
 | 131 | One-way flow. Formula, rule, screener and paper-tracking code never imports AI code. | `backend/tests/ai/test_isolation.py` |
 | 132 | It never supplies data. The app fetches the facts and does the sums; the model only analyses them. | Input built by `ai/data.py` and `ai/trade.py`; numbers not in the input are flagged on screen |
 | 133 | It cannot act. No tools, no database access, text output only. | `ai/llm.py` sends no tools |
 | 134 | A change to the current implementation because of an AI result needs the user's confirmation first. | Working rule |
 | 135 | No account size, holdings, dollar amounts or user details are sent to a free-tier provider. | Input holds market data and the screener's picks only |
-| 136 | A failure of the AI leaves the rest of the app as it was. | Errors are stored per pick; the weekly step is `continue-on-error` |
+| 136 | A failure of the AI leaves the rest of the app as it was. | Errors are stored per pick; the weekly and daily steps are `continue-on-error` |
 | 137 | Only reviews made before the paper trade opens count towards AI accuracy. | Saved with `source = auto`; the comparison is not built yet |
 
 **Your Rules and AI View.** Each review shows the formula ranking ("Your Rules", set by code) beside the
@@ -52,10 +52,10 @@ These tests catch accidental coupling, not a deliberate edit of both code and te
 
 ## Functional requirements (FR-1300 to FR-1380)
 
-- **FR-1300**: Review separately each of the first 10 weekly picks that have a contract, using trade figures, quotes, market context, financials, technicals, valuation, events, filings and headlines fetched by the app. A changed contract is reviewed again.
+- **FR-1300**: Review separately each of the first 10 weekly picks, and of the first 10 daily picks, that have a contract, using trade figures, quotes, market context, financials, technicals, valuation, events, filings and headlines fetched by the app. A changed contract is reviewed again.
 - **FR-1310**: Each review gives a verdict (support, caution, avoid), a score from 1 to 10, risk tags, bull and bear case, risks and missing data.
 - **FR-1320**: Compare the reviewed trades: strongest, weakest and shared risks.
-- **FR-1330**: Run the review automatically each week and on demand (at most 30 ticker reviews a day).
+- **FR-1330**: Run the review automatically each week, and after each daily publish, and on demand (at most 30 manual ticker reviews a day across both lists).
 - **FR-1340**: Show AI output apart from the formula results: "AI Review: Top 10" at the top of Weekly Picks, collapsed until expanded, and each ticker's own "AI Review" at the foot of its pick card (above Check Gate) and on the Analyze page. Headlines sit inside the review. The pick order does not change. A failed ticker shows "Failed" with "Run AI Review".
 - **FR-1346**: Show the AI's summary under the verdict, always visible, in a box of the verdict's colour.
 - **FR-1345**: Show "Your Rules" and "AI View" together on the pick card, the Analyze page and the top 10

@@ -1,7 +1,7 @@
 flowchart LR
     subgraph core["Rule-based system (unchanged)"]
         market["Market data"] --> formulas["Formulas and rules"]
-        formulas --> picks[("weekly_picks")]
+        formulas --> picks[("weekly_picks, daily_picks")]
         formulas --> analysis["Analysis, gate, paper tracking"]
     end
 
@@ -9,12 +9,12 @@ flowchart LR
         facts["data: gather facts"]
         review["rules and service: prompts, checks"]
         client["llm: Gemini client"]
-        store[("ai_reviews")]
+        store[("ai_reviews, daily_ai_reviews")]
     end
 
     sources["Yahoo: prices, financials, headlines"]
     model["Gemini free tier"]
-    ui["AI Review on Weekly Picks and Analyze"]
+    ui["AI Review on Weekly Picks, Daily Picks and Analyze"]
 
     picks -- "read only" --> facts
     analysis -- "Your Rules, read only" --> facts

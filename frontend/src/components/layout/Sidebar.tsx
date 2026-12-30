@@ -5,6 +5,7 @@ import {
   BookOpen,
   Briefcase,
   Calculator,
+  CalendarDays,
   ChevronDown,
   Compass,
   Eye,
@@ -33,11 +34,11 @@ interface NavItem {
   end?: boolean;
 }
 
-// FR-1040: HOME, PRIMARY SECTIONS, and a collapsible TOOLS & ANALYTICS group.
-const HOME: NavItem = { to: "/", label: "Home", icon: Home, end: true };
-
+// FR-1040: PRIMARY SECTIONS (Home first) and a collapsible TOOLS & ANALYTICS group.
 const PRIMARY: NavItem[] = [
+  { to: "/", label: "Home", icon: Home, end: true },
   { to: "/exit-alerts", label: "Exit Alerts", icon: AlertTriangle },
+  { to: "/daily-picks", label: "Daily Picks", icon: CalendarDays },
   { to: "/picks", label: "Weekly Picks", icon: Sparkles },
   { to: "/analyze", label: "Analyze Ticker", icon: Search },
   { to: "/portfolio", label: "Portfolio", icon: Briefcase },
@@ -145,9 +146,6 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
 
         <nav aria-label="Main" className="flex-1 overflow-y-auto py-2 px-2 space-y-1">
-          <GroupLabel>Home</GroupLabel>
-          <NavItemLink item={HOME} onClick={onClose} />
-
           <GroupLabel>Primary sections</GroupLabel>
           {PRIMARY.map((item) => (
             <NavItemLink key={item.to} item={item} onClick={onClose} badge={item.to === "/exit-alerts" ? needsAck : undefined} />

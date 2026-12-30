@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { useOptionChain, usePicks } from "../../hooks/queries";
-import type { OptionChain, StrategySetup, TickerAnalysis, WeeklyPick } from "../../types";
+import { useOptionChain, usePicks, useDailyPicks } from "../../hooks/queries";
+import type { OptionChain, StrategySetup, TickerAnalysis, WeeklyPick, BasePick, DailyPick, PickList } from "../../types";
 import {
   buildIdeaTrade,
   fmtUsd,
@@ -39,6 +39,7 @@ export function RecommendedTrades({
   const setup = ideas[0]?.setup;
   const ranked = ideas.map((i) => i.strategy);
   const pick = usePicks().data?.data.find((p) => p.symbol === a.symbol);
+  const dailyPick = useDailyPicks().data?.data.find((p) => p.symbol === a.symbol);
   const picked = pick ? splitStrategies(pick.rationale).parts.map((p) => p.slug) : [];
   const inPick = (name: string) => picked.includes(SLUGS[name]);
   // Strategies already shown with the pick's contract are not repeated.
@@ -108,7 +109,8 @@ export function RecommendedTrades({
           New trades are paused. These examples are for review only.
         </p>
       )}
-      {pick && !only && <WeeklyPickSummary pick={pick} />}
+      {dailyPick && !only && <PickSummary pick={dailyPick} list="daily" />}
+      {pick && !only && <PickSummary pick={pick} list="weekly" />}
       {loading ? (
         <Spinner label="Loading live contracts…" />
       ) : message || !chain.data ? (
@@ -157,10 +159,10 @@ export function RecommendedTrades({
   );
 }
 
-const hasContract = (pick: WeeklyPick) => pick.side !== "stock" && pick.strike !== null && !!pick.expiry;
+const hasContract = (pick: BasePick) => pick.side !== "stock" && pick.strike !== null && !!pick.expiry;
 
-/** What this week's pick says for the ticker, with its own contract and dates. */
-function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
+/** What a weekly or daily pick says for the ticker, with its own contract and dates. */
+function PickSummary({ pick, list }: { pick: WeeklyPick | DailyPick; list: PickList }) {
   return (
     <div className="mb-3 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2">
       {pick.blocked_reason && (
@@ -169,7 +171,7 @@ function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
         </div>
       )}
       <p className="font-semibold">
-        Weekly pick:{" "}
+        {list === "daily" ? "Daily pick" : "Weekly pick"}:{" "}
         {splitStrategies(pick.rationale).parts.map((p) => p.name).join(" / ")}
       </p>
       <p className="text-xs text-slate-600">
@@ -180,7 +182,9 @@ function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
           : pick.spread
             ? "Spread chosen"
             : `No contract chosen. ${pick.contract_note ?? ""}`}
-        {` · Week of ${longDate(new Date(`${pick.week_of}T00:00:00`))}`}
+        {"week_of" in pick
+          ? ` · Week of ${longDate(new Date(`${pick.week_of}T00:00:00`))}`
+          : ` · For ${longDate(new Date(`${pick.pick_date}T00:00:00`))}`}
       </p>
       {pick.spread && (
         <div className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
@@ -194,7 +198,7 @@ function WeeklyPickSummary({ pick }: { pick: WeeklyPick }) {
               <div key={name} className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
                 <p className="mb-1">
                   <Link
-                    to={`/strategies/${slug}?pick=${encodeURIComponent(pick.id)}`}
+                    to={`/strategies/${slug}?pick=${encodeURIComponent(pick.id)}${list === "daily" ? "&list=daily" : ""}`}
                     className="font-semibold text-indigo-600 hover:underline"
                   >
                     {name}

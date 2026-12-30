@@ -3,29 +3,37 @@ import { SpreadSummary } from "../components/SpreadSummary";
 import { WatchOnlyNotice } from "../components/WatchOnlyNotice";
 import { Card } from "../components/ui";
 import { ErrorState } from "../components/ui/ErrorState";
-import { useOptionChain, usePicks } from "../hooks/queries";
-import type { WeeklyPick } from "../types";
+import { useListPicks, useOptionChain } from "../hooks/queries";
+import type { BasePick, PickList } from "../types";
 import { fmtUsd, hasRealPrices } from "../utils";
 import { Spinner } from "../components/ui/Spinner";
 
-/** The guide strategy with the values of one weekly pick. */
-export function PickTradeCard({ slug, pickId }: { slug: string; pickId: string }) {
-  const picks = usePicks();
+/** The guide strategy with the values of one weekly or daily pick. */
+export function PickTradeCard({
+  slug,
+  pickId,
+  list = "weekly",
+}: {
+  slug: string;
+  pickId: string;
+  list?: PickList;
+}) {
+  const picks = useListPicks(list);
   const pick = picks.data?.data.find((p) => p.id === pickId);
 
-  if (pick) return <PickTrade slug={slug} pick={pick} />;
+  if (pick) return <PickTrade slug={slug} pick={pick} list={list} />;
   if (picks.isLoading) return <Spinner label="Loading your pick…" />;
   if (picks.isError) return <ErrorState onRetry={() => void picks.refetch()}>Could not load the picks.</ErrorState>;
   return (
     <Card title="Your pick">
       <p className="text-sm text-gray-600">
-        This pick is no longer in the latest weekly list.
+        This pick is no longer in the latest {list} list.
       </p>
     </Card>
   );
 }
 
-function PickTrade({ slug, pick }: { slug: string; pick: WeeklyPick }) {
+function PickTrade({ slug, pick, list }: { slug: string; pick: BasePick; list: PickList }) {
   const hasContract = pick.side !== "stock" && pick.strike !== null && !!pick.expiry;
   const chain = useOptionChain(hasContract ? pick.symbol : "", pick.expiry ?? undefined);
   // Synthetic chains are placeholder data and must never be shown as trade values.
@@ -51,7 +59,7 @@ function PickTrade({ slug, pick }: { slug: string; pick: WeeklyPick }) {
       ) : (
         <div className="space-y-3 text-sm">
           <p className="text-gray-700">
-            Weekly pick: sell the {pick.strike} {pick.side}
+            {list === "daily" ? "Daily" : "Weekly"} pick: sell the {pick.strike} {pick.side}
             {pick.long_strike ? ` and buy the ${pick.long_strike} ${pick.side}` : ""} for a {fmtUsd(pick.entry_price)}{" "}
             {pick.long_strike ? "net credit" : "credit"} per share
             {pick.generated_at && `, quoted ${new Date(pick.generated_at).toLocaleDateString()}`}.

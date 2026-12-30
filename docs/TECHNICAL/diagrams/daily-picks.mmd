@@ -1,0 +1,13 @@
+flowchart TB
+    alpha["Alpha daily screen"] --> fresh{"Trading day and today's data?"}
+    fresh -- "no" --> stop["Publish nothing"]
+    fresh -- "yes" --> build["Contracts for every screened ticker"]
+    prev["Previous published day"] --> score
+    build --> score["Daily Score and Wait flags"]
+    score --> rank["Top 30, at most 3 per sector in the top 10"]
+    rank --> save[("daily_picks, daily_dropped")]
+    save --> slack["Slack: top 5 new picks"]
+    save --> ai["AI review of the top 10 (advisory)"]
+    save --> paper["Paper tracking"]
+    save --> page["Daily Picks page and Home card"]
+    paper --> report["History and Paper Results: Daily"]

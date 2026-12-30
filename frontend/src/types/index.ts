@@ -63,6 +63,8 @@ export type RecommendationStatus =
 
 /** One row of GET /paper/history (BR-121). Profit is in dollars for one contract. */
 export interface RecommendationRow {
+  /** Daily history only: how many days the recommendation was listed. */
+  days_listed?: number;
   week_of: string;
   symbol: string;
   company_name: string | null;

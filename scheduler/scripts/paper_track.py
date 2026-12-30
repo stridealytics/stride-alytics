@@ -7,6 +7,9 @@ Paper-track the screener's contracts (BR-121). Scheduled: Mon-Fri 17:30 UTC, whi
    (debit spreads get two, one per profit target). Contracts not in the weekly picks are tracked too,
    marked as not published. A contract whose quotes are missing is tried again on the next run.
 
+``--daily`` does the same for the daily list, in its own tables: entry is today's watchlist, right
+after it is published, and a stock and strategy is not re-entered for a few days after a close.
+
 Sell at the bid, buy at the ask. A missing quote is recorded and nothing is closed; prices are never
 estimated. Outside market hours and on holidays the run does nothing.
 """
@@ -31,6 +34,9 @@ NEW_YORK = ZoneInfo("America/New_York")
 OPEN_FROM, OPEN_UNTIL = time(9, 45), time(16, 0)
 MAX_LIST_AGE_DAYS = 5
 HISTORY_DAYS = 90  # keep pricing picks this long; the history page shows the last 200
+COOLDOWN_DAYS = 5  # weekdays after a close before the daily list may re-enter (BR-143)
+# The daily list has its own tables, so neither list can block or change the other's trades.
+DAILY_TABLES = {"paper_trades": "daily_paper_trades", "paper_marks": "daily_paper_marks"}
 
 
 class YahooQuotes:
@@ -90,8 +96,9 @@ class YahooQuotes:
 class Store:
     """The Supabase tables this job reads and writes (service-role key)."""
 
-    def __init__(self, client: httpx.Client):
+    def __init__(self, client: httpx.Client, tables: dict[str, str] | None = None):
         self.client = client
+        self.tables = tables or {}
 
     def _request(self, method: str, table: str, prefer: str | None = None, **kwargs):
         headers = {
@@ -101,7 +108,7 @@ class Store:
         if prefer:
             headers["Prefer"] = prefer
         resp = self.client.request(
-            method, f"{SUPABASE_URL}/rest/v1/{table}", headers=headers, **kwargs
+            method, f"{SUPABASE_URL}/rest/v1/{self.tables.get(table, table)}", headers=headers, **kwargs
         )
         resp.raise_for_status()
         return resp.json() if method == "GET" else None
@@ -274,15 +281,101 @@ def enter_new(store, quotes, today: date, fee: float = FEE_PER_CONTRACT) -> tupl
     return opened, missed
 
 
-def record_closes(store, quotes, today: date) -> int:
+def weekdays_between(start: date, end: date) -> int:
+    """Weekdays after ``start`` up to and including ``end`` (holidays are counted)."""
+    days = (start + timedelta(days=i) for i in range(1, (end - start).days + 1))
+    return sum(1 for day in days if day.weekday() < 5)
+
+
+def blocked(trade: dict, today: date) -> bool:
+    """True when this earlier daily trade stops a new one for its stock and strategy."""
+    if trade["status"] == "open" or str(trade["source_date"]) == today.isoformat():
+        return True
+    closed_on = trade.get("closed_on")
+    if not closed_on:
+        return False
+    return weekdays_between(date.fromisoformat(str(closed_on)[:10]), today) <= COOLDOWN_DAYS
+
+
+def enter_daily(store, quotes, today: date, fee: float = FEE_PER_CONTRACT) -> tuple[int, int]:
+    """Open a daily paper trade for each contract of today's list. Returns ``(opened, missed)``."""
+    day = today.isoformat()
+    watchlist = store.get("weekly_watchlist", select="*", date=f"like.{day}*", order="ticker")
+    picks = {
+        str(r["symbol"]).upper(): r
+        for r in store.get(
+            "daily_picks",
+            select="symbol,daily_score,day_status,wait_reason",
+            pick_date=f"eq.{day}",
+            order="symbol",
+        )
+    }
+    if not picks:
+        print("[INFO] no daily picks for today; nothing to enter")
+        return 0, 0
+    have = store.get(
+        "paper_trades",
+        select="source_date,symbol,strategy,variant,status,closed_on",
+        order="id",
+    )
+    entered = {(r["symbol"], r["strategy"], r["variant"]) for r in have if blocked(r, today)}
+    opened = missed = 0
+    for row in watchlist:
+        contract = paper.contract_from_watchlist(row)
+        if contract is None or contract["expiry"] <= day:
+            continue
+        symbol = str(row["ticker"]).upper()
+        strategy, legs = contract["strategy"], contract["legs"]
+        variants = paper.DEBIT_VARIANTS if strategy in paper.DEBIT_STRATEGIES else ("",)
+        wanted = [v for v in variants if (symbol, strategy, v) not in entered]
+        if not wanted:
+            continue
+        prices = quotes.quotes(symbol, contract["expiry"], legs)
+        open_cash = paper.fill(legs, prices, opening=True)
+        risk = None if open_cash is None else paper.max_loss(strategy, legs, open_cash)
+        if risk is None:
+            missed += 1
+            print(f"[INFO] {symbol} {strategy}: no usable quote, not entered")
+            continue
+        pick = picks.get(symbol, {})
+        for variant in wanted:
+            store.add_trade(
+                {
+                    "source_date": day,
+                    "pick_date": day,
+                    "underlying_price": row.get("price"),
+                    "fee": fee,
+                    "symbol": symbol,
+                    "strategy": strategy,
+                    "variant": variant,
+                    "published": symbol in picks,
+                    "expiry": contract["expiry"],
+                    "legs": legs,
+                    "opened_on": day,
+                    "open_cash": open_cash,
+                    "open_mid": paper.mid_fill(legs, prices, opening=True),
+                    "max_loss": risk,
+                    "daily_score": pick.get("daily_score"),
+                    "day_status": pick.get("day_status"),
+                    "wait_reason": pick.get("wait_reason"),
+                }
+            )
+            entered.add((symbol, strategy, variant))
+            opened += 1
+    return opened, missed
+
+
+def record_closes(
+    store, quotes, today: date, picks_table: str = "weekly_picks", period: str = "week_of"
+) -> int:
     """Save recent share closes for every recommended symbol, and the close on each passed expiry
     of a paper trade. Returns the number of rows saved."""
     trades = store.get("paper_trades", select="symbol,expiry", order="id")
     picks = store.get(
-        "weekly_picks",
+        picks_table,
         select="symbol",
-        week_of=f"gte.{(today - timedelta(days=HISTORY_DAYS)).isoformat()}",
         order="symbol",
+        **{period: f"gte.{(today - timedelta(days=HISTORY_DAYS)).isoformat()}"},
     )
     symbols = {str(r["symbol"]).upper() for r in [*trades, *picks]}
     expired: dict[str, set[date]] = {}
@@ -318,7 +411,7 @@ def market_open(now: datetime) -> bool:
     return local.weekday() < 5 and OPEN_FROM <= local.time() <= OPEN_UNTIL
 
 
-def run(store, quotes, now: datetime) -> int:
+def run(store, quotes, now: datetime, daily: bool = False) -> int:
     if not market_open(now):
         print("The market is closed; nothing to do.")
         return 0
@@ -327,8 +420,13 @@ def run(store, quotes, now: datetime) -> int:
         print("No trading today (holiday); nothing to do.")
         return 0
     closed, unpriced = check_open(store, quotes, today)
-    opened, missed = enter_new(store, quotes, today)
-    print(f"Saved {record_closes(store, quotes, today)} share prices.")
+    if daily:
+        opened, missed = enter_daily(store, quotes, today)
+        saved = record_closes(store, quotes, today, "daily_picks", "pick_date")
+    else:
+        opened, missed = enter_new(store, quotes, today)
+        saved = record_closes(store, quotes, today)
+    print(f"Saved {saved} share prices.")
     print(f"Closed {closed}, unpriced {unpriced}, opened {opened}, not entered {missed}.")
     return 0
 
@@ -337,8 +435,10 @@ def main() -> int:
     if not SUPABASE_URL or not SUPABASE_KEY:
         print("SUPABASE_URL and SUPABASE_KEY are required", file=sys.stderr)
         return 1
+    daily = "--daily" in sys.argv[1:]
     with httpx.Client(timeout=30) as client:
-        return run(Store(client), YahooQuotes(), datetime.now(timezone.utc))
+        store = Store(client, DAILY_TABLES if daily else None)
+        return run(store, YahooQuotes(), datetime.now(timezone.utc), daily)
 
 
 if __name__ == "__main__":

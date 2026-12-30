@@ -19,6 +19,7 @@ Where this differs from the text below, this section is right.
 | Workflow | When (UTC) | Runs |
 |---|---|---|
 | `alpha-daily-run` | Mon-Fri 15:30, started by Supabase pg_cron | `alpha/app/main.py` |
+| `daily-picks` | after `alpha-daily-run`, or by hand | `generate_daily_picks.py`, `review_picks.py --daily`, then `paper_track.py --daily` |
 | `paper-tracking` | Mon-Fri 17:30 | `paper_track.py` |
 | `option-snapshots` | Mon-Fri, hourly 15:15 to 20:15 | `snapshot_options.py` |
 | `market-close` | Mon-Fri 22:00 | `fetch_market_data.py`, `calculate_greeks.py`, `generate_regime.py`, `record_iv.py`, `generate_picks.py --notes-only` (refreshes why a pick has no contract) |
@@ -195,6 +196,10 @@ jobs:
 ### Paper Tracking
 
 Workflow: `.github/workflows/paper-tracking.yml`, Mon-Fri 17:30 UTC (BR-121). `paper_track.py` closes open paper trades that hit an exit, then opens one for each contract on last week's final watchlist. It also saves daily share closes for the Recommendation History page. It needs migration 023. Set the repository variable `PAPER_FEE_PER_CONTRACT` to the broker's fee (default 0.65).
+
+### Daily Picks
+
+Workflow: `.github/workflows/daily-picks.yml`, called by `alpha-daily-run.yml` with `needs:`, so it cannot fail the alpha run (BR-140 to BR-145). Publishing needs migration 026, paper tracking 027 and the AI review 028. `generate_daily_picks.py --dry-run` computes without writing. The AI step is `continue-on-error`; the paper job runs even when publishing fails, so exits are still checked. `SLACK_WEBHOOK` is optional.
 
 ### Health Check
 

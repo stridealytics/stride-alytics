@@ -30,7 +30,7 @@ describe("Home hub", () => {
     expect(screen.getByText(/5% utilised · \$5,000\.00 at risk/)).toBeInTheDocument();
   });
 
-  it("has exactly the four core sections, each linking to its full page", async () => {
+  it("has the core sections and both pick lists, each linking to its full page", async () => {
     renderWithRouter(<DashboardPage />);
     await screen.findByText("Portfolio Value");
     for (const title of [
@@ -43,10 +43,11 @@ describe("Home hub", () => {
     }
     const links = screen.getAllByRole("link", { name: /View full screen/ });
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/strategy-matrix",
       "/picks",
+      "/daily-picks",
       "/exit-alerts",
       "/portfolio",
-      "/strategy-matrix",
     ]);
   });
 
@@ -60,6 +61,7 @@ describe("Home hub", () => {
     expect(screen.getByText("MSFT")).toBeInTheDocument(); // a holding
     expect(screen.getByText(/Base \/ Growth split/)).toHaveTextContent("60 / 40");
     expect(screen.queryByText(/Growth layer is locked/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Equity \$/)).not.toBeInTheDocument(); // no repeated gate summary line
   });
 
   it("explains empty sections", async () => {

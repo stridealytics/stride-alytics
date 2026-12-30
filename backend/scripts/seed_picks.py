@@ -397,11 +397,47 @@ def _test_picks(week_of: date) -> list[dict]:
     ]
 
 
+def seed_daily(conn, day: date, clear: bool) -> None:
+    """The same test picks as today's daily list, with made-up daily values."""
+    if (
+        clear
+        or conn.execute(
+            text("SELECT count(*) FROM daily_picks WHERE pick_date = :d"), {"d": day.isoformat()}
+        ).scalar()
+    ):
+        conn.execute(text("DELETE FROM daily_picks WHERE pick_date = :d"), {"d": day.isoformat()})
+    previous = day - timedelta(days=3 if day.weekday() == 0 else 1)
+    columns = (
+        "id symbol company_name side strike expiry entry_price target_price stop_loss "
+        "underlying_price delta contract_note rationale confidence generated_at"
+    ).split()
+    picks = _test_picks(day)
+    for rank, pick in enumerate(picks, 1):
+        repeat = rank % 3 == 0
+        row = {name: pick.get(name) for name in columns}
+        row.update(
+            id=uuid.uuid4().hex,
+            pick_date=day.isoformat(),
+            compared_to=previous.isoformat(),
+            price_change_pct=(rank % 5 - 2) * 1.3,
+            day_status="repeat" if repeat else "new",
+            days_listed=3 if repeat else 1,
+            daily_score=max(20, 92 - rank * 3),
+            daily_rank=rank,
+            wait_reason="Sharp move against this trade (-6.4%)." if rank % 7 == 0 else None,
+        )
+        names = ", ".join(row)
+        values = ", ".join(f":{name}" for name in row)
+        conn.execute(text(f"INSERT INTO daily_picks ({names}) VALUES ({values})"), row)
+    print(f"  ✓ Seeded {len(picks)} daily picks for {day}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed test weekly picks into local SQLite")
     parser.add_argument("--db", default=str(DEFAULT_DB), help="Path to local SQLite database")
     parser.add_argument("--week", help="week_of date (YYYY-MM-DD, default: this Monday)")
     parser.add_argument("--clear", action="store_true", help="Delete all picks for this week first")
+    parser.add_argument("--daily", action="store_true", help="Seed today's daily picks instead")
     args = parser.parse_args()
 
     db_path = Path(args.db).expanduser()
@@ -414,6 +450,10 @@ def main() -> None:
     print(f"Seeding picks for week of {week_of} into {db_path}")
 
     engine = create_engine(f"sqlite:///{db_path}")
+    if args.daily:
+        with engine.begin() as conn:
+            seed_daily(conn, date.today(), args.clear)
+        return
     with engine.begin() as conn:
         if args.clear:
             deleted = conn.execute(

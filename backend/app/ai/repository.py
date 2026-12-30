@@ -1,4 +1,4 @@
-"""Reads and writes ``ai_reviews``. The other queries only read the regime weights and news flags."""
+"""Reads and writes ``ai_reviews`` and ``daily_ai_reviews``. The other queries only read the regime weights and news flags."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.model import AiReview
+from app.ai.model import AiReview, DailyAiReview
 from app.models import SymbolFlag, UserSettings
 
 
@@ -28,21 +28,22 @@ async def flagged_symbols(session: AsyncSession, user_id: UUID) -> set[str]:
     return set(rows.all())
 
 
-async def add_review(session: AsyncSession, row: dict[str, Any]) -> None:
+async def add_review(session: AsyncSession, row: dict[str, Any], daily: bool = False) -> None:
     values = dict(row)
     values["run_id"] = UUID(str(values["run_id"]))
     values["pick_id"] = UUID(values["pick_id"]) if values["pick_id"] else None
-    values["week_of"] = date.fromisoformat(str(values["week_of"]))
+    day = date.fromisoformat(str(values.pop("week_of")))
+    values["pick_date" if daily else "week_of"] = day
     values["created_at"] = datetime.fromisoformat(values["created_at"])
-    session.add(AiReview(**values))
+    session.add((DailyAiReview if daily else AiReview)(**values))
     await session.commit()
 
 
-async def week_reviews(session: AsyncSession, week_of: date) -> list[AiReview]:
-    """Every row for ``week_of``, oldest first."""
-    rows = await session.scalars(
-        select(AiReview).where(AiReview.week_of == week_of).order_by(AiReview.created_at)
-    )
+async def week_reviews(session: AsyncSession, period: date, daily: bool = False) -> list[Any]:
+    """Every row for the week (or the day, for the daily list), oldest first."""
+    model: Any = DailyAiReview if daily else AiReview
+    column = model.pick_date if daily else model.week_of
+    rows = await session.scalars(select(model).where(column == period).order_by(model.created_at))
     return list(rows.all())
 
 
@@ -58,11 +59,17 @@ def best_per_symbol(rows: list[AiReview]) -> dict[str, AiReview]:
 
 
 async def manual_reviews_today(session: AsyncSession) -> int:
-    """Ticker reviews asked for by hand today (comparisons are not counted)."""
+    """Ticker reviews asked for by hand today on both lists, which share one free quota
+    (comparisons are not counted)."""
     start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    count = await session.scalar(
-        select(func.count()).where(
-            AiReview.source == "manual", AiReview.kind == "pick", AiReview.created_at >= start
+    total = 0
+    for model in (AiReview, DailyAiReview):
+        total += (
+            await session.scalar(
+                select(func.count()).where(
+                    model.source == "manual", model.kind == "pick", model.created_at >= start
+                )
+            )
+            or 0
         )
-    )
-    return int(count or 0)
+    return int(total)

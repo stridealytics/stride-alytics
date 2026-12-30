@@ -478,6 +478,7 @@ export function StrategyDetailPage() {
   const s = STRATEGIES.find((x) => x.slug === slug);
   const [search] = useSearchParams();
   const pickId = search.get("pick");
+  const list = search.get("list") === "daily" ? "daily" : "weekly";
 
   if (!s) {
     return (
@@ -496,8 +497,8 @@ export function StrategyDetailPage() {
         <ArrowLeft className="w-4 h-4" /> Back to Strategy Guide
       </Link>
       <PageHeader title={s.name} subtitle={s.tagline} />
-      <StrategyTickerHeader pickId={pickId} symbol={search.get("symbol")} />
-      {pickId && <PickTradeCard key={`${s.slug}-${pickId}`} slug={s.slug} pickId={pickId} />}
+      <StrategyTickerHeader pickId={pickId} symbol={search.get("symbol")} list={list} />
+      {pickId && <PickTradeCard key={`${s.slug}-${pickId}`} slug={s.slug} pickId={pickId} list={list} />}
       <Card>
         <StrategyDetail
           s={s}
@@ -506,6 +507,7 @@ export function StrategyDetailPage() {
               key={s.slug}
               slug={s.slug}
               pickId={pickId}
+              list={list}
               symbol={search.get("symbol")}
               sample={(reason) => <SampleTrade s={s} reason={reason} />}
             />

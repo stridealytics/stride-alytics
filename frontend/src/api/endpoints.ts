@@ -20,6 +20,10 @@ import type {
   ExitAlertsData,
   Severity,
   WeeklyPick,
+  DailyPick,
+  DroppedPick,
+  PaperBreakdown,
+  PickList,
   BandUsage,
   GateCheckRequest,
   GateData,
@@ -189,14 +193,28 @@ export const picksApi = {
       .then((r) => r.data),
 };
 
-export const paperApi = {
-  report: () =>
+export const dailyPicksApi = {
+  list: () =>
     client
-      .get<{ success: boolean; data: PaperResult[]; minimum_trades: number }>("/paper/report")
+      .get<{ success: boolean; data: DailyPick[]; dropped: DroppedPick[]; pick_date: string | null }>(
+        "/daily-picks",
+      )
       .then((r) => r.data),
-  history: () =>
+};
+
+export const paperApi = {
+  report: (list: PickList = "weekly") =>
     client
-      .get<{ success: boolean; data: RecommendationRow[] }>("/paper/history")
+      .get<{ success: boolean; data: PaperResult[]; minimum_trades: number; breakdown?: PaperBreakdown[] }>(
+        "/paper/report",
+        { params: list === "daily" ? { list } : undefined },
+      )
+      .then((r) => r.data),
+  history: (list: PickList = "weekly", days = 30) =>
+    client
+      .get<{ success: boolean; data: RecommendationRow[] }>("/paper/history", {
+        params: list === "daily" ? { list, days } : undefined,
+      })
       .then((r) => r.data),
 };
 
@@ -249,7 +267,7 @@ export const logsApi = {
 // must not own domain types).
 
 export const pipelineApi = {
-  trigger: (job: "alpha-daily" | "weekly-picks") =>
+  trigger: (job: "alpha-daily" | "weekly-picks" | "daily-picks") =>
     client.post<{ success: boolean; data: { job: string; status: string } }>(`/pipeline/trigger/${job}`).then((r) => r.data),
 };
 

@@ -63,3 +63,9 @@ jobs:
             curl -sS -X POST -H 'Content-Type: application/json' \
               -d "{\"content\": \"${msg}\"}" "${DISCORD_WEBHOOK_URL}" || true
           fi
+
+  # A separate job, so publishing can never fail the screening above.
+  daily-picks:
+    needs: run-option-system
+    uses: ./.github/workflows/daily-picks.yml
+    secrets: inherit

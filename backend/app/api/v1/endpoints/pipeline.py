@@ -12,11 +12,12 @@ from app.config import settings
 
 router = APIRouter()
 
-JOB = Literal["alpha-daily", "weekly-picks"]
+JOB = Literal["alpha-daily", "weekly-picks", "daily-picks"]
 
 _WORKFLOW: dict[str, str] = {
     "alpha-daily": "alpha-daily-run.yml",
     "weekly-picks": "weekly.yml",
+    "daily-picks": "daily-picks.yml",
 }
 
 _REPO = "stridealytics/stride-alytics"

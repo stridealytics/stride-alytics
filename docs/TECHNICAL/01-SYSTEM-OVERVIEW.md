@@ -75,6 +75,7 @@ flowchart LR
     home["Home dashboard"]
     subgraph find["Find ideas"]
         picks["Weekly Picks"]
+        today["Daily Picks"]
         analyze["Analyze Ticker"]
         screener["Screener"]
         matrix["Strategy Matrix and Guide"]
@@ -124,6 +125,7 @@ flowchart LR
 |---|---|
 | Home | Portfolio value, P&L, alerts, top picks |
 | Weekly Picks | The screener's picks with contract, rank and news flag; advisory AI view of the top 10 |
+| Daily Picks | Each trading day's picks with Daily Score and Wait flags, kept apart from the weekly list |
 | Analyze Ticker | Technicals, valuation, volatility, catalysts, gate result and suggested trades |
 | Screener, Option Chain, Greeks | Filter option contracts, view chains, calculate Greeks |
 | Strategy Matrix, Strategy Guide | Strategies by market regime, and how each works |

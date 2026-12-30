@@ -11,7 +11,7 @@ Source: [ai-architecture.mmd](diagrams/ai-architecture.mmd).
 flowchart LR
     subgraph core["Rule-based system (unchanged)"]
         market["Market data"] --> formulas["Formulas and rules"]
-        formulas --> picks[("weekly_picks")]
+        formulas --> picks[("weekly_picks, daily_picks")]
         formulas --> analysis["Analysis, gate, paper tracking"]
     end
 
@@ -19,12 +19,12 @@ flowchart LR
         facts["data: gather facts"]
         review["rules and service: prompts, checks"]
         client["llm: Gemini client"]
-        store[("ai_reviews")]
+        store[("ai_reviews, daily_ai_reviews")]
     end
 
     sources["Yahoo: prices, financials, headlines"]
     model["Gemini free tier"]
-    ui["AI Review on Weekly Picks and Analyze"]
+    ui["AI Review on Weekly Picks, Daily Picks and Analyze"]
 
     picks -- "read only" --> facts
     analysis -- "Your Rules, read only" --> facts
@@ -103,7 +103,7 @@ exception to the group-by-layer convention; the layers stay as separate files in
 | `backend/app/ai/trade.py` | A pick's contract: its legs, per-share figures and whether it has changed (pure) |
 | `backend/app/ai/ranking.py` | "Your Rules": reads the Analyze ranking and gate, without account data |
 | `backend/app/ai/llm.py`, `config.py` | Model client and AI settings |
-| `backend/app/ai/model.py`, `repository.py` | The `ai_reviews` table |
+| `backend/app/ai/model.py`, `repository.py` | The `ai_reviews` and `daily_ai_reviews` tables |
 | `backend/tests/ai/` | Its tests |
 | `frontend/src/features/ai/` | Panel, API calls, hooks, types, test |
 
@@ -120,11 +120,15 @@ database access.
 ## Where the other parts of the repo stand
 
 - **Alpha:** no AI code and no changes. It decides the picks as before; the AI reads the published
-  `weekly_picks` afterwards.
+  `weekly_picks` (or `daily_picks`) afterwards.
 - **Database:** one additive migration, `025_ai_reviews.sql` with `025_ai_reviews_down.sql`. No existing table
   changes. Signed-in users can read the table; only the backend and the scheduler write it.
 
 ## Data
+
+The daily list is reviewed the same way (`?list=daily`, `review_picks.py --daily`) into
+`daily_ai_reviews` (migration 028), which has `pick_date` in place of the week. Both lists share the daily
+limit on manual reviews. The diagrams show the weekly run; the daily one differs only in these names.
 
 One table, `ai_reviews` (migration 025): one row per pick review and one per comparison, never updated.
 It holds the run, source (`auto` or `manual`), week, symbol, model, prompt version, the facts, the

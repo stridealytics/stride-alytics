@@ -1,6 +1,6 @@
 /** Links a weekly pick's strategy tag to the Strategy Guide and prices that strategy's legs. */
 
-import type { ChainSide, OptionChain, WeeklyPick } from "../types";
+import type { ChainSide, OptionChain, BasePick } from "../types";
 
 /** Strategy tag names (alpha's weekly_watchlist) that have a Strategy Guide page. */
 const SLUGS: Record<string, string> = {
@@ -67,7 +67,7 @@ const WIDTH = 5;
 const DEFAULT_DELTA = 0.14;
 
 /** Mid of bid and ask, else the last trade (quotes are often empty outside market hours). */
-function priceOf(side: ChainSide | null | undefined): number | null {
+export function priceOf(side: ChainSide | null | undefined): number | null {
   if (!side) return null;
   if (side.bid > 0 && side.ask >= side.bid) return (side.bid + side.ask) / 2;
   return side.last > 0 ? side.last : null;
@@ -98,7 +98,7 @@ function condorPut(chain: OptionChain, call: number, delta: number) {
 }
 
 /** The pick's own bought option when it has one, else a wing about WIDTH out. */
-function pickWing(chain: OptionChain, pick: WeeklyPick, strike: number) {
+function pickWing(chain: OptionChain, pick: BasePick, strike: number) {
   const type = pick.side as TradeLeg["type"];
   return pick.long_strike ? leg(chain, "Buy", type, pick.long_strike) : wing(chain, type, strike);
 }
@@ -107,7 +107,7 @@ function pickWing(chain: OptionChain, pick: WeeklyPick, strike: number) {
  * The strategy's legs around the pick's short strike, priced from the chain. Null when the pick has
  * no contract, the strategy does not fit its option type, or a leg has no price.
  */
-export function buildPickTrade(slug: string, pick: WeeklyPick, chain: OptionChain): PickTrade | null {
+export function buildPickTrade(slug: string, pick: BasePick, chain: OptionChain): PickTrade | null {
   const { side, strike } = pick;
   if (side === "stock" || strike === null) return null;
 

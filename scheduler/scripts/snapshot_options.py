@@ -48,6 +48,13 @@ class Store:
             params={"select": "symbol,expiry,week_of", "week_of": f"gte.{since.isoformat()}"},
         )
 
+    def daily_picks(self, since: date) -> list[dict]:
+        return self._request(
+            "GET",
+            "daily_picks",
+            params={"select": "symbol,expiry,pick_date", "pick_date": f"gte.{since.isoformat()}"},
+        )
+
     def save(self, rows: list[dict]) -> None:
         self._request(
             "POST",
@@ -81,6 +88,23 @@ def latest_picks(store, today: date) -> dict[str, str | None]:
     }
 
 
+def latest_daily_picks(store, today: date) -> dict[str, str | None]:
+    """``{symbol: expiry}`` of the newest day's picks; {} when they cannot be read."""
+    try:
+        rows = store.daily_picks(today - timedelta(days=7))
+    except httpx.HTTPError as exc:  # for example, migration 026 is not applied yet
+        print(f"[INFO] no daily picks read: {type(exc).__name__}")
+        return {}
+    if not rows:
+        return {}
+    day = max(str(r["pick_date"]) for r in rows)
+    return {
+        str(r["symbol"]).upper(): str(r["expiry"])[:10] if r.get("expiry") else None
+        for r in rows
+        if str(r["pick_date"]) == day
+    }
+
+
 def run(store, quotes, now: datetime, load=load_chain) -> int:
     if not market_open(now):
         print("The market is closed; the last saved prices are kept.")
@@ -90,9 +114,16 @@ def run(store, quotes, now: datetime, load=load_chain) -> int:
         print("No trading today (holiday); the last saved prices are kept.")
         return 0
 
-    wanted = latest_picks(store, today)
+    weekly = latest_picks(store, today)
+    # Weekly tickers first. A ticker on both lists is loaded once unless the expiries differ.
+    wanted = [(s, e) for s, e in sorted(weekly.items())]
+    wanted += [
+        (s, e)
+        for s, e in sorted(latest_daily_picks(store, today).items())
+        if weekly.get(s, "") != e
+    ]
     saved = 0
-    for symbol, expiry in sorted(wanted.items()):
+    for symbol, expiry in wanted:
         try:
             spot, contracts, source = load(symbol, expiry)
             if source != "live":

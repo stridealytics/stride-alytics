@@ -4,6 +4,9 @@ AI opinion on the top 10 weekly picks. Runs after generate_picks in .github/work
 Advisory only: it reads ``weekly_picks`` and writes ``ai_reviews``. Without GEMINI_API_KEY it does
 nothing. The ten are those with a contract. One this job already reviewed for the week is
 skipped unless its contract has changed, so the Saturday rerun covers what failed or is new.
+
+``--daily`` reviews today's daily picks instead (.github/workflows/daily-picks.yml), in
+``daily_ai_reviews``.
 """
 
 import os
@@ -41,8 +44,11 @@ NUMERIC = (
 class Store:
     """The Supabase tables this job uses (service-role key)."""
 
-    def __init__(self, client: httpx.Client):
+    def __init__(self, client: httpx.Client, daily: bool = False):
         self.client = client
+        self.daily = daily
+        self.table = "daily_ai_reviews" if daily else "ai_reviews"
+        self.period = "pick_date" if daily else "week_of"
 
     def _request(self, method: str, table: str, **kwargs):
         headers = {"apikey": SUPABASE_KEY or "", "Authorization": f"Bearer {SUPABASE_KEY}"}
@@ -53,20 +59,23 @@ class Store:
         return resp.json() if method == "GET" else None
 
     def top_picks(self) -> tuple[list[dict], str | None]:
-        """The latest week's first ten picks with a contract, in the Weekly Picks page order."""
+        """The latest week's (or day's) first ten picks with a contract, in their page's order."""
+        source = "daily_picks" if self.daily else "weekly_picks"
         newest = self._request(
-            "GET", "weekly_picks", params={"select": "week_of", "order": "week_of.desc", "limit": 1}
+            "GET",
+            source,
+            params={"select": self.period, "order": f"{self.period}.desc", "limit": 1},
         )
         if not newest:
             return [], None
-        week = newest[0]["week_of"]
+        week = newest[0][self.period]
         rows = self._request(
             "GET",
-            "weekly_picks",
+            source,
             params={
                 "select": "*",
-                "week_of": f"eq.{week}",
-                "order": "confidence.desc,symbol.asc",
+                self.period: f"eq.{week}",
+                "order": "daily_rank.asc" if self.daily else "confidence.desc,symbol.asc",
                 "limit": 50,
             },
         )
@@ -74,16 +83,17 @@ class Store:
             for name in NUMERIC:
                 if row.get(name) is not None:
                     row[name] = float(row[name])
-        return [p for p in rank_picks(rows) if trade.has_contract(p)][: ai.TOP_N], week
+        ordered = rows if self.daily else rank_picks(rows)
+        return [p for p in ordered if trade.has_contract(p)][: ai.TOP_N], week
 
     def reviews(self, week: str) -> list[dict]:
         """This job's successful reviews and comparisons of the week, oldest first."""
         return self._request(
             "GET",
-            "ai_reviews",
+            self.table,
             params={
                 "select": "kind,symbol,input,output",
-                "week_of": f"eq.{week}",
+                self.period: f"eq.{week}",
                 "source": "eq.auto",
                 "output": "not.is.null",
                 "order": "created_at.asc",
@@ -105,14 +115,16 @@ class Store:
         return rows[0]["regime_weights"] if len(rows) == 1 else None
 
     def add(self, row: dict) -> None:
-        self._request("POST", "ai_reviews", json=row)
+        if self.daily:
+            row = {("pick_date" if k == "week_of" else k): v for k, v in row.items()}
+        self._request("POST", self.table, json=row)
 
 
 def run(store, llm, data, research, pause: float = PAUSE_SECONDS) -> int:
     """Review what is not yet reviewed; returns the number of failures."""
     picks, week = store.top_picks()
     if not picks:
-        print("[INFO] no weekly pick with a contract to review")
+        print("[INFO] no pick with a contract to review")
         return 0
     saved = store.reviews(week)
     by_symbol = {p["symbol"]: p for p in picks}
@@ -153,7 +165,7 @@ def main() -> None:
         sys.exit("SUPABASE_URL and SUPABASE_KEY are required")
     llm = GeminiLLM(key, os.getenv("AI_MODEL") or DEFAULT_MODEL)
     with httpx.Client(timeout=30) as client:
-        failed = run(Store(client), llm, *ai_data.providers())
+        failed = run(Store(client, "--daily" in sys.argv[1:]), llm, *ai_data.providers())
     if failed:
         sys.exit(f"{failed} AI review(s) failed; the picks are unaffected")
 

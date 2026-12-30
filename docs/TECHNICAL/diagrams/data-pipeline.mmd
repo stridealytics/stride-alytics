@@ -10,6 +10,11 @@ flowchart TB
         r["review_picks (AI)"]
         x["prune_data"]
     end
+    subgraph dailypicks["After the alpha run"]
+        dg["generate_daily_picks"]
+        dr["review_picks --daily (AI)"]
+        dp["paper_track --daily"]
+    end
     alphaT[("daily_metrics, option_scores, bands, weekly_watchlist")]
     picks[("weekly_picks")]
     paperT[("paper_trades, paper_marks, stock_closes")]
@@ -24,6 +29,13 @@ flowchart TB
     picks --> p
     picks --> s --> snap
     c --> market
+    a --> dg
+    alphaT --> dg --> dailyT[("daily_picks, daily_dropped")]
+    dailyT --> dr --> dailyAi[("daily_ai_reviews")]
+    dailyT --> dp --> dailyPaper[("daily_paper_trades, daily_paper_marks")]
+    dailyT --> s
+    x -.-> dailyT
+    x -.-> dailyAi
     x -. "removes old rows" .-> alphaT
     x -.-> picks
     x -.-> market

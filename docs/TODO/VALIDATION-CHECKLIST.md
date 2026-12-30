@@ -111,6 +111,7 @@ uv run ruff check . && uv run black --check .
 - Sidebar: Tools & Analytics starts open, can be collapsed, and is keyboard operable.
 - Disclaimer modal: shown on a new account until "I understand"; it does not return after a reload. Settings failing to load does not block the app.
 - Weekly Picks: empty until the "Generate Weekly Picks" workflow has run; then each pick's "Check gate" matches Home's gate.
+- Daily Picks: empty until the `daily-picks` workflow has run; a second run the same day adds nothing; Weekly Picks are unchanged; "Check Current Price" loads only when pressed.
 - Tune check: the alert thresholds are constants (see the Phase 3 assumptions); confirm they fit how you trade.
 
 ### V17. Phase 4: risk, scenarios, matrix, chain and charts

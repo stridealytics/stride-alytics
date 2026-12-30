@@ -2,11 +2,20 @@ import { Sparkles } from "lucide-react";
 
 import { extractErrorMessage } from "../../api/errors";
 import { Button } from "../../components/ui";
+import type { PickList } from "../../types";
 import { useAiReviewPick } from "./hooks";
 
 /** Reviews one ticker. */
-export function RunReviewButton({ symbol, running }: { symbol: string; running: boolean }) {
-  const run = useAiReviewPick(symbol);
+export function RunReviewButton({
+  symbol,
+  running,
+  list = "weekly",
+}: {
+  symbol: string;
+  running: boolean;
+  list?: PickList;
+}) {
+  const run = useAiReviewPick(symbol, list);
   return (
     <span className="ml-auto flex items-center gap-2">
       {run.isError && (

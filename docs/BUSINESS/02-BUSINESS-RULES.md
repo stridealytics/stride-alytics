@@ -71,8 +71,8 @@ SPY against its 200-day average puts the market in one of three modes. The numbe
 - **BR-114**: In a downtrend the only new trade allowed is a call credit spread on SPY, QQQ or IWM, 30 to 45 days to expiry, short call delta 0.15 to 0.20, with a net credit below the spread width. A value that cannot be verified blocks the trade.
 - **BR-115**: Size in a downtrend. The maximum loss of one trade is at most half the Base layer risk (0.625% of equity by default), and all open call credit spreads together are at most 5% of equity.
 - **BR-116**: Call credit spread exits: take profit at 50% of the credit, close when the loss equals the credit, close at 21 days to expiry.
-- **BR-117**: Weekly picks and analysis ideas that the block rules out stay visible, with their confidence and strategy, marked watch only with the reason. Entering such a trade is still refused.
-- **BR-118**: Example trades on the Analyze page and the weekly pick's contract expire at least 5 calendar days before the next earnings date, with at least 21 days left (alpha: 28). If no expiry fits, no trade is shown and the message says when to check again. A 7–20 day "Short-term" example is allowed instead, but never in a downtrend. An ex-dividend date before expiry adds a warning on sold calls, and a sold call that is already in the money is not shown. BR-020 still applies at entry.
+- **BR-117**: Weekly picks, daily picks and analysis ideas that the block rules out stay visible, with their confidence and strategy, marked watch only with the reason. Entering such a trade is still refused.
+- **BR-118**: Example trades on the Analyze page and the weekly and daily picks' contracts expire at least 5 calendar days before the next earnings date, with at least 21 days left (alpha: 28). If no expiry fits, no trade is shown and the message says when to check again. A 7–20 day "Short-term" example is allowed instead, but never in a downtrend. An ex-dividend date before expiry adds a warning on sold calls, and a sold call that is already in the money is not shown. BR-020 still applies at entry.
 
 - **BR-119**: Weekly pick iron condor (tags that start "Iron Condor"): both sold legs at delta 0.10–0.18 with a wing about $5 further out, one expiry. Take profit at 50% of the credit, stop at a loss equal to the credit, close at 21 days to expiry. Treated as bullish for BR-113, because it holds a put spread.
 - **BR-120**: Weekly pick debit spread (bull call or bear put debit tags): buy near delta 0.60 (0.50–0.70), sell near 0.30 (0.20–0.40). Two profit targets, +50% and +75% of the maximum profit; stop when half the cost is lost; close at 21 days to expiry. Calendar spreads are not chosen.
@@ -85,6 +85,17 @@ BR-111, BR-112 and BR-113 have no override: they apply even when gate enforcemen
 
 BR-130 to BR-137 are in [AI business rules and requirements](../AI/BUSINESS.md). In short: AI output is
 advisory and never changes a score, rank, pick, trade, gate result or setting.
+
+## 5.3 Daily Picks Rules
+
+The Daily Picks list is separate from the weekly one: its own tables, page, history and results. The screen and every entry rule above are the same; these rules only decide what is best to enter today. The numbers are starting defaults and are not backtested.
+
+- **BR-140**: A daily list of at most 30 picks is published once on each trading day, from that day's screen, with the same 28–65 day contracts as the weekly picks. Nothing is published on a holiday or from older data. A second run adds nothing; it may fill a missing contract but never replaces one.
+- **BR-141**: Daily Score (0–100) orders the list: option score 50 (5 to 9 rescaled), today's move 25, change in 30 day implied volatility 15, freshness 10 (new ticker or new strategy). A move is best when it improves the entry: a moderate fall for sold puts and bullish debits, a moderate rise for sold calls and bearish debits, a quiet day for condors. Sellers prefer rising volatility, debit buyers falling. "Today" means since the previous published day, which the card names when it is not the previous trading day.
+- **BR-142**: A pick is flagged **Wait**, and ranked below the unflagged ones, when the price moved against the trade by more than twice the expected daily move (IV 30d ÷ √252), or the strategy or trend changed since the previous list.
+- **BR-143**: The first ten hold at most three picks of one sector.
+- **BR-144**: Paper tracking follows BR-121 in separate tables, and does not open the same stock and strategy again within five weekdays of a close. History shows one row per recommendation (30 days by default); Paper Results also groups daily trades by score band, New or Repeat, and Wait flag.
+- **BR-145**: A Slack message lists the five best new picks without a Wait flag, leaving out those the market block rules out. It is sent only when picks were published, and a failure to send it does not fail the run.
 
 ## 6. Market Regime Rules
 

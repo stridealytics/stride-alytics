@@ -206,7 +206,7 @@ function ClearCard({ gate }: { gate: MasterGate }) {
  * The Master Gate: what is blocked, why, and what clears it (docs: "gate-forward interface").
  * If the gate cannot be determined it is shown as blocked — never assumed clear.
  */
-export function GateBanner() {
+export function GateBanner({ showSummary = true }: { showSummary?: boolean }) {
   const gate = useMasterGate();
   const retry = () => void gate.refetch();
 
@@ -233,17 +233,21 @@ export function GateBanner() {
       ) : (
         <ClearCard gate={g} />
       )}
-      <p className="text-xs text-gray-500">
-        Regime{" "}
-        <strong>
-          {g.regime.state}
-          {g.regime.score !== null && ` (${g.regime.score})`}
-        </strong>
-        {" · "}Base/Growth {g.layer_split.base}/{g.layer_split.growth}
-        {g.growth_locked && " · Growth layer locked"}
-        {" · "}Equity {fmtUsd(g.equity)}
-        {!g.enforce_gate && " · Gate enforcement is OFF in Settings"}
-      </p>
+      {showSummary ? (
+        <p className="text-xs text-gray-500">
+          Regime{" "}
+          <strong>
+            {g.regime.state}
+            {g.regime.score !== null && ` (${g.regime.score})`}
+          </strong>
+          {" · "}Base/Growth {g.layer_split.base}/{g.layer_split.growth}
+          {g.growth_locked && " · Growth layer locked"}
+          {" · "}Equity {fmtUsd(g.equity)}
+          {!g.enforce_gate && " · Gate enforcement is OFF in Settings"}
+        </p>
+      ) : (
+        !g.enforce_gate && <p className="text-xs text-gray-500">Gate enforcement is OFF in Settings</p>
+      )}
     </div>
   );
 }

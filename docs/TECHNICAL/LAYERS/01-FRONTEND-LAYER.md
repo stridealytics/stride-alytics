@@ -36,6 +36,7 @@ The code samples in this document are the original design. Where they differ, th
 | Numbers | Signed money, compact money and P&L colour come from `utils/formatters.ts` (`fmtSignedUsd`, `fmtCompactUsd`, `pnlClass`) |
 | Safety prompts | Deleting a saved scenario asks for confirmation |
 | Weekly Picks | A pick with a contract shows credit, buy-back target, stop, expected value, delta and share price. Without one it shows the share price and the reason. "AI Review: Top 10" is at the top; each card ends with its AI Review, then Check Gate |
+| Daily Picks | `/daily-picks`: filters and sorting, Daily Score, Wait reason, dropped names and an on-demand current price. The card is shared with Weekly Picks (`components/picks/PickCard.tsx`); strategy links carry `list=daily`. History and Paper Results have a Weekly or Daily switch |
 | Analyze | In order: gate banner, ticker header, price drift banner, AI Review (top 10 tickers only), then the cards |
 | Trade cards | First line: strategy and overall score, with a colour and a word (Strong 70 and up, Fair 50–69, Weak below 50); then rank and the two parts of the score. No scores while new trades are paused. A ranking aid, not a trading rule |
 | Strategy pages | With a ticker (from a weekly pick or the link) the Analyze ticker header is shown, and Cash-Secured Put, the two credit spreads and Iron Condor show a live trade. Without a live trade: "Sample Data, Not Live Prices." and the reason |

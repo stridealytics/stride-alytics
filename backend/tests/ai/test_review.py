@@ -19,7 +19,7 @@ from app.ai.config import settings
 from app.ai.llm import QUOTA_MESSAGE, GeminiLLM, LLMError
 from app.ai.model import AiReview
 from app.main import app
-from app.models import WeeklyPick
+from app.models import DailyPick, WeeklyPick
 from app.services.analysis_data import Bars
 
 OPINION = {"verdict": "caution", "summary": "Thin cushion.", "news_ids": [1, 99]}
@@ -570,3 +570,39 @@ def test_an_old_contract_is_recognised_however_it_is_typed():
     then = {"pick": {"strike": 100.0, "side": "put", "expiry": str(now["expiry"])}}
     assert trade.is_current(then, now)
     assert not trade.is_current({"pick": {"strike": None}}, now)
+
+
+def test_the_daily_list_is_reviewed_apart_from_the_weekly_one(client, dev_headers, llm):
+    _add_picks("AAPL")
+
+    async def add() -> None:
+        async with database.get_session() as session:
+            session.add(
+                DailyPick(
+                    id=uuid4(),
+                    symbol="MSFT",
+                    side="put",
+                    strike=100,
+                    entry_price=1.5,
+                    target_price=0.75,
+                    stop_loss=3.0,
+                    rationale="Short Put",
+                    confidence=0.9,
+                    pick_date=date(2026, 12, 30),
+                    day_status="new",
+                    days_listed=1,
+                    daily_score=80,
+                    daily_rank=1,
+                    generated_at=datetime.now(timezone.utc),
+                )
+            )
+            await session.commit()
+
+    _run(add())
+    url = "/api/v1/ai/top-picks"
+    assert client.post(f"{url}?list=daily", headers=dev_headers).status_code == 202
+    daily = client.get(f"{url}?list=daily", headers=dev_headers).json()["data"]
+    weekly = client.get(url, headers=dev_headers).json()["data"]
+    assert [r["symbol"] for r in daily["reviews"]] == ["MSFT"]
+    assert daily["week_of"] == "2026-12-30"
+    assert weekly["reviews"] == [] and weekly["unreviewed"] == ["AAPL"]

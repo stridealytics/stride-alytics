@@ -2,6 +2,7 @@ flowchart LR
     home["Home dashboard"]
     subgraph find["Find ideas"]
         picks["Weekly Picks"]
+        today["Daily Picks"]
         analyze["Analyze Ticker"]
         screener["Screener"]
         matrix["Strategy Matrix and Guide"]
@@ -28,6 +29,10 @@ flowchart LR
     settings["Settings"]
 
     home --> picks
+    home --> today
+    today --> analyze
+    today -. "tracked apart" .-> paper
+    today -. "second opinion" .-> ai
     home --> exits
     home --> port
     picks --> analyze

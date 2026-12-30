@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import Ctx, get_ctx
 from app.domain.alerts import rank, summarize
 from app.domain.allocation import growth_locked, layer_split
+from app.api.v1.endpoints.daily_picks import load_daily_picks
 from app.api.v1.endpoints.picks import flag_picks
 from app.domain.ev import rank_picks
 from app.services.position_data import PositionDataProvider, get_position_data_provider
@@ -48,6 +49,7 @@ async def summary(
     all_picks, picks_week = await ctx.repo.list_picks(limit=50)
     await flag_picks(all_picks)
     picks = rank_picks(all_picks)[:TOP_N_PICKS]
+    daily = await load_daily_picks(ctx)
     return {
         "success": True,
         "data": {
@@ -72,6 +74,10 @@ async def summary(
             },
             "holdings": [d for d in dicts][:TOP_N_SUMMARY],
             "picks": {"week_of": picks_week, "top": picks},
+            "daily_picks": {
+                "pick_date": daily["pick_date"],
+                "top": daily["data"][:TOP_N_PICKS],
+            },
             "regime": {
                 "score": account.regime.score,
                 "state": state,

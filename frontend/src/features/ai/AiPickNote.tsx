@@ -1,6 +1,7 @@
 import { Sparkles } from "lucide-react";
 
 import { Badge } from "../../components/ui";
+import type { PickList } from "../../types";
 import { useAiTopPicks } from "./hooks";
 import { Recommendations, Why } from "./Recommendations";
 import { News, ReviewDetail } from "./ReviewDetail";
@@ -20,20 +21,22 @@ export function AiPickNote({
   detail = false,
   live,
   paused,
+  list = "weekly",
 }: {
   symbol: string;
+  list?: PickList;
   className?: string;
   detail?: boolean;
   /** Today's ranking, where the page has it, in place of the one saved with the review. */
   live?: AiRules;
   paused?: boolean;
 }) {
-  const data = useAiTopPicks().data;
+  const data = useAiTopPicks(list).data;
   if (!data) return null;
   const review = data.reviews.find((r) => r.symbol === symbol);
   if (!review) return null;
   const unboxed = `border-t border-gray-200 pt-2 text-sm ${className}`;
-  const button = data.enabled && <RunReviewButton symbol={symbol} running={data.running} />;
+  const button = data.enabled && <RunReviewButton symbol={symbol} running={data.running} list={list} />;
   const { opinion, verdict } = review;
   if (!opinion || !verdict) {
     return (

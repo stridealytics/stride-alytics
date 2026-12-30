@@ -85,7 +85,11 @@ export interface PickSpread {
   stop: number;
 }
 
-export interface WeeklyPick {
+/** Which list a pick is on. */
+export type PickList = "weekly" | "daily";
+
+/** What a weekly and a daily pick share. */
+export interface BasePick {
   id: string;
   symbol: string;
   /** Company name shown beside the ticker; null for older picks or a failed lookup. */
@@ -113,11 +117,45 @@ export interface WeeklyPick {
   spread?: PickSpread | null;
   rationale: string;
   confidence: number;
-  week_of: string;
   /** ISO timestamp when the scheduler built this pick. */
   generated_at?: string | null;
   /** Expected value per contract in dollars, from delta (else confidence) and target/stop; null if missing. */
   ev?: number | null;
+}
+
+export interface WeeklyPick extends BasePick {
+  week_of: string;
+}
+
+export interface DailyPick extends BasePick {
+  pick_date: string;
+  /** Share price change since ``compared_to``, in percent. */
+  price_change_pct: number | null;
+  iv_change?: number | null;
+  /** The previous published day; null for the first list. */
+  compared_to: string | null;
+  day_status: "new" | "repeat";
+  days_listed: number;
+  daily_score: number;
+  daily_rank: number;
+  wait_reason: string | null;
+  in_weekly?: boolean;
+  open_trade?: boolean;
+}
+
+/** Closed daily paper results for one score band, New or Repeat, or Wait flag. */
+export interface PaperBreakdown {
+  group: string;
+  label: string;
+  closed: number;
+  open: number;
+  win_rate: number | null;
+  profit_per_trade: number | null;
+}
+
+export interface DroppedPick {
+  symbol: string;
+  reason: "screen" | "ranked_out";
 }
 
 export interface DashboardSummary {
@@ -140,6 +178,7 @@ export interface DashboardSummary {
   };
   holdings: PositionAlert[];
   picks: { week_of: string | null; top: WeeklyPick[] };
+  daily_picks?: { pick_date: string | null; top: DailyPick[] };
   regime: {
     score: number | null;
     state: RegimeState;

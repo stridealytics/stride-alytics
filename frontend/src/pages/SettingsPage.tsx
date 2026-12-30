@@ -194,6 +194,11 @@ export function SettingsPage() {
               label: "Generate Weekly Picks",
               description: "Publishes this week's picks from the latest watchlist.",
             },
+            {
+              job: "daily-picks" as const,
+              label: "Generate Daily Picks",
+              description: "Publishes today's picks from today's watchlist, on trading days.",
+            },
           ].map(({ job, label, description }) => (
             <div key={job} className="flex items-center justify-between gap-4">
               <div className="min-w-0">

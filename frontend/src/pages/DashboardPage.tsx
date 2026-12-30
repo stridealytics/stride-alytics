@@ -4,6 +4,7 @@ import { GateBanner } from "../components/gate";
 import { Badge, Card, PageHeader, SeverityBadge } from "../components/ui";
 import { CompanyName } from "../components/ui/CompanyName";
 import { useDashboardSummary } from "../hooks/queries";
+import type { BasePick, DashboardSummary } from "../types";
 import { fmtSignedUsd, fmtUsd, pickBadgeTone, pnlClass } from "../utils";
 import type { RegimeState, Severity } from "../types";
 import { Spinner } from "../components/ui/Spinner";
@@ -37,6 +38,79 @@ function MetricCard({ label, value, note, tone }: { label: string; value: string
   );
 }
 
+function RegimeCard({ regime }: { regime: DashboardSummary["regime"] }) {
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <p className="text-xs text-gray-500">Strategy Design Matrix</p>
+        <Link to="/strategy-matrix" className="text-xs text-indigo-600 hover:underline">
+          View full screen →
+        </Link>
+      </div>
+      <div className="mt-1 flex h-8 items-center gap-2">
+        <Badge tone={REGIME_TONE[regime.state]}>{regime.state}</Badge>
+        {regime.score !== null && <span className="text-sm text-gray-500">score {regime.score}</span>}
+      </div>
+      <p className="mt-1 text-xs text-gray-500">
+        Base / Growth split {regime.layer_split.base} / {regime.layer_split.growth}
+      </p>
+      {regime.growth_locked && <p className="mt-1 text-xs text-red-700">The Growth layer is locked in this regime.</p>}
+    </div>
+  );
+}
+
+function TopPicksCard<T extends BasePick>({ title, period, to, empty, picks, badge }: {
+  title: string;
+  period: string | null;
+  to: string;
+  empty: string;
+  picks: T[];
+  badge: (pick: T) => React.ReactNode;
+}) {
+  return (
+    <Card
+      title={
+        <>
+          {title}
+          {period && <span className="ml-2 text-sm font-normal text-gray-500">{period}</span>}
+        </>
+      }
+      actions={<FullScreenLink to={to} />}
+    >
+      {picks.length === 0 ? (
+        <p className="text-sm text-gray-500">{empty}</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          {picks.map((p) => (
+            <div key={p.id} className="flex items-center justify-between gap-1 min-w-0">
+              <span className="min-w-0 truncate">
+                {p.company_name ? (
+                  <strong>{p.symbol}</strong>
+                ) : (
+                  <Link to={`/analyze/${p.symbol}`} className="font-bold text-indigo-600 hover:underline">
+                    {p.symbol}
+                  </Link>
+                )}{" "}
+                {p.side.toUpperCase()}
+                {p.strike ? ` ${p.strike}` : ""}
+                {p.company_name && (
+                  <Link to={`/analyze/${p.symbol}`} className="block truncate text-xs text-indigo-600 hover:underline">
+                    {p.company_name}
+                  </Link>
+                )}
+              </span>
+              <span className="flex shrink-0 items-center gap-1">
+                {p.blocked_reason && <Badge tone="yellow">Watch only</Badge>}
+                {badge(p)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export function DashboardPage() {
   const summary = useDashboardSummary();
   const d = summary.data;
@@ -44,7 +118,8 @@ export function DashboardPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Home" subtitle="Your command center: gate, risk and what needs attention." />
-      <GateBanner />
+      {/* The top cards already show the regime, split and portfolio value. */}
+      <GateBanner showSummary={false} />
 
       {summary.isLoading ? (
         <Spinner page label="Loading your summary…" />
@@ -52,7 +127,8 @@ export function DashboardPage() {
         <ErrorState page onRetry={() => void summary.refetch()}>Could not load your summary.</ErrorState>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <RegimeCard regime={d.regime} />
             <MetricCard
               label="Portfolio Value"
               value={fmtUsd(d.metrics.portfolio_value)}
@@ -76,51 +152,28 @@ export function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Card
-              title={
+            <TopPicksCard
+              title="Top Weekly Picks"
+              period={d.picks.week_of ? `Week of ${d.picks.week_of}` : null}
+              to="/picks"
+              empty="No picks yet. They are generated weekly."
+              picks={d.picks.top}
+              badge={(p) => <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>}
+            />
+
+            <TopPicksCard
+              title="Top Daily Picks"
+              period={d.daily_picks?.pick_date ?? null}
+              to="/daily-picks"
+              empty="No daily picks yet. They are generated each trading day."
+              picks={d.daily_picks?.top ?? []}
+              badge={(p) => (
                 <>
-                  Top Weekly Picks
-                  {d.picks.week_of && (
-                    <span className="ml-2 text-sm font-normal text-gray-500">Week of {d.picks.week_of}</span>
-                  )}
+                  {p.day_status === "new" && <Badge tone="green">New</Badge>}
+                  <Badge tone={pickBadgeTone(p.confidence)}>{p.daily_score}</Badge>
                 </>
-              }
-              actions={<FullScreenLink to="/picks" />}
-            >
-              {d.picks.top.length === 0 ? (
-                <p className="text-sm text-gray-500">No picks yet. They are generated weekly.</p>
-              ) : (
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                  {d.picks.top.map((p) => (
-                    <div key={p.id} className="flex items-center justify-between gap-1 min-w-0">
-                      <span className="min-w-0 truncate">
-                        {p.company_name ? (
-                          <strong>{p.symbol}</strong>
-                        ) : (
-                          <Link to={`/analyze/${p.symbol}`} className="font-bold text-indigo-600 hover:underline">
-                            {p.symbol}
-                          </Link>
-                        )}{" "}
-                        {p.side.toUpperCase()}
-                        {p.strike ? ` ${p.strike}` : ""}
-                        {p.company_name && (
-                          <Link
-                            to={`/analyze/${p.symbol}`}
-                            className="block truncate text-xs text-indigo-600 hover:underline"
-                          >
-                            {p.company_name}
-                          </Link>
-                        )}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-1">
-                        {p.blocked_reason && <Badge tone="yellow">Watch only</Badge>}
-                        <Badge tone={pickBadgeTone(p.confidence)}>{Math.round(p.confidence * 100)}%</Badge>
-                      </span>
-                    </div>
-                  ))}
-                </div>
               )}
-            </Card>
+            />
 
             <Card title="Exit Alerts & Recommendations" actions={<FullScreenLink to="/exit-alerts" />}>
               <div className="flex flex-wrap gap-2 mb-3">
@@ -178,22 +231,6 @@ export function DashboardPage() {
               )}
             </Card>
 
-            <Card title="Strategy Design Matrix" actions={<FullScreenLink to="/strategy-matrix" />}>
-              <div className="flex items-center gap-2 text-sm">
-                <span>Regime</span>
-                <Badge tone={REGIME_TONE[d.regime.state]}>{d.regime.state}</Badge>
-                {d.regime.score !== null && <span className="text-gray-500">score {d.regime.score}</span>}
-              </div>
-              <p className="mt-3 text-sm">
-                Base / Growth split <strong>{d.regime.layer_split.base}</strong> / <strong>{d.regime.layer_split.growth}</strong>
-              </p>
-              {d.regime.growth_locked && (
-                <p className="mt-1 text-sm text-red-700">The Growth layer is locked in this regime.</p>
-              )}
-              <p className="mt-3 text-xs text-gray-500">
-                The full strategy × regime grid is on its own page.
-              </p>
-            </Card>
           </div>
         </>
       )}
